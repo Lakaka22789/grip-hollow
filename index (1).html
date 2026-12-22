@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grip Hollow</title>
+<style>
+  body{margin:0;overflow:hidden;background:#141026;font-family:system-ui,sans-serif;color:#f3ecff}
+  #help{position:fixed;left:16px;top:16px;max-width:300px;background:#221a3dee;padding:14px 18px;border-radius:12px;border-left:5px solid #ffb547}
+  h1{margin:0 0 6px;font-size:22px} p{margin:4px 0;font-size:14px;line-height:1.4}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="help">
+  <h1>Grip Hollow</h1>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Movement v2)</p>
+  <p><b>On Chromebook:</b> W A S D to walk, drag to look.</p>
+  <p>Walk up to a door to go through it.</p>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+
+// ---------- SETUP ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.append(renderer.domElement, VRButton.createButton(renderer));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 200);
+camera.position.y = 1.6;
+const rig = new THREE.Group();   // the player's whole body
+rig.add(camera);
+const level = new THREE.Group(); // everything in the current area
+scene.add(rig, level);
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+const V = () => new THREE.Vector3();
+
+// ---------- BUILDING BLOCKS ----------
+let colliders = [], doors = [], balls = [], flicker = null;
+const mat = (color, glow = 0) => new THREE.MeshStandardMaterial(
+  { color, roughness: 0.8, emissive: color, emissiveIntensity: glow });
+
+function box(x, y, z, w, h, d, color, solid = true, glow = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, glow));
+  m.position.set(x, y, z);
+  level.add(m);
+  if (solid) colliders.push(new THREE.Box3().setFromObject(m));
+  return m;
+}
+
+function sign(lines, x, y, z, w, h, turn = 0, accent = '#ffb547') {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = Math.round(512 * h / w);
+  const g = c.getContext('2d');
+  g.fillStyle = '#1b1433'; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = accent; g.lineWidth = 12; g.strokeRect(6, 6, c.width - 12, c.height - 12);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach((text, i) => {
+    g.fillStyle = i ? '#f3ecff' : accent;
+    g.font = `bold ${i ? 34 : 56}px system-ui`;
+    g.fillText(text, 256, c.height * (i + 0.5) / lines.length, 480);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(x, y, z); m.rotation.y = turn;
+  level.add(m);
+}
+
+// turn: 0 = faces south, -PI/2 = faces west
+function door(x, z, turn, label, target, color) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z); g.rotation.y = turn;
+  const part = (w, h, d, px, py, pz, c, glow, parent = g) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c, glow));
+    m.position.set(px, py, pz); parent.add(m);
+  };
+  part(1.7, 2.5, 0.05, 0, 1.25, 0, color, 0.9);              // glowing portal
+  for (const s of [-0.95, 0.95]) part(0.2, 2.7, 0.3, s, 1.35, 0.1, 0x3b2f63, 0);
+  part(2.1, 0.2, 0.3, 0, 2.6, 0.1, 0x3b2f63, 0);
+  const hinge = new THREE.Group(); hinge.position.set(-0.85, 0, 0.15); g.add(hinge);
+  part(1.7, 2.5, 0.08, 0.85, 1.25, 0, 0x7a4a32, 0, hinge);   // wooden door
+  part(0.1, 0.1, 0.1, 1.5, 1.2, 0.09, 0xffcf5c, 0.5, hinge); // handle
+  level.add(g);
+  const front = new THREE.Vector3(0, 0, 0.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+  doors.push({ pos: new THREE.Vector3(x, 0, z).add(front), hinge, target });
+  sign([label], x + front.x * 0.4, 3.15, z + front.z * 0.4, 2.1, 0.55, turn);
+}
+
+function room(size, height, floor, wall) {
+  box(0, -0.5, 0, size, 1, size, floor);
+  const e = size / 2;
+  box(0, height / 2, -e - 0.25, size + 1, height, 0.5, wall);
+  box(0, height / 2, e + 0.25, size + 1, height, 0.5, wall);
+  box(-e - 0.25, height / 2, 0, 0.5, height, size, wall);
+  box(e + 0.25, height / 2, 0, 0.5, height, size, wall);
+}
+
+function atmosphere(sky, far, brightness) {
+  scene.background = new THREE.Color(sky);
+  scene.fog = new THREE.Fog(sky, 4, far);
+  level.add(new THREE.HemisphereLight(0xffffff, 0x443366, brightness));
+  const sun = new THREE.DirectionalLight(0xfff0dd, brightness * 0.7);
+  sun.position.set(3, 8, 5); level.add(sun);
+}
+
+function ball(x, z, r, color) {
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat(color));
+  m.position.set(x, 1, z); level.add(m);
+  balls.push({ m, r, v: V() });
+}
+
+// ---------- AREAS ----------
+const areas = {
+  lobby() {
+    atmosphere(0x2a2050, 45, 1.6);
+    room(16, 5, 0x4d4273, 0x6c5a9e);
+    door(-4.5, -7.9, 0, 'HORROR', 'horror', 0xd9304f);
+    door(0, -7.9, 0, 'FOOTBALL', 'football', 0x35c46a);
+    door(4.5, -7.9, 0, 'TAG', 'tag', 0x2fa8ff);
+    door(7.9, 0, -Math.PI / 2, 'SURVIVAL', 'survival', 0xff8a2a);
+    sign(['GAME MODES', 'Horror: explore the dark', 'Football: kick it about',
+      'Tag: climb and dodge', 'Survival: reach the top', 'More coming soon'],
+      -7.95, 2.2, 0, 4, 3, Math.PI / 2);
+    for (let i = 0; i < 4; i++)                       // climbing steps
+      box(-6 + i * 1.3, 0.25 * (i + 1), 6.5, 1.2, 0.5 * (i + 1), 1.5, 0xffb547);
+    for (const x of [-7.8, 7.8]) box(x, 4.4, 0, 0.1, 0.1, 15, 0xffb547, false, 1);
+    ball(2, 0, 0.25, 0xff5fa2);
+    box(6, 2, 6, 1, 4, 1, 0x35c46a);                  // climbing pillar
+  },
+  horror() {
+    atmosphere(0x05040a, 13, 0.25);
+    room(16, 4, 0x1d1a24, 0x2b2533);
+    for (const [x, z, w, d] of [[-3, 1, 6, .4], [3, -2, 6, .4], [-2, -5, .4, 3], [4, 3, .4, 4]])
+      box(x, 1.3, z, w, 2.6, d, 0x3a3040);
+    box(-6, 0.9, -3, 1.6, 0.2, 1.6, 0x4a3226);        // table to hide under
+    flicker = new THREE.PointLight(0xffa04a, 12, 9);
+    flicker.position.set(0, 2.8, -4); level.add(flicker);
+    for (const x of [-0.15, 0.15]) box(5.5 + x, 1.7, -7.9, 0.08, 0.05, 0.05, 0xff2020, false, 1);
+    sign(['THE CELLAR', 'Something is watching'], -7.95, 2, 3, 3, 1.2, Math.PI / 2, '#d9304f');
+  },
+  football() {
+    atmosphere(0x8fd0ff, 70, 1.8);
+    room(24, 2, 0x2f9e4f, 0xdfe8ff);
+    box(0, 0.005, 0, 24, 0.01, 0.12, 0xffffff, false);
+    for (const x of [-11.5, 11.5]) {
+      const c = x < 0 ? 0x2fa8ff : 0xd9304f;
+      box(x, 1, -2, 0.15, 2, 0.15, c); box(x, 1, 2, 0.15, 2, 0.15, c);
+      box(x, 2.05, 0, 0.15, 0.15, 4.15, c);
+    }
+    ball(0, 0, 0.3, 0xffffff);
+  },
+  tag() {
+    atmosphere(0xffc9a8, 55, 1.6);
+    room(20, 4, 0x3d6f8f, 0x8fc4d9);
+    for (const [x, z, h] of [[-5,-3,1], [-3,-3,2], [4,-2,1.5], [5,3,2.5], [-6,4,1.5], [0,-1,.6]])
+      box(x, h / 2, z, 1.6, h, 1.6, 0xff6f61);
+    box(5, 2.6, -1, 1, 0.2, 6, 0xffe08a);
+  },
+  survival() {
+    atmosphere(0x3b1f2b, 40, 1.1);
+    room(14, 10, 0x4a3b32, 0x5d4a45);
+    for (let i = 0; i < 9; i++)                       // spiral climb
+      box(Math.cos(i * 0.7) * 4, 0.4 + i * 0.6, Math.sin(i * 0.7) * 4, 1.5, 0.3, 1.5, 0xb98a5a);
+    sign(['CLIMB', 'Reach the highest ledge'], -6.95, 2.5, 0, 3, 1.2, Math.PI / 2);
+  }
+};
+
+// ---------- PLAYER ----------
+const RADIUS = 0.07, REACH = 1.25;
+const velocity = V();
+const hands = [0, 1].map(i => {
+  const grip = renderer.xr.getControllerGrip(i);
+  rig.add(grip);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 16, 12), mat(0xffc08a, 0.2));
+  scene.add(mesh);
+  const hand = { grip, mesh, pos: V(), last: V(), speed: V(), anchor: null, normal: V(), ready: false, source: null, free: 1 };
+  grip.addEventListener('connected', e => hand.source = e.data);
+  grip.addEventListener('disconnected', () => hand.source = null);
+  return hand;
+});
+
+// Pushes a sphere out of every solid box. Returns the surface direction if it touched one.
+function collide(p, r) {
+  let normal = null;
+  for (const b of colliders) {
+    const near = b.clampPoint(p, V());
+    const d = p.distanceTo(near);
+    if (d >= r) continue;
+    const n = p.clone().sub(near);
+    if (d > 0.0001) { n.divideScalar(d); p.copy(near).addScaledVector(n, r); }
+    else {                                            // centre is inside the box
+      let best = Infinity, axis, side;
+      for (const a of ['x', 'y', 'z']) for (const s of [-1, 1]) {
+        const gap = Math.abs((s < 0 ? b.min[a] : b.max[a]) - p[a]);
+        if (gap < best) { best = gap; axis = a; side = s; }
+      }
+      n.set(0, 0, 0)[axis] = side;
+      p[axis] = (side < 0 ? b.min[axis] : b.max[axis]) + side * r;
+    }
+    normal = n;
+  }
+  return normal;
+}
+
+const headPos = () => { rig.updateMatrixWorld(true); return camera.getWorldPosition(V()); };
+
+function load(name) {
+  level.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+  level.clear();
+  colliders = []; doors = []; balls = []; flicker = null;
+  areas[name]();
+  if (name !== 'lobby') door(0, -(areaSize[name] / 2 - 0.1), 0, 'BACK TO LOBBY', 'lobby', 0xb48cff);
+  const head = headPos();
+  rig.position.x -= head.x;
+  rig.position.z += 4 - head.z;
+  rig.position.y += 1 - head.y;
+  velocity.set(0, 0, 0);
+  recent.length = 0;
+  hands.forEach(h => { h.anchor = null; h.ready = false; });
+}
+const areaSize = { horror: 16, football: 24, tag: 20, survival: 14 };
+
+const recent = [];   // last few pushes, averaged so leaps feel smooth
+function moveHands(dt) {
+  const head = headPos();
+  const push = V(); let gripping = 0;
+  for (const h of hands) {
+    h.mesh.visible = renderer.xr.isPresenting && h.grip.visible;
+    if (!h.mesh.visible) { h.anchor = null; h.ready = false; continue; }
+    // long arms: stretch the hand away from the head so you can reach the floor
+    const target = h.grip.getWorldPosition(V()).sub(head).multiplyScalar(REACH).add(head);
+    if (!h.ready) { h.pos.copy(target); h.last.copy(target); h.ready = true; }
+    if (h.anchor) {
+      const d = target.clone().sub(h.anchor);
+      // holding the grip button locks your hand on, for climbing
+      const holding = h.source?.gamepad?.buttons[1]?.pressed;
+      const lifted = d.dot(h.normal) > 0.003 || d.length() > 0.6;
+      if (holding ? d.length() > 1.2 : lifted) { h.anchor = null; h.pos.copy(target); }
+    } else {
+      // move in small steps so fast swings can't pass through walls
+      const step = target.clone().sub(h.pos);
+      const count = Math.min(20, Math.ceil(step.length() / 0.04) || 1);
+      step.divideScalar(count);
+      for (let i = 0; i < count; i++) {
+        h.pos.add(step);
+        const n = collide(h.pos, RADIUS);
+        if (n) {
+          h.anchor = h.pos.clone(); h.normal.copy(n);
+          if (h.free > 0.1) h.source?.gamepad?.hapticActuators?.[0]?.pulse(0.5, 25)?.catch(() => {});
+          break;
+        }
+      }
+    }
+    h.free = h.anchor ? 0 : h.free + dt;
+    if (h.anchor) { h.pos.copy(h.anchor); push.add(h.anchor).sub(target); gripping++; }
+  }
+  if (gripping) {
+    push.divideScalar(gripping);
+    rig.position.add(push);
+    recent.push(push.divideScalar(dt));
+    if (recent.length > 6) recent.shift();
+    velocity.set(0, 0, 0);
+    recent.forEach(v => velocity.add(v));
+    velocity.divideScalar(recent.length).clampLength(0, 7);
+  } else if (recent.length) {                          // just let go: leap
+    velocity.multiplyScalar(1.15).clampLength(0, 7.5);
+    recent.length = 0;
+  }
+  for (const h of hands) {
+    h.speed.copy(h.pos).sub(h.last).divideScalar(dt); h.last.copy(h.pos);
+    h.mesh.position.copy(h.pos);
+  }
+  return gripping > 0;
+}
+
+function moveBody(dt, gripping) {
+  if (!gripping) {
+    velocity.y -= 9.8 * dt;
+    rig.position.addScaledVector(velocity, dt);
+  }
+  const head = headPos();
+  for (const [drop, r] of [[0, 0.18], [0.5, 0.35]]) {  // head, then body
+    const p = head.clone(); p.y -= drop;
+    const before = p.clone();
+    const n = collide(p, r);
+    if (!n) continue;
+    const fix = p.sub(before);
+    rig.position.add(fix); head.add(fix);
+    const into = velocity.dot(n);
+    if (into < 0) velocity.addScaledVector(n, -into);
+    if (n.y > 0.7) { velocity.x *= 1 - 6 * dt; velocity.z *= 1 - 6 * dt; }
+  }
+}
+
+function moveBalls(dt) {
+  const head = headPos();
+  for (const b of balls) {
+    b.v.y -= 9.8 * dt;
+    b.v.multiplyScalar(1 - 0.3 * dt);
+    b.m.position.addScaledVector(b.v, dt);
+    const n = collide(b.m.position, b.r);
+    if (n) { const into = b.v.dot(n); if (into < 0) b.v.addScaledVector(n, -1.75 * into); }
+    const hitters = [{ pos: head.clone().setY(head.y - 0.5), r: 0.35, speed: velocity }];
+    for (const h of hands) if (h.mesh.visible) hitters.push({ pos: h.pos, r: RADIUS, speed: h.speed });
+    for (const hit of hitters) {
+      const away = b.m.position.clone().sub(hit.pos);
+      const min = b.r + hit.r, d = away.length();
+      if (d >= min || d === 0) continue;
+      away.divideScalar(d);
+      b.m.position.copy(hit.pos).addScaledVector(away, min);
+      const closing = b.v.clone().sub(hit.speed).dot(away);
+      if (closing < 0) b.v.addScaledVector(away, -1.6 * closing).clampLength(0, 14);
+    }
+  }
+}
+
+// ---------- CONTROLS ----------
+const keys = {};
+addEventListener('keydown', e => keys[e.code] = true);
+addEventListener('keyup', e => keys[e.code] = false);
+camera.rotation.order = 'YXZ';
+addEventListener('pointermove', e => {
+  if (!e.buttons || renderer.xr.isPresenting) return;
+  camera.rotation.y -= e.movementX * 0.004;
+  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - e.movementY * 0.004, -1.4, 1.4);
+});
+
+let turned = false;
+function controls(dt) {
+  if (!renderer.xr.isPresenting) {
+    const move = new THREE.Vector3(!!keys.KeyD - !!keys.KeyA, 0, !!keys.KeyS - !!keys.KeyW);
+    move.applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
+    rig.position.addScaledVector(move.normalize(), 3 * dt);
+    return;
+  }
+  for (const source of renderer.xr.getSession().inputSources) {
+    if (source.handedness !== 'right' || !source.gamepad) continue;
+    const x = source.gamepad.axes[2] || 0;
+    if (Math.abs(x) > 0.7 && !turned) {             // snap turn around your head
+      const before = headPos();
+      rig.rotation.y -= Math.sign(x) * Math.PI / 6;
+      rig.position.add(before.sub(headPos()));
+      hands.forEach(h => { h.anchor = null; h.ready = false; });
+    }
+    turned = Math.abs(x) > 0.7;
+  }
+}
+
+// ---------- GAME LOOP ----------
+const clock = new THREE.Clock();
+load('lobby');
+renderer.xr.addEventListener('sessionstart', () => setTimeout(() => load('lobby'), 300));
+renderer.xr.addEventListener('sessionend', () => {
+  camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
+  rig.rotation.y = 0; load('lobby');
+});
+
+renderer.setAnimationLoop(time => {
+  const dt = Math.min(clock.getDelta(), 1 / 30);
+  if (renderer.xr.isPresenting) renderer.xr.updateCamera(camera);
+  controls(dt);
+  moveBody(dt, moveHands(dt));
+  moveBalls(dt);
+  if (flicker) flicker.intensity = Math.random() < 0.04 ? 1 : 12 + Math.sin(time / 90) * 2;
+  const head = headPos();
+  for (const d of doors) {
+    const dist = Math.hypot(head.x - d.pos.x, head.z - d.pos.z);
+    const open = dist < 2.5 ? -1.8 : 0;
+    d.hinge.rotation.y += (open - d.hinge.rotation.y) * Math.min(1, 5 * dt);
+    if (dist < 0.7 && head.y < 2.6) { load(d.target); break; }
+  }
+  if (head.y < -8) load('lobby');
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
