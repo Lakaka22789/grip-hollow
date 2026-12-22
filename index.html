@@ -36,7 +36,7 @@
 <body>
 <div id="help">
   <h1>APEFULL</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 16)</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 18)</p>
   <p>Meta name (shows above your monkey): <input id="name" maxlength="16"></p>
   <p><b>On Chromebook:</b> W A S D to walk, Shift to sprint, drag to look.</p>
   <p><b>Items:</b> grip to pick up, right stick up/down selects, B uses, Y drops, click right stick for torch. Chromebook: E, Q, F, G, L.</p>
@@ -1020,7 +1020,7 @@ nameBox.oninput = () => {
 nameBox.onkeydown = nameBox.onkeyup = e => e.stopPropagation();
 
 // owner unlock: open the game once with #owner=YOURCODE on the end of the address
-const PUBLIC = { kty: 'EC', crv: 'P-256', x: 'SnzLLGhIfjJ_kf8lBLcry1Fwsb-z1oZlNMnwpGlRn1Y', y: 'fkb75olAiKGin0gNJuMViVWIvSCHmnPhAL5b877J77o' };
+const PUBLIC = { kty: 'EC', crv: 'P-256', x: 'i4fAdwJnOZfKWP6vV51yvrWcOtM6Fo6ou-TMKkZpBi4', y: '4rNSYVG8rZxdioS0u286jpwp2pzhv6rX51uTKTP5mGc' };
 const EC = { name: 'ECDSA', namedCurve: 'P-256' }, SIGN = { name: 'ECDSA', hash: 'SHA-256' };
 let ownerKey = null;
 const text = t => new TextEncoder().encode(t);
@@ -1034,7 +1034,9 @@ async function verify(sig, t) {
 const reserved = n => /^(r+[e3]+n+y+|j+[a4]+f+[a4]+)$/.test(n.toLowerCase().replace(/[^a-z0-9]/g, ''));
 const clean = n => String(n).replace(/[^A-Za-z0-9 _-]/g, '').trim().slice(0, 16) || 'Monkey';
 async function checkOwner(typed, wanted) {
-  const given = typed || new URLSearchParams(location.hash.slice(1)).get('owner') || save.owner;
+  const code = typed || new URLSearchParams(location.hash.slice(1)).get('owner');
+  // the owner code is turned into the signing key
+  const given = code && crypto.subtle ? btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', text(code))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : save.owner;
   let ok = false;
   if (given && crypto.subtle) try {
     const key = await crypto.subtle.importKey('jwk', { ...PUBLIC, d: given }, EC, false, ['sign']);
