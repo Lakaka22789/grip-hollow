@@ -36,7 +36,7 @@
 <body>
 <div id="help">
   <h1>APEFULL</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 24)</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 25)</p>
   <p>Meta name (shows above your monkey): <input id="name" maxlength="16"></p>
   <p><b>On Chromebook:</b> W A S D to walk, Shift to sprint, drag to look.</p>
   <p><b>Items:</b> grip to pick up, right stick up/down selects, B uses, Y drops, click right stick for torch. Chromebook: E, Q, F, G, L.</p>
@@ -231,7 +231,7 @@ const areas = {
     });
     box(-10, 2.5, 10, 1.5, 5, 1.5, 0x35c46a);
     door(-4, 21.9, Math.PI, 'BUNKER', 'bunker', 0x8a9a5a);
-    if (['tag', 'horror', 'survival', 'bunker'].every(a => save.done.includes(a))) door(2, 21.9, Math.PI, 'ESCAPE', 'escape', 0x55ff88);
+    door(2, 21.9, Math.PI, 'ESCAPE', 'escape', 0x55ff88);
     if (save.endings.length) sign(['ENDINGS FOUND', ...save.endings], -9, 3.5, 21.9, 4, 2.4, Math.PI);
     for (const d of [...doors]) {
       const a = d.target, south = d.pos.z > 0;
@@ -338,7 +338,7 @@ const areas = {
 };
 
 // ---------- MISSIONS, MONSTERS, AVATAR, SHOP ----------
-const needs = { horror: 'tag', survival: 'horror' };
+const needs = {};   // every map is open
 const OWNER_HASH = '9724700b4848751be477f7abf79adfee3d4ffa03a53c27331fb0282de0b5b0e8';
 let isOwner = false, godMonsters = true, fly = false;
 let monsters = [], pickups = [], stands = [], goal = 0, got = 0, area = 'lobby', safe = 0, scare = 0, mirrorRef = null, note = '', noteTime = 0;
@@ -1775,11 +1775,12 @@ function moveHands(dt) {
     // long arms: stretch the hand away from the head so you can reach the floor
     const target = h.grip.getWorldPosition(V()).sub(head).multiplyScalar(save.reach).add(head);
     if (!h.ready) { h.pos.copy(target); h.last.copy(target); h.ready = true; }
+    if (h.pos.distanceTo(target) > (h.source?.gamepad?.buttons[1]?.pressed ? 1.25 : 0.6)) { h.anchor = null; h.pos.copy(target); }
     if (h.anchor) {
       const d = target.clone().sub(h.anchor);
       // holding the grip button locks your hand on, for climbing
       const holding = h.source?.gamepad?.buttons[1]?.pressed;
-      const lifted = d.dot(h.normal) > 0.003 || d.length() > 0.6;
+      const lifted = d.dot(h.normal) > 0.006 || d.length() > 0.6;
       if (holding ? d.length() > 1.2 : lifted) { h.anchor = null; h.pos.copy(target); }
       else if (!supported) {                           // slide down bare walls
         h.slide = Math.min((h.slide || 0) + 4 * dt, WALL_SLIDE);
@@ -1808,7 +1809,7 @@ function moveHands(dt) {
     push.divideScalar(gripping);
     rig.position.add(push);
     recent.push(push.divideScalar(dt));
-    if (recent.length > 6) recent.shift();
+    if (recent.length > 8) recent.shift();
     velocity.set(0, 0, 0);
     recent.forEach(v => velocity.add(v));
     velocity.divideScalar(recent.length).clampLength(0, MAX_SPEED);
@@ -1881,13 +1882,15 @@ addEventListener('pointermove', e => {
 });
 
 let turned = false;
+const walk = new THREE.Vector3();
 function controls(dt) {
   if (fly && isOwner && (keys.Space || hands.some(h => h.source?.handedness === 'right' && h.source.gamepad?.buttons[4]?.pressed)))
     velocity.copy(camera.getWorldDirection(V())).multiplyScalar(5);
   if (!renderer.xr.isPresenting) {
     const move = new THREE.Vector3(!!keys.KeyD - !!keys.KeyA, 0, !!keys.KeyS - !!keys.KeyW);
     move.applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
-    rig.position.addScaledVector(move.normalize(), (keys.ShiftLeft ? 5 : 3) * dt);
+    walk.lerp(move.normalize().multiplyScalar(keys.ShiftLeft ? 5 : 3), 1 - Math.exp(-12 * dt));   // ease in and out
+    rig.position.addScaledVector(walk, dt);
     return;
   }
   for (const source of renderer.xr.getSession().inputSources) {
