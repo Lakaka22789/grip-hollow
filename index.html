@@ -36,7 +36,7 @@
 <body>
 <div id="help">
   <h1>APEFULL</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 22)</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 24)</p>
   <p>Meta name (shows above your monkey): <input id="name" maxlength="16"></p>
   <p><b>On Chromebook:</b> W A S D to walk, Shift to sprint, drag to look.</p>
   <p><b>Items:</b> grip to pick up, right stick up/down selects, B uses, Y drops, click right stick for torch. Chromebook: E, Q, F, G, L.</p>
@@ -86,6 +86,8 @@ const fur = new THREE.MeshStandardMaterial({ roughness: 1 });
 const pad = new THREE.MeshStandardMaterial({ color: 0x1d1a1c, roughness: 0.6 });
 let swatches = [], sun = null;
 if (quest2 && !save.questSet) Object.assign(save, { low: true, shadows: false, questSet: true });
+// fast graphics by default; the settings menu can turn pretty back on
+if (!save.fastSet) Object.assign(save, { low: true, shadows: false, fastSet: true });
 function applySave() {
   fur.color.set(COLOURS[save.colour][1]);
   queueMicrotask(() => bodyFur.color.copy(fur.color));
@@ -1088,7 +1090,7 @@ function updateGame(dt, time) {
 }
 
 // ---------- STAMINA, SOUND, WEATHER, SCARES, EVENTS ----------
-let lastHead = null, hemi = null, base = null, locks = [], bonus = null;
+let hemi = null, base = null, locks = [], bonus = null;
 let weather = 'clear', weatherTime = 20, eventTime = 30, scareTime = 25, power = 0, alarm = 0, flash = 0, bolt = 0, beep = 0, hudTime = 0, rainGain = null;
 const rand = (a, b) => a + Math.random() * (b - a);
 function tone(from, to, dur, vol, type = 'sawtooth') {
@@ -1137,6 +1139,7 @@ function randomEvent() {
 }
 
 function updateExtra(dt) {
+  const head = headPos();
   if ((hudTime -= dt) <= 0) { hudTime = 0.25; drawHud(); }
 
   if (audio && !rainGain) rainGain = hiss(0, 0, 1800, true);
@@ -1737,7 +1740,7 @@ function load(name) {
   }
   if (scare > 0 && mini) mini = null;
   mirrorRef?.dispose(); mirrorRef = null;
-  area = name; monsters = []; pickups = []; stands = []; goal = got = 0; loot = []; usables = []; health = 100; hurtTime = 0; powered = destroy = freed = false; escapeTime = 0; locks = []; bonus = null; power = alarm = flash = 0; lastHead = null;
+  area = name; monsters = []; pickups = []; stands = []; goal = got = 0; loot = []; usables = []; health = 100; hurtTime = 0; powered = destroy = freed = false; escapeTime = 0; locks = []; bonus = null; power = alarm = flash = 0;
   scareTime = rand(20, 50); eventTime = rand(30, 60); safe = 5; scare = 0; face.visible = false; endScare();
   level.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
   level.clear();
