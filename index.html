@@ -17,8 +17,9 @@
 <body>
 <div id="help">
   <h1>Grip Hollow</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Movement v3)</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 4)</p>
   <p><b>On Chromebook:</b> W A S D to walk, drag to look.</p>
+  <p>Menu: <b>X</b> on the left controller (M on Chromebook). Point and pull the right trigger.</p>
   <p>Walk up to a door to go through it.</p>
 </div>
 <script type="module">
@@ -29,6 +30,9 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.xr.setFoveation(1);
 document.body.append(renderer.domElement, VRButton.createButton(renderer));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 200);
@@ -43,6 +47,36 @@ addEventListener('resize', () => {
 });
 const V = () => new THREE.Vector3();
 
+// ---------- SAVED SETTINGS AND TEXTURES ----------
+const COLOURS = [['Silverback', 0x5a5a66], ['Midnight', 0x22222c], ['Brown', 0x6b4226],
+  ['Crimson', 0xb8323f], ['Jungle', 0x2f8f4e], ['Electric', 0x2f7fe0]];
+const save = { colour: 0, shadows: true, turn: 30, reach: 1.25 };
+try { Object.assign(save, JSON.parse(localStorage.getItem('gripHollow'))); } catch {}
+const fur = new THREE.MeshStandardMaterial({ roughness: 1 });
+const pad = new THREE.MeshStandardMaterial({ color: 0x1d1a1c, roughness: 0.6 });
+let swatches = [], sun = null;
+function applySave() {
+  fur.color.set(COLOURS[save.colour][1]);
+  if (sun) sun.castShadow = save.shadows;
+  try { localStorage.setItem('gripHollow', JSON.stringify(save)); } catch {}
+}
+
+const grain = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ddd'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 5000; i++) {
+    const v = 150 + Math.random() * 105 | 0;
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+  }
+  g.strokeStyle = '#777'; g.lineWidth = 3;
+  g.strokeRect(0, 0, 256, 128); g.strokeRect(128, 128, 256, 128); g.strokeRect(-128, 128, 256, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+})();
+
 // ---------- BUILDING BLOCKS ----------
 let colliders = [], doors = [], balls = [], flicker = null;
 const mat = (color, glow = 0) => new THREE.MeshStandardMaterial(
@@ -51,6 +85,14 @@ const mat = (color, glow = 0) => new THREE.MeshStandardMaterial(
 function box(x, y, z, w, h, d, color, solid = true, glow = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, glow));
   m.position.set(x, y, z);
+  if (!glow) {
+    const uv = m.geometry.attributes.uv, size = [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
+    for (let i = 0; i < uv.count; i++)
+      uv.setXY(i, uv.getX(i) * size[i / 4 | 0][0] / 2, uv.getY(i) * size[i / 4 | 0][1] / 2);
+    m.material.map = grain;
+  }
+  m.receiveShadow = true;
+  m.castShadow = solid && w < 8 && d < 8;
   level.add(m);
   if (solid) colliders.push(new THREE.Box3().setFromObject(m));
   return m;
@@ -108,13 +150,17 @@ function atmosphere(sky, far, brightness) {
   scene.background = new THREE.Color(sky);
   scene.fog = new THREE.Fog(sky, 4, far);
   level.add(new THREE.HemisphereLight(0xffffff, 0x443366, brightness));
-  const sun = new THREE.DirectionalLight(0xfff0dd, brightness * 0.7);
-  sun.position.set(3, 8, 5); level.add(sun);
+  sun = new THREE.DirectionalLight(0xfff0dd, brightness * 0.7);
+  sun.position.set(3, 12, 5); level.add(sun);
+  sun.castShadow = save.shadows;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
+  sun.shadow.bias = -0.001; sun.shadow.normalBias = 0.03;
 }
 
 function ball(x, z, r, color) {
   const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat(color));
-  m.position.set(x, 1, z); level.add(m);
+  m.position.set(x, 1, z); m.castShadow = true; level.add(m);
   balls.push({ m, r, v: V() });
 }
 
@@ -134,6 +180,13 @@ const areas = {
       box(-6 + i * 1.3, 0.25 * (i + 1), 6.5, 1.2, 0.5 * (i + 1), 1.5, 0xffb547);
     for (const x of [-7.8, 7.8]) box(x, 4.4, 0, 0.1, 0.1, 15, 0xffb547, false, 1);
     ball(2, 0, 0.25, 0xff5fa2);
+    sign(['HAND COLOURS', 'Touch a ball'], -7.95, 1.9, -5, 3, 1, Math.PI / 2);
+    COLOURS.forEach(([, colour], i) => {
+      const z = -6.5 + i * 0.6;
+      box(-7, 0.35, z, 0.3, 0.7, 0.3, 0x3b2f63);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), mat(colour, 0.25));
+      orb.position.set(-7, 0.85, z); level.add(orb); swatches.push(orb);
+    });
     box(6, 2, 6, 1, 4, 1, 0x35c46a);                  // climbing pillar
   },
   horror() {
@@ -177,7 +230,6 @@ const areas = {
 // ---------- PLAYER ----------
 const RADIUS = 0.07;
 // ----- TUNING: change these numbers to adjust how movement feels -----
-const REACH = 1.25;        // arm length (bigger = longer arms)
 const JUMP_BOOST = 1.15;   // extra speed when you let go
 const MAX_SPEED = 7;       // fastest you can launch
 const WALL_SLIDE = 1.2;    // how fast you slide down walls without grip
@@ -186,16 +238,24 @@ const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
   rig.add(grip);
   const mesh = new THREE.Group();
-  const skin = mat(0xffc08a, 0.2);
-  const piece = (w, h, d, x, y, z) => {
-    const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skin);
-    part.position.set(x, y, z); mesh.add(part);
+  const capsule = (r, len, material, parent, x, y, z) => {
+    const part = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8).rotateX(Math.PI / 2), material);
+    part.position.set(x, y, z); part.castShadow = true; parent.add(part);
+    return part;
   };
-  piece(0.045, 0.095, 0.09, 0, 0, 0);                              // palm
-  for (const y of [-0.032, 0, 0.032]) piece(0.035, 0.026, 0.07, 0, y, -0.075); // fingers
-  piece(0.035, 0.03, 0.06, 0, 0.062, -0.025);                      // thumb
+  capsule(0.047, 0.035, fur, mesh, 0, 0, 0).scale.set(0.65, 1.25, 1);   // palm
+  capsule(0.043, 0.1, fur, mesh, 0, 0, 0.11);                           // forearm
+  const fingers = [0.047, 0.016, -0.016, -0.047].map(y => [y, -0.05]).concat([[0.072, 0.005]])
+    .map(([y, z]) => {
+      const base = new THREE.Group(), tip = new THREE.Group();
+      base.position.set(0, y, z); tip.position.z = -0.048;
+      capsule(0.016, 0.03, fur, base, 0, 0, -0.024);
+      capsule(0.015, 0.025, pad, tip, 0, 0, -0.02);
+      base.add(tip); mesh.add(base);
+      return { base, tip, curl: 0 };
+    });
   scene.add(mesh);
-  const hand = { grip, mesh, pos: V(), last: V(), speed: V(), anchor: null, normal: V(), ready: false, source: null, free: 1 };
+  const hand = { grip, mesh, fingers, pos: V(), last: V(), speed: V(), anchor: null, normal: V(), ready: false, source: null, free: 1 };
   grip.addEventListener('connected', e => hand.source = e.data);
   grip.addEventListener('disconnected', () => hand.source = null);
   return hand;
@@ -229,7 +289,8 @@ const headPos = () => { rig.updateMatrixWorld(true); return camera.getWorldPosit
 function load(name) {
   level.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
   level.clear();
-  colliders = []; doors = []; balls = []; flicker = null;
+  colliders = []; doors = []; balls = []; swatches = []; flicker = null; sun = null;
+  closeMenu();
   areas[name]();
   if (name !== 'lobby') door(0, -(areaSize[name] / 2 - 0.1), 0, 'BACK TO LOBBY', 'lobby', 0xb48cff);
   const head = headPos();
@@ -253,7 +314,7 @@ function moveHands(dt) {
     h.mesh.visible = renderer.xr.isPresenting && h.grip.visible;
     if (!h.mesh.visible) { h.anchor = null; h.ready = false; continue; }
     // long arms: stretch the hand away from the head so you can reach the floor
-    const target = h.grip.getWorldPosition(V()).sub(head).multiplyScalar(REACH).add(head);
+    const target = h.grip.getWorldPosition(V()).sub(head).multiplyScalar(save.reach).add(head);
     if (!h.ready) { h.pos.copy(target); h.last.copy(target); h.ready = true; }
     if (h.anchor) {
       const d = target.clone().sub(h.anchor);
@@ -299,6 +360,14 @@ function moveHands(dt) {
     h.speed.copy(h.pos).sub(h.last).divideScalar(dt); h.last.copy(h.pos);
     h.mesh.position.copy(h.pos);
     h.grip.getWorldQuaternion(h.mesh.quaternion);
+    // fingers follow the trigger, grip button and thumb
+    const b = h.source?.gamepad?.buttons, side = h.source?.handedness === 'left' ? -1 : 1;
+    h.fingers.forEach((f, i) => {
+      const want = !b ? 0 : i === 0 ? b[0].value : i < 4 ? b[1].value : (b[3]?.touched || b[4]?.touched ? 0.8 : 0);
+      f.curl += (want - f.curl) * Math.min(1, 15 * dt);
+      f.base.rotation.y = side * (0.15 + f.curl * 1.2);
+      f.tip.rotation.y = side * (0.2 + f.curl * 1.4);
+    });
   }
   return gripping > 0;
 }
@@ -366,17 +435,112 @@ function controls(dt) {
   for (const source of renderer.xr.getSession().inputSources) {
     if (source.handedness !== 'right' || !source.gamepad) continue;
     const x = source.gamepad.axes[2] || 0;
-    if (Math.abs(x) > 0.7 && !turned) {             // snap turn around your head
+    if (Math.abs(x) > 0.7 && !turned && save.turn) {             // snap turn around your head
       const before = headPos();
-      rig.rotation.y -= Math.sign(x) * Math.PI / 6;
+      rig.rotation.y -= Math.sign(x) * save.turn * Math.PI / 180;
       rig.position.add(before.sub(headPos()));
-      velocity.applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.sign(x) * Math.PI / 6);
+      velocity.applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.sign(x) * save.turn * Math.PI / 180);
       recent.length = 0;
       hands.forEach(h => { h.anchor = null; h.ready = false; });
     }
     turned = Math.abs(x) > 0.7;
   }
 }
+
+// ---------- MENU ----------
+const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 640;
+const menuTex = new THREE.CanvasTexture(canvas); menuTex.colorSpace = THREE.SRGBColorSpace;
+const menu = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.75),
+  new THREE.MeshBasicMaterial({ map: menuTex, depthTest: false, fog: false, transparent: true }));
+menu.renderOrder = 10; menu.visible = false; scene.add(menu);
+let page = 'main', hover = -1;
+
+function items() {
+  const go = p => () => { page = p; };
+  const set = change => () => { change(); applySave(); };
+  const back = ['Back', go('main')];
+  if (page === 'modes') return [...['horror', 'football', 'tag', 'survival']
+    .map(n => [n[0].toUpperCase() + n.slice(1), () => load(n)]), back];
+  if (page === 'cosmetics') return [...COLOURS.map(([name], i) =>
+    [(save.colour === i ? '✓ ' : '') + name, set(() => save.colour = i)]), back];
+  if (page === 'settings') return [
+    [`Shadows: ${save.shadows ? 'on' : 'off'}`, set(() => save.shadows = !save.shadows)],
+    [`Turn: ${save.turn || 'off'}`, set(() => save.turn = { 30: 45, 45: 0, 0: 30 }[save.turn])],
+    [`Arm length: ${save.reach}`, set(() => save.reach = { 1.25: 1.4, 1.4: 1.1, 1.1: 1.25 }[save.reach])],
+    back];
+  return [['Game modes', go('modes')], ['Cosmetics', go('cosmetics')], ['Settings', go('settings')],
+    ['Return to lobby', () => load('lobby')], ['Close', closeMenu]];
+}
+function draw() {
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#1b1433'; g.fillRect(0, 0, 512, 640);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 44px system-ui'; g.fillStyle = '#ffb547'; g.fillText('Grip Hollow', 256, 52);
+  g.font = '32px system-ui';
+  items().forEach(([label], i) => {
+    g.fillStyle = i === hover ? '#ffb547' : '#3b2f63'; g.fillRect(40, 100 + i * 75, 432, 64);
+    g.fillStyle = i === hover ? '#1b1433' : '#f3ecff'; g.fillText(label, 256, 133 + i * 75);
+  });
+  menuTex.needsUpdate = true;
+}
+function closeMenu() { menu.visible = false; laser.visible = false; }
+function toggleMenu() {
+  if (menu.visible) return closeMenu();
+  const head = headPos(), ahead = camera.getWorldDirection(V()).setY(0).normalize();
+  menu.position.copy(head).addScaledVector(ahead, 0.8);
+  menu.lookAt(head.x, menu.position.y, head.z);
+  page = 'main'; hover = -1; menu.visible = true; draw();
+}
+
+const ray = new THREE.Raycaster();
+function pointed() {
+  const hit = ray.intersectObject(menu)[0];
+  const i = hit ? Math.floor(((1 - hit.uv.y) * 640 - 100) / 75) : -1;
+  return i >= 0 && i < items().length ? i : -1;
+}
+function choose(i) {
+  if (i < 0) return;
+  items()[i][1]();
+  hover = -1; draw();
+}
+
+const laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), new THREE.Vector3(0, 0, -1.5)]),
+  new THREE.LineBasicMaterial({ color: 0xffb547 }));
+laser.visible = false;
+const pointers = [0, 1].map(i => {
+  const c = renderer.xr.getController(i); rig.add(c);
+  c.addEventListener('connected', e => { if (e.data.handedness === 'right') c.add(laser); });
+  c.addEventListener('selectstart', () => {
+    if (!menu.visible || laser.parent !== c) return;
+    choose(pointed());
+  });
+  return c;
+});
+
+let xDown = false;
+function updateMenu() {
+  const left = hands.find(h => h.source?.handedness === 'left');
+  const x = !!left?.source.gamepad?.buttons[4]?.pressed;
+  if (x && !xDown) toggleMenu();
+  xDown = x;
+  laser.visible = menu.visible && renderer.xr.isPresenting;
+  if (!laser.visible || !laser.parent) return;
+  rig.updateMatrixWorld(true);
+  ray.ray.origin.setFromMatrixPosition(laser.parent.matrixWorld);
+  ray.ray.direction.set(0, 0, -1).transformDirection(laser.parent.matrixWorld);
+  const i = pointed();
+  if (i !== hover) { hover = i; draw(); }
+}
+addEventListener('keydown', e => { if (e.code === 'KeyM') toggleMenu(); });
+let downX = 0, downY = 0;
+addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+addEventListener('pointerup', e => {
+  if (!menu.visible || renderer.xr.isPresenting || Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  choose(pointed());
+});
+
+applySave();
 
 // ---------- GAME LOOP ----------
 const clock = new THREE.Clock();
@@ -393,6 +557,12 @@ renderer.setAnimationLoop(time => {
   controls(dt);
   moveBody(dt, moveHands(dt));
   moveBalls(dt);
+  updateMenu();
+  swatches.forEach((orb, i) => {
+    if (save.colour !== i && hands.some(h => h.mesh.visible && h.pos.distanceTo(orb.position) < 0.2)) {
+      save.colour = i; applySave();
+    }
+  });
   if (flicker) flicker.intensity = Math.random() < 0.04 ? 1 : 12 + Math.sin(time / 90) * 2;
   const head = headPos();
   for (const d of doors) {
