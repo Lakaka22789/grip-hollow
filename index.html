@@ -36,7 +36,7 @@
 <body>
 <div id="help">
   <h1>APEFULL</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 18)</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 19)</p>
   <p>Meta name (shows above your monkey): <input id="name" maxlength="16"></p>
   <p><b>On Chromebook:</b> W A S D to walk, Shift to sprint, drag to look.</p>
   <p><b>Items:</b> grip to pick up, right stick up/down selects, B uses, Y drops, click right stick for torch. Chromebook: E, Q, F, G, L.</p>
@@ -60,6 +60,9 @@ renderer.xr.enabled = true;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.xr.setFoveation(1);
+// Quest 2: lighter graphics so it stays smooth
+const quest2 = /Quest 2/.test(navigator.userAgent);
+if (quest2) { renderer.xr.setFramebufferScaleFactor(0.85); renderer.shadowMap.enabled = false; }
 document.body.append(renderer.domElement, VRButton.createButton(renderer));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 200);
@@ -82,6 +85,7 @@ try { Object.assign(save, JSON.parse(localStorage.getItem('gripHollow'))); } cat
 const fur = new THREE.MeshStandardMaterial({ roughness: 1 });
 const pad = new THREE.MeshStandardMaterial({ color: 0x1d1a1c, roughness: 0.6 });
 let swatches = [], sun = null;
+if (quest2 && !save.questSet) Object.assign(save, { low: true, shadows: false, questSet: true });
 function applySave() {
   fur.color.set(COLOURS[save.colour][1]);
   queueMicrotask(() => bodyFur.color.copy(fur.color));
@@ -210,7 +214,7 @@ const areas = {
       const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), mat(colour, 0.25));
       orb.position.set(-21, 0.85, z); level.add(orb); swatches.push(orb);
     });
-    const mirror = new Reflector(new THREE.PlaneGeometry(3, 2.6), { textureWidth: 768, textureHeight: 768 });
+    const mirror = new Reflector(new THREE.PlaneGeometry(3, 2.6), { textureWidth: quest2 ? 384 : 768, textureHeight: quest2 ? 384 : 768 });
     mirror.position.set(-21.9, 1.4, -1.5); mirror.rotation.y = Math.PI / 2; level.add(mirror);
     const draw = mirror.onBeforeRender;
     mirror.onBeforeRender = (...a) => { avatar.visible = true; hud.visible = false; draw.apply(mirror, a); avatar.visible = false; hud.visible = true; };
