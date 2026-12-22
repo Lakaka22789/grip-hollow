@@ -17,7 +17,7 @@
 <body>
 <div id="help">
   <h1>Grip Hollow</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns.</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Movement v3)</p>
   <p><b>On Chromebook:</b> W A S D to walk, drag to look.</p>
   <p>Walk up to a door to go through it.</p>
 </div>
@@ -134,6 +134,7 @@ const areas = {
       box(-6 + i * 1.3, 0.25 * (i + 1), 6.5, 1.2, 0.5 * (i + 1), 1.5, 0xffb547);
     for (const x of [-7.8, 7.8]) box(x, 4.4, 0, 0.1, 0.1, 15, 0xffb547, false, 1);
     ball(2, 0, 0.25, 0xff5fa2);
+    box(6, 2, 6, 1, 4, 1, 0x35c46a);                  // climbing pillar
   },
   horror() {
     atmosphere(0x05040a, 13, 0.25);
@@ -174,14 +175,30 @@ const areas = {
 };
 
 // ---------- PLAYER ----------
-const RADIUS = 0.07, REACH = 1.25;
+const RADIUS = 0.07;
+// ----- TUNING: change these numbers to adjust how movement feels -----
+const REACH = 1.25;        // arm length (bigger = longer arms)
+const JUMP_BOOST = 1.15;   // extra speed when you let go
+const MAX_SPEED = 7;       // fastest you can launch
+const WALL_SLIDE = 1.2;    // how fast you slide down walls without grip
 const velocity = V();
 const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
   rig.add(grip);
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(RADIUS, 16, 12), mat(0xffc08a, 0.2));
+  const mesh = new THREE.Group();
+  const skin = mat(0xffc08a, 0.2);
+  const piece = (w, h, d, x, y, z) => {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skin);
+    part.position.set(x, y, z); mesh.add(part);
+  };
+  piece(0.045, 0.095, 0.09, 0, 0, 0);                              // palm
+  for (const y of [-0.032, 0, 0.032]) piece(0.035, 0.026, 0.07, 0, y, -0.075); // fingers
+  piece(0.035, 0.03, 0.06, 0, 0.062, -0.025);                      // thumb
   scene.add(mesh);
-  return { grip, mesh, pos: V(), last: V(), speed: V(), anchor: null, normal: V(), ready: false };
+  const hand = { grip, mesh, pos: V(), last: V(), speed: V(), anchor: null, normal: V(), ready: false, source: null, free: 1 };
+  grip.addEventListener('connected', e => hand.source = e.data);
+  grip.addEventListener('disconnected', () => hand.source = null);
+  return hand;
 });
 
 // Pushes a sphere out of every solid box. Returns the surface direction if it touched one.
@@ -220,13 +237,18 @@ function load(name) {
   rig.position.z += 4 - head.z;
   rig.position.y += 1 - head.y;
   velocity.set(0, 0, 0);
+  recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
 const areaSize = { horror: 16, football: 24, tag: 20, survival: 14 };
 
+const recent = [];   // last few pushes, averaged so leaps feel smooth
 function moveHands(dt) {
   const head = headPos();
   const push = V(); let gripping = 0;
+  // you are supported if a hand is gripping or resting on top of something
+  const supported = hands.some(h => h.anchor &&
+    (h.normal.y > 0.7 || h.source?.gamepad?.buttons[1]?.pressed));
   for (const h of hands) {
     h.mesh.visible = renderer.xr.isPresenting && h.grip.visible;
     if (!h.mesh.visible) { h.anchor = null; h.ready = false; continue; }
@@ -235,7 +257,14 @@ function moveHands(dt) {
     if (!h.ready) { h.pos.copy(target); h.last.copy(target); h.ready = true; }
     if (h.anchor) {
       const d = target.clone().sub(h.anchor);
-      if (d.dot(h.normal) > 0.002 || d.length() > 0.6) { h.anchor = null; h.pos.copy(target); }
+      // holding the grip button locks your hand on, for climbing
+      const holding = h.source?.gamepad?.buttons[1]?.pressed;
+      const lifted = d.dot(h.normal) > 0.003 || d.length() > 0.6;
+      if (holding ? d.length() > 1.2 : lifted) { h.anchor = null; h.pos.copy(target); }
+      else if (!supported) {                           // slide down bare walls
+        h.slide = Math.min((h.slide || 0) + 4 * dt, WALL_SLIDE);
+        h.anchor.y -= h.slide * dt;
+      } else h.slide = 0;
     } else {
       // move in small steps so fast swings can't pass through walls
       const step = target.clone().sub(h.pos);
@@ -246,20 +275,30 @@ function moveHands(dt) {
         const n = collide(h.pos, RADIUS);
         if (n) {
           h.anchor = h.pos.clone(); h.normal.copy(n);
+          if (h.free > 0.1) h.source?.gamepad?.hapticActuators?.[0]?.pulse(0.5, 25)?.catch(() => {});
           break;
         }
       }
     }
+    h.free = h.anchor ? 0 : h.free + dt;
     if (h.anchor) { h.pos.copy(h.anchor); push.add(h.anchor).sub(target); gripping++; }
   }
   if (gripping) {
     push.divideScalar(gripping);
     rig.position.add(push);
-    velocity.lerp(push.divideScalar(dt).clampLength(0, 7), 0.4);
+    recent.push(push.divideScalar(dt));
+    if (recent.length > 6) recent.shift();
+    velocity.set(0, 0, 0);
+    recent.forEach(v => velocity.add(v));
+    velocity.divideScalar(recent.length).clampLength(0, MAX_SPEED);
+  } else if (recent.length) {                          // just let go: leap
+    velocity.multiplyScalar(JUMP_BOOST).clampLength(0, MAX_SPEED);
+    recent.length = 0;
   }
   for (const h of hands) {
     h.speed.copy(h.pos).sub(h.last).divideScalar(dt); h.last.copy(h.pos);
     h.mesh.position.copy(h.pos);
+    h.grip.getWorldQuaternion(h.mesh.quaternion);
   }
   return gripping > 0;
 }
@@ -331,6 +370,8 @@ function controls(dt) {
       const before = headPos();
       rig.rotation.y -= Math.sign(x) * Math.PI / 6;
       rig.position.add(before.sub(headPos()));
+      velocity.applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.sign(x) * Math.PI / 6);
+      recent.length = 0;
       hands.forEach(h => { h.anchor = null; h.ready = false; });
     }
     turned = Math.abs(x) > 0.7;
