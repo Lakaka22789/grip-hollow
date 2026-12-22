@@ -36,7 +36,7 @@
 <body>
 <div id="help">
   <h1>APEFULL</h1>
-  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 19)</p>
+  <p><b>In VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. <b>Climb:</b> touch a surface, hold the grip button and pull. (Version 21)</p>
   <p>Meta name (shows above your monkey): <input id="name" maxlength="16"></p>
   <p><b>On Chromebook:</b> W A S D to walk, Shift to sprint, drag to look.</p>
   <p><b>Items:</b> grip to pick up, right stick up/down selects, B uses, Y drops, click right stick for torch. Chromebook: E, Q, F, G, L.</p>
@@ -353,7 +353,6 @@ function drawHud() {
   g.textAlign = 'center'; g.fillStyle = '#ffb547'; g.font = 'bold 30px system-ui';
   g.fillText(noteTime > 0 ? note : task, 256, 40, 490);
   g.fillStyle = '#f3ecff'; g.font = '26px system-ui'; g.fillText(`Monkey coins: ${save.coins}`, 256, 70);
-  g.fillStyle = tired ? '#ff4d4d' : '#5dff8f'; g.fillRect(16, 82, 4.8 * stamina, 10);
   hudTex.needsUpdate = true;
 }
 function say(text) { note = text; noteTime = 3; drawHud(); }
@@ -1089,7 +1088,7 @@ function updateGame(dt, time) {
 }
 
 // ---------- STAMINA, SOUND, WEATHER, SCARES, EVENTS ----------
-let stamina = 100, tired = false, lastHead = null, hemi = null, base = null, locks = [], bonus = null;
+let lastHead = null, hemi = null, base = null, locks = [], bonus = null;
 let weather = 'clear', weatherTime = 20, eventTime = 30, scareTime = 25, power = 0, alarm = 0, flash = 0, bolt = 0, beep = 0, hudTime = 0, rainGain = null;
 const rand = (a, b) => a + Math.random() * (b - a);
 function tone(from, to, dur, vol, type = 'sawtooth') {
@@ -1138,10 +1137,6 @@ function randomEvent() {
 }
 
 function updateExtra(dt) {
-  const head = headPos(), moved = lastHead ? head.distanceTo(lastHead) / dt : 0;
-  lastHead = head.clone();
-  stamina = THREE.MathUtils.clamp(stamina + dt * (moved > 1.5 ? -7 : moved < 0.4 ? 9 : 2), 0, 100);
-  if (stamina <= 0) tired = true; else if (stamina > 30) tired = false;
   if ((hudTime -= dt) <= 0) { hudTime = 0.25; drawHud(); }
 
   if (audio && !rainGain) rainGain = hiss(0, 0, 1800, true);
@@ -1432,10 +1427,10 @@ function open(id, ready) {
   peer = new Peer(id);
   peer.on('open', ready);
   peer.on('call', call => { call.answer(voice || undefined); hear(call); });
-  peer.on('error', e => say(`Connection problem: ${e.type}`));
+  peer.on('error', e => say(e.type === 'peer-unavailable' ? 'No room with that code' : `Connection problem: ${e.type}`));
 }
 async function host() {
-  await getVoice();
+  await Promise.race([getVoice(), new Promise(r => setTimeout(r, 3000))]);
   const code = Math.random().toString(36).slice(2, 7).toUpperCase();
   open('apefull-' + code, () => { Object.assign(room_, { code, host: true }); say(`Room code ${code}`); document.getElementById('code').value = code; });
   setTimeout(() => peer?.on('connection', c => {
@@ -1446,11 +1441,13 @@ async function host() {
   }), 0);
 }
 async function join(code) {
-  await getVoice();
+  say('Joining...');
+  await Promise.race([getVoice(), new Promise(r => setTimeout(r, 3000))]);
   open(undefined, () => {
     hostLink = peer.connect('apefull-' + code, { metadata: { uid: save.uid } });
     hostLink.on('open', () => { Object.assign(room_, { code, host: false }); say('Joined room'); });
     hostLink.on('data', handle);
+    setTimeout(() => { if (!room_.code) say('Could not join. Check the code and Wi-Fi'); }, 10000);
     hostLink.on('close', () => { room_.code = ''; Object.keys(peers).forEach(drop); say('Left the room'); });
   });
 }
@@ -1744,7 +1741,7 @@ function load(name) {
   }
   if (scare > 0 && mini) mini = null;
   mirrorRef?.dispose(); mirrorRef = null;
-  area = name; monsters = []; pickups = []; stands = []; goal = got = 0; loot = []; usables = []; health = 100; hurtTime = 0; powered = destroy = freed = false; escapeTime = 0; locks = []; bonus = null; power = alarm = flash = 0; lastHead = null; stamina = 100; tired = false;
+  area = name; monsters = []; pickups = []; stands = []; goal = got = 0; loot = []; usables = []; health = 100; hurtTime = 0; powered = destroy = freed = false; escapeTime = 0; locks = []; bonus = null; power = alarm = flash = 0; lastHead = null;
   scareTime = rand(20, 50); eventTime = rand(30, 60); safe = 5; scare = 0; face.visible = false; endScare();
   level.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
   level.clear();
@@ -1817,8 +1814,7 @@ function moveHands(dt) {
     recent.forEach(v => velocity.add(v));
     velocity.divideScalar(recent.length).clampLength(0, MAX_SPEED);
   } else if (recent.length) {                          // just let go: leap
-    velocity.multiplyScalar(JUMP_BOOST).clampLength(0, tired ? 3.5 : MAX_SPEED);
-    if (velocity.length() > 2) stamina = Math.max(0, stamina - 5);
+    velocity.multiplyScalar(JUMP_BOOST).clampLength(0, MAX_SPEED);
     recent.length = 0;
   }
   for (const h of hands) {
@@ -1892,7 +1888,7 @@ function controls(dt) {
   if (!renderer.xr.isPresenting) {
     const move = new THREE.Vector3(!!keys.KeyD - !!keys.KeyA, 0, !!keys.KeyS - !!keys.KeyW);
     move.applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
-    rig.position.addScaledVector(move.normalize(), (tired ? 1.8 : keys.ShiftLeft ? 5 : 3) * dt);
+    rig.position.addScaledVector(move.normalize(), (keys.ShiftLeft ? 5 : 3) * dt);
     return;
   }
   for (const source of renderer.xr.getSession().inputSources) {
@@ -1918,6 +1914,8 @@ const menu = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.75),
 menu.renderOrder = 10; menu.visible = false; scene.add(menu);
 let page = 'main', hover = -1;
 
+let typedCode = '';
+const KEYS = ['ABCDEF', 'GHIJKL', 'MNOPQR', 'STUVWX', 'YZ0123', '456789'];
 function items() {
   const go = p => () => { page = p; };
   const set = change => () => { change(); applySave(); };
@@ -1950,7 +1948,15 @@ function items() {
     [`Pattern: ${PATTERNS[save.pattern]}`, look(() => save.pattern = (save.pattern + 1) % PATTERNS.length)],
     [`Hat/glasses: ${save.hat || 'none'}`, look(() => save.hat = owned[(owned.indexOf(save.hat) + 1) % owned.length])],
     back]; }
+  if (page === 'join') return [
+    [`Code: ${typedCode.padEnd(5, '_').split('').join(' ')}`, () => {}],
+    ...KEYS.map((k, i) => [k.split('').join('  '), () => { if (typedCode.length < 5) page = 'key' + i; }]),
+    ['Delete', () => typedCode = typedCode.slice(0, -1)],
+    ['Join room', () => { if (typedCode.length < 5) return say('Enter all 5 characters'); document.getElementById('code').value = typedCode; join(typedCode); closeMenu(); }],
+    ['Back', go('room')]];
+  if (page.startsWith('key')) return [...KEYS[page.slice(3)].split('').map(c => [c, () => { typedCode += c; page = 'join'; }]), ['Back', go('join')]];
   if (page === 'room') return [
+    ...(room_.code ? [] : [['Join with a code', () => { typedCode = ''; page = 'join'; }]]),
     [room_.code ? `Room ${room_.code} (${1 + Object.keys(peers).length})` : 'Create private room', () => room_.code || host()],
     [`Vote: ${MODES[vote]}`, () => { vote = (vote + 1) % 4; }],
     ['Send vote', () => toHost({ t: 'vote', mode: vote })],
