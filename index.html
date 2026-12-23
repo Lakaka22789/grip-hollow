@@ -340,7 +340,7 @@ function treeMonkeys(spots) {
   move(0); lobbyAnim.push((dt, t) => move(t));
 }
 function scenery(name) {
-  const half = areaSize[name] / 2, onBeach = name === 'football' && footyMap !== 'stadium', day = !onBeach && ['lobby', 'tag', 'football', 'survival', 'sky', 'mall'].includes(name), dark = ['nest', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'store', 'alien'].includes(name);
+  const half = areaSize[name] / 2, onBeach = name === 'football' && footyMap !== 'stadium', day = !onBeach && ['park', 'lobby', 'tag', 'football', 'survival', 'sky', 'mall'].includes(name), dark = ['nest', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'store', 'alien'].includes(name);
   fx = { day, flames: [], puffs: [], beams: [] };
   apparition = null; apparitionWait = 14;
   if (DREAD.includes(name)) base.far *= 0.85;   // thicker fog
@@ -634,6 +634,7 @@ const areas = {
     door(15, -21.9, 0, 'VOLCANO', 'volcano', 0xff5a1a);
     door(15, LOBBY_BACK - 0.1, Math.PI, 'SKY ISLANDS', 'sky', 0x5fc8ff);
     door(-21.9, 5, Math.PI / 2, 'SHOPPING MALL', 'mall', 0xff5fa2);
+    door(-21.9, 18, Math.PI / 2, 'DINO PARK', 'park', 0x46d05a);
     jumpPad(12, 0, 3, 11);
     sign(['BOUNCE PAD', 'T / left trigger: snowball'], 12, 3.6, 3, 2.6, 0.9);
     // beat all three big worlds to be crowned
@@ -897,6 +898,127 @@ const areas = {
       if (at(19, 5)) cut('THE END', 'Back to the jungle...');
       if (at(23, 6)) queueMicrotask(() => load('lobby'));
     });
+  },
+  park() {   // a sunny park full of dinosaur games
+    atmosphere(0x8fd3ff, 110, 1.4);
+    room(80, 1.5, 0x5f9a3a, 0x8a6a44);
+    dinoDetails(34);
+    let ride = null;
+    const near = (x, z, r) => { const h = headPos(); return Math.hypot(h.x - x, h.z - z) < r; };
+    const touched = (p, r) => near(p.x, p.z, r) || hands.some(h => h.mesh.visible && h.pos.distanceTo(p) < r);
+    const win = (coins, text) => { save.coins += coins; applySave(); buzz(0.7, 150); tone(500, 1200, 0.4, 0.2, 'sine'); say(`${text} +${coins} coins`); };
+    const board = (x, z, title, line) => sign([title, line], x, 2.6, z, 3.4, 1.1, 0, '#ffb547');
+    // a round pad: stand on it for a moment to start a game, step off before you can start again
+    const pad = (x, z, colour, start) => {
+      piece(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 20), unlit(colour), x, 0.05, z);
+      let on = 0, armed = true;
+      lobbyAnim.push(dt => {
+        if (!near(x, z, 1.2)) { on = 0; armed = true; return; }
+        if (armed && !ride && (on += dt) > 1.5) { armed = false; on = 0; start(); }
+      });
+    };
+
+    // 1. feed the T-rex
+    const rex = dino(0x8a2a1a, -25, -8, false, 1.6);
+    box(-12, 0.4, 2, 1.2, 0.8, 1.2, 0x7a5030);
+    const meat = piece(new THREE.SphereGeometry(0.3, 10, 8), mat(0xc0303a, 0.3), -12, 1.2, 2);
+    piece(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), mat(0xf1e6c8, 0.2), 0, 0, 0, meat).rotation.z = 1.2;
+    board(-12, 0.8, 'FEED THE T-REX', 'Grab the meat, carry it to his mouth');
+    let carrying = false, fed = 0, chomp = 0;
+    lobbyAnim.push((dt, t) => {
+      const head = headPos();
+      if (!carrying && !ride && touched(meat.position, 0.9)) { carrying = true; say('Take it to the T-rex!'); }
+      if (carrying) meat.position.set(head.x, head.y - 0.55, head.z - 0.5); else meat.position.set(-12, 1.2, 2);
+      chomp = Math.max(0, chomp - dt);
+      rex.position.y = Math.abs(Math.sin(chomp * 10)) * 0.4;
+      if (carrying && near(-20.5, -8, 2.5)) { carrying = false; chomp = 1; tone(120, 40, 0.8, 0.4); win(++fed % 5 ? 3 : 15, fed % 5 ? `CHOMP! ${fed % 5}/5` : 'He is full!'); }
+    });
+
+    // 2. dig for bones and build a skeleton
+    board(20, 9.5, 'DINO DIG', 'Stand on a mound to dig. Find all 6 bones');
+    const skeleton = new THREE.Group(); skeleton.position.set(20, 0, -9); level.add(skeleton);
+    const white = mat(0xf1e6c8, 0.2);
+    const parts = [[0.25, 2.4, 0, 1.4, 1.57], [0.5, 0.5, 1.7, 2.1, 0], [0.12, 1.4, -0.7, 0.7, 0], [0.12, 1.4, 0.7, 0.7, 0], [0.15, 1.6, -1.9, 1.2, 1.2], [0.15, 1, 1.3, 1.75, -0.8]]
+      .map(([r, len, x, y, tilt]) => { const m = piece(new THREE.CylinderGeometry(r, r, len, 8), white, x, y, 0, skeleton); m.rotation.z = tilt; m.visible = false; return m; });
+    let found = 0;
+    const mounds = [[14, 6], [20, 3], [26, 7], [15, -2], [27, -1], [22, 12]].map(([x, z]) => ({ m: piece(new THREE.SphereGeometry(0.9, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x8a5a30), x, 0, z), on: 0 }));
+    lobbyAnim.push(dt => {
+      for (const d of mounds) {
+        if (!d.m.visible) continue;
+        if (ride || !near(d.m.position.x, d.m.position.z, 1)) { d.on = 0; continue; }
+        if ((d.on += dt) < 1.5) { d.m.scale.y = 1 - d.on * 0.5; continue; }
+        d.m.visible = false; parts[found++].visible = true; win(2, `Bone ${found}/6!`);
+        if (found === parts.length) { win(20, 'Skeleton complete!'); found = 0; setTimeout(() => { for (const e of mounds) { e.m.visible = true; e.m.scale.y = 1; e.on = 0; } parts.forEach(b => b.visible = false); }, 6000); }
+      }
+    });
+
+    // 3. race a raptor through the rings
+    const track = [[0, -18], [-10, -30], [8, -34], [24, -28], [10, -19], [0, -11]];
+    const hoops = track.map(([x, z]) => { const m = piece(new THREE.TorusGeometry(1.6, 0.12, 6, 20), unlit(0xffd23f), x, 1.6, z); m.visible = false; return m; });
+    const racer = dino(0x4a8a3a, 3, -8, false, 0.55);
+    let race = null;
+    board(0, -9.6, 'RAPTOR RACE', 'Run through every ring before the raptor');
+    pad(0, -7, 0xffd23f, () => { race = { wait: 3, ring: 0, at: 0, x: 3, z: -8 }; say('Ready... the race starts in 3'); tone(400, 400, 0.2, 0.2, 'square'); });
+    lobbyAnim.push(dt => {
+      hoops.forEach((h, i) => { h.visible = !!race && i === race.ring; });
+      if (!race) { racer.position.set(3, 0, -8); return; }
+      if (race.wait > 0) { if ((race.wait -= dt) <= 0) { say('GO!'); tone(900, 900, 0.4, 0.2, 'square'); } return; }
+      const [tx, tz] = track[race.at], dx = tx - race.x, dz = tz - race.z, d = Math.hypot(dx, dz), step = 2.6 * dt;
+      if (d <= step) race.at++; else { race.x += dx / d * step; race.z += dz / d * step; racer.rotation.y = Math.atan2(-dz, dx); }
+      racer.position.set(race.x, Math.abs(Math.sin(race.at + d * 3)) * 0.2, race.z);
+      if (near(...track[race.ring], 1.8)) { race.ring++; tone(600, 1000, 0.2, 0.15, 'sine'); }
+      if (race.ring === track.length) { race = null; win(25, 'You beat the raptor!'); }
+      else if (race.at === track.length) { race = null; say('The raptor won! Stand on the pad to try again'); }
+    });
+
+    // 4 and 5. rides: your head follows the dinosaur until the ride ends
+    const carry = (x, y, z) => { const h = headPos(); rig.position.x += x - h.x; rig.position.y += y - h.y; rig.position.z += z - h.z; velocity.set(0, 0, 0); walk.set(0, 0, 0); hands.forEach(k => { k.anchor = null; k.ready = false; }); };
+    const flyer = new THREE.Group(); level.add(flyer);
+    piece(new THREE.ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2), mat(0x8a5a40, 0.2), 0, 0, 0, flyer);
+    const wings = [-1, 1].map(k => piece(new THREE.ConeGeometry(0.8, 3.6, 3).rotateX(k * Math.PI / 2).scale(1, 0.12, 1).translate(0, 0, k * 1.8), mat(0xb07a50, 0.2), 0, 0, 0, flyer));
+    board(-12, 12, 'PTERODACTYL RIDE', 'Stand on the blue pad to fly');
+    const bronto = dino(0x6a7f9a, 9, 22, true, 1.4);
+    board(5, 19.5, 'BRONTO RIDE', 'Stand on the green pad to climb on');
+    pad(-12, 15, 0x3fa8ff, () => { ride = { kind: 'fly', t: 0 }; say('Hold on!'); tone(300, 900, 1, 0.2); });
+    pad(5, 22, 0x46d05a, () => { ride = { kind: 'walk', t: 0 }; say('Up you go!'); tone(90, 60, 1.2, 0.3); });
+    lobbyAnim.push((dt, t) => {
+      wings.forEach((w, k) => { w.rotation.x = Math.sin(t * 5) * (k ? -0.35 : 0.35); });
+      if (ride) ride.t += dt;
+      if (ride?.kind === 'fly') {
+        const k = ride.t / 22, a = k * Math.PI * 2, up = Math.sin(Math.PI * Math.min(1, k));
+        const x = -12 + Math.sin(a) * 22, z = 15 - (1 - Math.cos(a)) * 17, y = 2.5 + up * 8;
+        flyer.position.set(x, y, z); flyer.rotation.y = a; carry(x, y - 1.1, z);
+        if (k >= 1) { ride = null; carry(-12, 1.6, 17); win(10, 'What a flight!'); }
+      } else { flyer.position.set(-12, 2.6, 15); flyer.rotation.y = 0; }
+      if (ride?.kind === 'walk') {
+        const k = ride.t / 25, a = k * Math.PI * 2;
+        const x = 18 - Math.cos(a) * 9, z = 22 + Math.sin(a) * 9;
+        bronto.position.set(x, Math.abs(Math.sin(ride.t * 3)) * 0.1, z); bronto.rotation.y = a + Math.PI / 2; carry(x, 5, z);
+        if (k >= 1) { ride = null; bronto.position.set(9, 0, 22); carry(5, 1.6, 24.5); win(10, 'Ride over!'); }
+      }
+    });
+
+    // 6. whack a raptor
+    const holes = [[-24, 22], [-21, 22], [-18, 22], [-24, 25], [-21, 25], [-18, 25]].map(([x, z]) => {
+      piece(new THREE.TorusGeometry(0.6, 0.14, 6, 16), mat(0x4a3020), x, 0.08, z).rotation.x = Math.PI / 2;
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.visible = false; level.add(g);
+      piece(new THREE.SphereGeometry(0.4, 10, 8), mat(0xa0522d, 0.25), 0, 0.8, 0, g);
+      piece(new THREE.BoxGeometry(0.3, 0.2, 0.4), mat(0xa0522d, 0.25), 0, 0.75, 0.4, g);
+      for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.08, 6, 4), unlit(0xffe23f), k * 0.18, 0.95, 0.32, g);
+      squash(g); return g;
+    });
+    let whack = null;
+    board(-21, 17, 'WHACK-A-RAPTOR', 'Stand on the red pad, then bonk them!');
+    pad(-21, 19, 0xff4040, () => { whack = { left: 30, pop: 0, up: null, hits: 0 }; say('30 seconds. Bonk the raptors!'); });
+    lobbyAnim.push(dt => {
+      if (!whack) return;
+      whack.left -= dt; whack.pop -= dt;
+      if (whack.up && touched(V().copy(whack.up.position).setY(0.9), 0.9)) { whack.up.visible = false; whack.up = null; whack.hits++; whack.pop = 0.3; buzz(0.8, 80); tone(200, 80, 0.15, 0.3, 'square'); say(`Bonk! ${whack.hits}`); }
+      if (whack.pop <= 0) { if (whack.up) whack.up.visible = false; whack.up = holes[Math.random() * holes.length | 0]; whack.up.visible = true; whack.pop = 1.6; }
+      if (whack.left <= 0) { if (whack.up) whack.up.visible = false; const n = whack.hits; whack = null; win(Math.min(n, 30), `Time! ${n} bonks.`); }
+    });
+    sign(['DINO PARK', 'Feed, dig, race, fly, ride and bonk'], -5, 1.8, 0, 3.6, 1.1, 0.5, '#46d05a');
+    dino(0x4f7f4a, -34, -30, true, 2.2); dino(0x9a7a3a, 33, 30, true, 2).rotation.y = Math.PI;
   },
   nest() {   // the raptors' lair at night: free the alien hostages
     atmosphere(0x12050a, 34, 0.55);
@@ -2411,7 +2533,7 @@ let hudShown = '';
 function drawHud() {
   const g = hudCanvas.getContext('2d');
   const task = { owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Walk into a door to vote for a map', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
-    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', jurassic: `Find fossils ${got}/6`, nest: got < 4 ? `Free the aliens ${got}/4` : 'All aliens free!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
+    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', jurassic: `Find fossils ${got}/6`, park: 'Dino Park: follow the signs', nest: got < 4 ? `Free the aliens ${got}/4` : 'All aliens free!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
   let goalCost = 0;
   try { goalCost = ogCost(); } catch {}   // prices not loaded yet
   const now = [noteTime > 0 ? note : task, save.coins, goalCost].join('|');
@@ -3217,7 +3339,6 @@ const BUNDLES = {
   'Renny bundle': { items: ['Crown', 'Pink gloves', 'Disco glasses'], price: 1000, z: -8, text: 'Crown + Pink gloves + Disco glasses' },
   // the crest is last of the two hats, so it is the one you wear; the T-rex hat is yours to swap to
   'Dino bundle': { items: ['T-rex hat', 'Dino crest', 'Claw gloves', 'Raptor glasses', 'Dino tee', 'Dino tail backbling'], price: 750, z: -12, text: 'Hats + Gloves + Glasses + Tee + Tail' },
-  'Jaffa bundle': { items: ['Orange crown', 'Jaffa cake hat', 'Orange slice glasses', 'Jaffa gloves', 'Jaffa tee'], price: 800, z: 6, text: 'Cake hat + Crown + Glasses + Gloves + Tee' },
   'Solar bundle': { items: ['Moon hat', 'Star glasses', 'Galaxy gloves'], price: 700, z: 10, text: 'Moon hat + Star glasses + Galaxy gloves' },
 };
 // you only pay for what you don't own yet, up to the bundle price
@@ -4106,9 +4227,15 @@ function tone(from, to, dur, vol, type = 'sawtooth') {
   v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(v).connect(speaker()); o.start(); o.stop(t + dur);
 }
+let noiseBuf = null;   // the hiss noise is made once and reused, so sounds don't stall a frame
 function hiss(dur, vol, cutoff, loop) {
-  const buf = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate), data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  if (!audio) return null;
+  if (!noiseBuf) {
+    noiseBuf = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const buf = noiseBuf;
   const src = audio.createBufferSource(), f = audio.createBiquadFilter(), v = audio.createGain();
   src.buffer = buf; src.loop = loop; f.type = 'lowpass'; f.frequency.value = cutoff; v.gain.value = vol;
   src.connect(f).connect(v).connect(speaker()); src.start();
@@ -5100,13 +5227,13 @@ const headPos = () => { rig.updateMatrixWorld(true); return camera.getWorldPosit
 const STORE_DOORS = ['store:TOYS', 'store:SNACKS', 'store:BANANA WORLD', 'store:ARCADE'];
 const FOOTY_DOORS = ['football:stadium', 'football:day', 'football:dark'], HORROR_DOORS = ['horror:classic', 'horror:school'];
 const VOTE_ROOMS = {
-  lobby: ['nest', 'tag', 'horror', 'survival', 'football', 'bunker', 'escape', 'graveyard', 'arctic', 'jungle', 'volcano', 'sky', 'mall', ...FOOTY_DOORS, ...HORROR_DOORS, ...STORE_DOORS],
+  lobby: ['park', 'nest', 'tag', 'horror', 'survival', 'football', 'bunker', 'escape', 'graveyard', 'arctic', 'jungle', 'volcano', 'sky', 'mall', ...FOOTY_DOORS, ...HORROR_DOORS, ...STORE_DOORS],
   mall: STORE_DOORS, footyroom: FOOTY_DOORS, horrorroom: HORROR_DOORS
 };
 const OPEN_FOR = 60;       // seconds the winning door stays open before a new vote can start
 let polls = {}, mapPicks = {}, pollId = 0, pollSend = 0;
 const mapName = t => ({ 'store:TOYS': 'Toy Store', 'store:SNACKS': 'Snack Store', 'store:BANANA WORLD': 'Banana World', 'store:ARCADE': 'Arcade', 'football:stadium': 'Football Stadium',
-  'football:day': 'Beach Day', 'football:dark': 'Beach Dark', 'horror:classic': 'Horror Classic', 'horror:school': 'Horror Playground', jungle: 'Giant Jungle', nest: 'Dino Nest', sky: 'Sky Islands', mall: 'Shopping Mall' }[t] || t[0].toUpperCase() + t.slice(1));
+  'football:day': 'Beach Day', 'football:dark': 'Beach Dark', 'horror:classic': 'Horror Classic', 'horror:school': 'Horror Playground', jungle: 'Giant Jungle', nest: 'Dino Nest', park: 'Dino Park', sky: 'Sky Islands', mall: 'Shopping Mall' }[t] || t[0].toUpperCase() + t.slice(1));
 const isVoteDoor = d => !!VOTE_ROOMS[area]?.includes(d.target);
 const doorOpen = d => !isVoteDoor(d) || polls[area]?.won === d.target;
 // only the person running the room counts votes (that's you when you play alone)
@@ -5190,7 +5317,7 @@ function load(name) {
   closeMenu();
   areas[name]();
   addVoteBoard(name);
-  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic', 'nest'].includes(name)) batchBoxes();
+  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic', 'nest', 'park'].includes(name)) batchBoxes();
   furnish(name);
   secrets();
   decorate(name);
@@ -5213,10 +5340,10 @@ function load(name) {
   recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
-const areaSize = { nest: 90, jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
+const areaSize = { park: 80, nest: 90, jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
 
 // highest your head can go on each map, so nobody can jump or climb out of the top
-const ceiling = { nest: 9, jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
+const ceiling = { park: 15, nest: 9, jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
 const MAX_FALL = 15;       // stops long falls passing through thin platforms
 
 const recent = [];   // last few pushes, averaged so leaps feel smooth
@@ -5608,7 +5735,7 @@ function items() {
       : [`Need ${price - save.coins} more coins`, () => {}];
     return [[`${shopPick} (${RARITY[shopPick]})`, () => {}], main, shop];
   }
-  if (page === 'modes') return [...['nest', 'horror', 'football', 'tag', 'survival', 'bunker', 'escape', 'graveyard', 'arctic', 'mall', ...BIG]
+  if (page === 'modes') return [...['park', 'nest', 'horror', 'football', 'tag', 'survival', 'bunker', 'escape', 'graveyard', 'arctic', 'mall', ...BIG]
     .map(n => [polls.lobby?.won === n ? `✓ ${mapName(n)}` : `Vote: ${mapName(n)}`, () => {
       if (polls.lobby?.won === n) return enter(n);
       closeMenu(); if (area !== 'lobby') load('lobby'); voteFor('lobby', n);
@@ -6404,7 +6531,7 @@ scareButton.onclick = () => { save.mild = !save.mild; applySave(); scareText(); 
 renderer.xr.addEventListener('sessionstart', leaveStart);
 
 // ----- fade in with the area name whenever you arrive somewhere -----
-const AREA_TITLES = { nest: 'THE DINO NEST', jurassic: 'RAPTOR COUNTRY', dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
+const AREA_TITLES = { park: 'DINO PARK', nest: 'THE DINO NEST', jurassic: 'RAPTOR COUNTRY', dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, fog: false }));
 veil.position.z = -0.4; veil.renderOrder = 36; camera.add(veil);
 const titleCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 96 });
@@ -6482,7 +6609,7 @@ renderer.setAnimationLoop(time => {
   updateArms();
   updateFade(dt);
   updateCrowdSound();
-  lobbyAnim.forEach(f => f(dt, time / 1000));
+  lobbyAnim.forEach(f => { try { f(dt, time / 1000); } catch (e) { console.error(e); } });
   swatches.forEach((orb, i) => {
     if (save.colour !== i && hands.some(h => h.mesh.visible && h.pos.distanceTo(orb.position) < 0.2)) {
       save.colour = i; applySave();
