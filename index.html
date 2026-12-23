@@ -360,7 +360,7 @@ function scenery(name) {
   if (name === 'graveyard') treeMonkeys([[-17, -6], [17, -15], [16, 6], [-16, 15], [4, -16]].map(([x, z]) => [x, 4, z, 1]));
   if (name === 'arctic') treeMonkeys([[-15, 5], [20, 7], [7, -13], [-7, -17]].map(([x, z]) => [x, 4.3, z, 1]));
   const inside = () => (Math.random() - 0.5) * (half * 2 - 2);
-  if (!onBeach && ['lobby', 'tag', 'football', 'survival', 'jungle'].includes(name))
+  if (!onBeach && ['lobby', 'tag', 'football', 'jungle'].includes(name))
     many(new THREE.ConeGeometry(0.035, 0.22, 3), name === 'survival' ? 0x6d6a3a : 0x4f9a43, headset ? 500 : 1600, o => { o.position.set(inside(), 0.09, inside()); o.rotation.y = Math.random() * 3; o.scale.setScalar(0.6 + Math.random()); });
   if (!['football', 'volcano', 'sky', 'arctic'].includes(name))
     many(new THREE.DodecahedronGeometry(0.22), 0x6f7076, headset ? 30 : 70, o => { const edge = (half - 0.5) * (Math.random() < 0.5 ? -1 : 1), t = inside(); o.position.set(...(Math.random() < 0.5 ? [edge, 0.08, t] : [t, 0.08, edge])); o.rotation.set(Math.random(), Math.random(), 0); o.scale.set(1, 0.5 + Math.random() * 0.5, 1.4); });
@@ -555,7 +555,7 @@ const areas = {
     room(44, 8, 0x4d4273, 0x6c5a9e);
     [['TAG','tag',-9,0x2fa8ff],['HORROR','horror',-3,0xd9304f],['SURVIVAL','survival',3,0xff8a2a],['FOOTBALL','football',9,0x35c46a]]
       .forEach(([l,t,x,c]) => door(x, -21.9, 0, l, t, c));
-    sign(['MISSIONS', 'Tag: play it, find 6 bananas', 'Horror: find 5 runes', 'Survival: climb for 3 gems', 'Football: score 3 goals', 'Graveyard: save 5 lost souls'], 0, 4.9, -21.9, 6, 2.2);
+    sign(['MISSIONS', 'Tag: play it, find 6 bananas', 'Horror: find 5 runes', 'Survival: floor is lava, 3 gems', 'Football: score 3 goals', 'Graveyard: save 5 lost souls'], 0, 4.9, -21.9, 6, 2.2);
     for (let i = 0; i < 6; i++) box(4 + i * 1.4, 0.25 * (i + 1), 11, 1.3, 0.5 * (i + 1), 2, 0xffb547);
     ball(2, 0, 0.25, 0xff5fa2);
     sign(['HAND COLOURS', 'Touch a ball'], -21.9, 2.2, -5, 3, 1, Math.PI / 2);
@@ -963,14 +963,62 @@ const areas = {
     room(10, 4, 0x1d3a34, 0x10282a);
   },
   survival() {
-    atmosphere(0x3b1f2b, 55, 1.1);
-    room(28, 16, 0x4a3b32, 0x5d4a45);
-    for (let i = 0; i < 20; i++) box(Math.cos(i * 0.4) * 7, 0.4 + i * 0.55, Math.sin(i * 0.4) * 7, 1.8, 0.3, 1.8, 0xb98a5a);
-    box(-11, 1.5, -8, 0.3, 3, 6, 0x5d4a45);                                  // hiding wall
-    sign(['CLIMB', 'Collect all 3 gems'], -13.9, 2.5, 0, 3, 1.2, Math.PI / 2);
-    mission([[-12.5, 1, -8], [Math.cos(3.6) * 7, 6, Math.sin(3.6) * 7], [Math.cos(7.6) * 7, 12, Math.sin(7.6) * 7]]);
-    monster('brute', 0, 0);
-    bloodSign('BRIMSTONE', 13.7, 2.5, 0, -Math.PI / 2);
+    atmosphere(0x3b1f2b, 95, 1.2);
+    room(44, 34, 0x8a2408, 0x3a2622);
+    const lava = piece(new THREE.PlaneGeometry(44, 44), unlit(0xff5a10), 0, 0.02, 0); lava.rotation.x = -Math.PI / 2;
+    const tiles = [], gems = [];
+    const tile = (x, top, z, size) => {
+      const m = box(x, top - 0.2, z, size, 0.4, size, 0xb98a5a);
+      m.userData.still = false;
+      tiles.push({ m, x, z, top, size, solid: colliders.at(-1), t: 0, gone: 0 });
+    };
+    box(0, 0.6, 4, 3, 0.4, 3, 0x6b6470);                       // start: never breaks
+    box(0, 0.6, -20, 3.4, 0.4, 3.4, 0x6b6470);                 // lobby door: never breaks
+    for (const z of [0.5, -3, -6.5, -10, -13.5, -16.8]) tile(0, 0.8, z, 1.7);
+    [[3.7, 1.3], [7.2, 1.7], [10.7, 2.1]].forEach(([x, y]) => tile(x, y, 4, 2));
+    const a0 = Math.atan2(4, 14);
+    let top;
+    for (let i = 0; i <= 40; i++) {
+      const a = a0 + i * 0.23, x = Math.cos(a) * 14.5, z = Math.sin(a) * 14.5, y = 2.4 + i * 0.69;
+      if (i === 40) { box(x, y - 0.2, z, 4, 0.4, 4, 0x6b6470); top = [x, y, z]; }
+      else tile(x, y, z, 2.2 - i * 0.015);
+      if (i === 13 || i === 27 || i === 40) gems.push([x, y + 1, z]);
+    }
+    sign(['THE FLOOR IS LAVA', 'Tiles crumble. Keep moving!'], 0, 3.4, 8, 4, 1.4, Math.PI);
+    mission(gems);
+    if (bag.includes('blue key')) item('gold key', top[0] + 1, top[1] + 0.5, top[2]);
+    monster('brute', -12, -12);
+    bloodSign('BRIMSTONE', 21.7, 2.5, 0, -Math.PI / 2);
+    checkpoint = { x: 0, y: 0.8, z: 4 };
+    const reset = o => { if (o.gone > 0) colliders.push(o.solid); o.gone = o.t = 0; o.m.visible = true; o.m.position.set(o.x, o.top - 0.2, o.z); o.m.material.emissiveIntensity = 0; };
+    let started = false;
+    lobbyAnim.push((dt, time) => {
+      if (!started) { started = true; toSpawn(); return; }
+      const head = headPos();
+      for (const o of tiles) {
+        if (o.gone > 0) {                                      // comes back after a while
+          if ((o.gone -= dt) <= 0) { o.gone = 1; reset(o); }
+          continue;
+        }
+        const half = o.size / 2;
+        const stood = Math.abs(head.x - o.x) < half + 0.3 && Math.abs(head.z - o.z) < half + 0.3 && head.y - o.top > 0.3 && head.y - o.top < 1.3;
+        const held = hands.some(h => h.anchor && o.solid.distanceToPoint(h.anchor) < 0.2);
+        if (!o.t && !stood && !held) continue;
+        if (!o.t) tone(160, 90, 0.2, 0.12, 'square');
+        o.t += dt;                                             // once cracked, it keeps going
+        o.m.position.x = o.x + Math.sin(time * 60) * 0.06 * o.t;
+        o.m.material.emissive.set(0xff2a00); o.m.material.emissiveIntensity = Math.min(1, o.t / 1.2);
+        if (o.t < 1.2) continue;
+        colliders.splice(colliders.indexOf(o.solid), 1); o.m.visible = false; o.gone = 7;
+        hands.forEach(h => { if (h.anchor && o.solid.distanceToPoint(h.anchor) < 0.2) h.anchor = null; });
+        thud(0.3);
+      }
+      if (head.y < 1.05 && !fly && scare <= 0) {
+        tiles.forEach(reset);
+        monsters.forEach(m => { m.g.position.copy(m.home); m.fly = 0; });
+        safe = 0; hurtTime = 0; toSpawn(); hurt(34); safe = Math.max(safe, 3); say('LAVA! Back to the start');
+      }
+    });
   }
 };
 
@@ -1882,7 +1930,7 @@ let hudShown = '';
 function drawHud() {
   const g = hudCanvas.getContext('2d');
   const task = { owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Go through a door to start a mission', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
-    graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, survival: `Climb for gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
+    graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
   let goalCost = 0;
   try { goalCost = ogCost(); } catch {}   // prices not loaded yet
   const now = [noteTime > 0 ? note : task, save.coins, goalCost].join('|');
@@ -2480,7 +2528,8 @@ function gravekeeper(g, legs) {
   add(new THREE.BoxGeometry(0.42, 0.5, 0.06), iron, 1.15, 0.2, 0.75);
   g.userData.face = [0, 3.05, 0.75]; g.userData.headSize = 0.42;
 }
-const MONSTER_SPEED = 1.8;   // raise or lower to tune every monster
+const MONSTER_SPEED = 1.8;   // used outside the chase
+const VR_CHASE = 4.5;        // chase speed in a headset
 function monster(type, x, z, place = area) {
   const kind = VARIANTS[place] || VARIANTS.horror;
   const g = new THREE.Group(), legs = [];
@@ -2514,13 +2563,14 @@ function moveMonsters(dt, time) {
   if (!godMonsters || cine > 0) return;
   const head = headPos(), look = camera.getWorldDirection(V());
   for (const m of monsters) {
-    const p = m.g.position, eye = p.clone().setY(1), gap = eye.distanceTo(head), view = safe <= 0 && sees(eye, head);
-    let speed = m.speed * 0.45;
+    const p = m.g.position, flies = area === 'survival', eye = p.clone().setY((m.fly || 0) + 1), gap = eye.distanceTo(head), view = safe <= 0 && sees(eye, head);
+    const chase = area === 'lobby' ? m.speed : renderer.xr.isPresenting ? VR_CHASE : WALK_SPEED * 0.9;
+    let speed = (area === 'lobby' ? m.speed : WALK_SPEED * 0.3);
     // stunned: it shakes on the spot and cannot catch you
     if (m.stun > 0) { m.stun -= dt; m.g.rotation.z = m.stun > 0 ? Math.sin(time / 30) * 0.08 : 0; continue; }
     // brute hunts by noise, the others by sight
-    const hunting = safe <= 0 && (m.type === 'brute' ? velocity.length() > 2 && gap < 20 || view && gap < (m.kind.sight || 5) : view && gap < 14);
-    if (hunting) { m.goal.copy(head); if (m.kind.smart) m.goal.addScaledVector(velocity, 0.8); m.wait = 3; speed = m.speed; m.last = head.clone(); m.search = 3; m.lost = 0; }
+    const hunting = safe <= 0 && (flies || (m.type === 'brute' ? velocity.length() > 2 && gap < 20 || view && gap < (m.kind.sight || 5) : view && gap < 14));
+    if (hunting) { m.goal.copy(head); if (m.kind.smart) m.goal.addScaledVector(velocity, 0.8); m.wait = 3; speed = chase; m.last = head.clone(); m.search = 3; m.lost = 0; }
     else if (m.search > 0 && ((m.wait -= dt) < 0 || Math.hypot(p.x - m.goal.x, p.z - m.goal.z) < 0.5)) {
       m.search--; m.wait = 3; m.goal.set(m.last.x + (Math.random() - 0.5) * 7, 0, m.last.z + (Math.random() - 0.5) * 7);   // search nearby
     }
@@ -2542,10 +2592,12 @@ function moveMonsters(dt, time) {
     if (m.type === 'crawler') dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, Math.sin(time / 250) * 0.8);
     if (m.kind.weak === 'light' && torch.intensity > 5 && gap < 9 && look.dot(eye.clone().sub(head).normalize()) > 0.85) speed *= 0.35;
     if (m.kind.weak === 'still' && velocity.length() < 0.3 && gap > 5 && m.search <= 0) speed *= 0.3;
+    speed = Math.min(speed, chase);   // never faster than you, even when lunging
     // small steps, so a fast monster can't skip through walls
     const steps = Math.ceil(speed * dt / 0.2) || 1;
     for (let i = 0; i < steps; i++) {
       p.addScaledVector(dir, speed * dt / steps);
+      if (flies) continue;
       const body = p.clone().setY(1); collide(body, 0.6); p.x = body.x; p.z = body.z;
     }
     const want = Math.atan2(dir.x, dir.z);
@@ -2554,9 +2606,13 @@ function moveMonsters(dt, time) {
     m.lean = (m.lean || 0) + ((hunting ? 0.16 : 0) - (m.lean || 0)) * Math.min(1, 3 * dt);
     m.g.rotation.set(m.lean, m.yaw, 0, 'YXZ');
     animateMonster(m, dt, time, hunting);
+    if (flies) {   // it rises out of the lava after you
+      const up = Math.max(0, head.y - 1.6) - (m.fly || 0);
+      m.fly = (m.fly || 0) + THREE.MathUtils.clamp(up, -2 * dt, 2 * dt); p.y = m.fly;
+    }
     m.legs.forEach((l, i) => l.rotation.x = Math.sin(time / (m.type === 'crawler' ? 35 : 75) + i * Math.PI) * 0.6);
     const reach = Math.hypot(head.x - p.x, head.z - p.z);
-    if (safe <= 0 && reach < 1.2 && head.y < (m.type === 'crawler' ? 1.9 : 3)) hurt(m.type === 'brute' ? 50 : 35, m);
+    if (safe <= 0 && reach < 1.2 && head.y - p.y < (m.type === 'crawler' ? 1.9 : 3) && head.y - p.y > -1) hurt(m.type === 'brute' ? 50 : 35, m);
   }
 }
 
@@ -3551,7 +3607,7 @@ function vault(x, z, key, reward, label = 'LOCKED') {
   button(x, z - 0.6, reward);
 }
 function furnish(name) {
-  if (name === 'crypt') return;
+  if (name === 'crypt' || name === 'survival') return;   // nothing sits in the lava
   if (BIG.includes(name)) return;
   const half = (areaSize[name] || 28) / 2;
   if (!['lobby', 'football', 'footyroom', 'horrorroom', 'owner', 'devroom'].includes(name)) {
@@ -3701,14 +3757,14 @@ function playCut(dt) {
   }
   screen.material.opacity = Math.min(1, cine * 2, (3 - cine) * 2); safe = Math.max(safe, 2);
 }
-const SPOTS = { tag: [-18, -18], horror: [21, -20], survival: [12, -12], bunker: [-19, 19], escape: [-13, 13] };
+const SPOTS = { tag: [-18, -18], horror: [21, -20], survival: [-1, 4], bunker: [-19, 19], escape: [-13, 13] };
 function secrets() {
   if (!SPOTS[area]) return;
   const [x, z] = SPOTS[area], rare = Math.random() < 0.05 && !save.found.includes(area + '*');
   const key = rare ? area + '*' : area;
   if (save.found.includes(key)) return;
   const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.14, 0.05, 40, 6), mat(rare ? 0x9ff6ff : 0xffcf3c, 1));
-  m.position.set(x, 0.7, z); level.add(m);
+  m.position.set(x, area === 'survival' ? 1.5 : 0.7, z); level.add(m);
   usable(m, () => {
     if (!m.visible) return;
     m.visible = false; save.found.push(key); save.coins += rare ? 150 : 10; applySave();
@@ -4331,10 +4387,10 @@ function load(name) {
   recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
-const areaSize = { arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 28 };
+const areaSize = { arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
 
 // highest your head can go on each map, so nobody can jump or climb out of the top
-const ceiling = { arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 15.5 };
+const ceiling = { arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
 const MAX_FALL = 15;       // stops long falls passing through thin platforms
 
 const recent = [];   // last few pushes, averaged so leaps feel smooth
@@ -4532,7 +4588,7 @@ let turned = false;
 const walk = new THREE.Vector3();
 function controls(dt) {
   // Chromebook jump, in the big worlds
-  if (BIG.includes(area) && !renderer.xr.isPresenting && keys.Space && !fly && Math.abs(velocity.y) < 0.2) {
+  if ((BIG.includes(area) || area === 'survival') && !renderer.xr.isPresenting && keys.Space && !fly && Math.abs(velocity.y) < 0.2) {
     const head = headPos();
     if (head.y - floorAt(head) < 0.95) velocity.y = 6.2;
   }
@@ -5103,7 +5159,7 @@ function relic(name) {
 }
 const halloween = (d = new Date()) => d.getMonth() === 9 && d.getDate() >= 20 || d.getMonth() === 10 && d.getDate() <= 3;
 const MESSAGES = { lobby: ['The banana remembers', 21.95, 0.5, 15, -Math.PI / 2], tag: ['Look behind the nook', -27.95, 0.7, 12, Math.PI / 2], horror: ['It was here before you', 23.95, 0.6, -10, -Math.PI / 2],
-  survival: ['Higher is safer. Usually.', 13.95, 0.6, 8, -Math.PI / 2], football: ['Renny scored here first', 0, 0.6, 17.95, Math.PI], bunker: ['Project APE: do not open', 21.95, 0.6, 18, -Math.PI / 2], escape: ['There is always another way', 14.95, 0.6, 0, -Math.PI / 2] };
+  survival: ['Higher is safer. Usually.', 21.95, 2.5, 8, -Math.PI / 2], football: ['Renny scored here first', 0, 0.6, 17.95, Math.PI], bunker: ['Project APE: do not open', 21.95, 0.6, 18, -Math.PI / 2], escape: ['There is always another way', 14.95, 0.6, 0, -Math.PI / 2] };
 function signature(name, x, y, z) {
   if (save.signatures.includes(name)) return;
   const m = new THREE.Mesh(new THREE.TorusKnotGeometry(0.1, 0.025, 48, 6, 3, 4), mat(0xffffff, 0.9));
@@ -5114,7 +5170,9 @@ function statue(x, z, turn, name) {
   const geo = new THREE.BufferGeometry().setAttribute('position', shapes.Body.attributes.position.clone()).setIndex(full);
   geo.computeVertexNormals();
   box(x, 0.35, z, 1.4, 0.7, 1.4, 0x3b2f63);
-  const m = new THREE.Mesh(geo, gold.clone()); m.scale.setScalar(1.4); m.position.set(x, 2.31, z); m.rotation.y = turn; level.add(m);
+  const solid = gold.clone(); solid.side = THREE.DoubleSide;   // no see-through from any angle
+  const m = new THREE.Mesh(geo, solid); m.scale.setScalar(1.4); m.position.set(x, 2.31, z); m.rotation.y = turn; level.add(m);
+  for (const [part, shape] of Object.entries(shapes)) if (part !== 'Body') m.add(new THREE.Mesh(shape.clone(), solid));   // the rest of the model
   sign([name, 'Developer'], x + Math.sin(turn + Math.PI) * 0.75, 0.35, z + Math.cos(turn + Math.PI) * 0.75, 1.2, 0.45, turn + Math.PI);
 }
 function ownerRoom() {
