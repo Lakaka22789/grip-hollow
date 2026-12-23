@@ -897,6 +897,71 @@ const areas = {
       if (at(23, 6)) queueMicrotask(() => load('lobby'));
     });
   },
+  jurassic() {
+    atmosphere(0x9fcf9a, 75, 1.3);
+    room(100, 4, 0x4c6b2a, 0x5a4632);
+    // giant trees to hide behind
+    const tops = [];
+    for (let i = 0; i < (headset ? 55 : 80); i++) {
+      const a = i * 2.4, r = 11 + (i * 7.3) % 37, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 3) continue;
+      box(x, 2.5, z, 0.8, 5, 0.8, 0x5a3a20); tops.push([x, 6, z]);
+    }
+    many(new THREE.ConeGeometry(2.2, 2.6, 7), 0x2f7a2a, tops.length, (o, i) => o.position.set(...tops[i]));
+    sign(['RAPTOR COUNTRY', 'Find 6 fossils. Darts put dinosaurs to sleep.'], -4, 1.8, -1, 3.2, 1, 0.45, '#ffb547');
+    mission([[-38, 1, -34], [39, 1, -28], [-42, 1, 14], [40, 1, 24], [-16, 1, 42], [22, 1, -44]]);
+    pickups.forEach(m => { m.geometry = new THREE.CapsuleGeometry(0.09, 0.45, 3, 8).rotateZ(1); m.material = mat(0xfff0c8, 0.6); });
+    for (const [type, x, z] of [['stalker', -18, -22], ['stalker', 22, 24], ['crawler', 26, -8], ['crawler', -26, 18], ['brute', 0, -34]]) monster(type, x, z);
+    // three lost babies to lead home to the nest
+    const nest = V().set(0, 0, 14);
+    piece(new THREE.TorusGeometry(1.6, 0.35, 8, 24), mat(0x6b4a26), 0, 0.3, 14).rotation.x = Math.PI / 2;
+    sign(['NEST', 'Bring the lost babies here'], 0, 2.2, 15.8, 2.2, 0.7, Math.PI, '#ffb547');
+    const lost = [[-30, -8, 0x8a6fd0], [31, 6, 0x4ab0c0], [8, 36, 0xe08a3a]].map(([x, z, c]) => ({ d: dino(c, x, z, true, 0.3), following: false, home: false }));
+    // steaming geysers that throw you into the air
+    const geysers = [[-10, -12], [13, 10], [-20, 28], [28, -22]].map(([x, z]) => {
+      piece(new THREE.TorusGeometry(1, 0.3, 8, 20), mat(0x8a7a66), x, 0.15, z).rotation.x = Math.PI / 2;
+      const jet = piece(new THREE.CylinderGeometry(0.5, 0.8, 6, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }), x, 3, z);
+      return { x, z, jet };
+    });
+    // a stampede that charges down one lane
+    const herd = [0, 1, 2].map(() => { const d = dino(0x9a7a3a, 0, -200, false, 0.8); d.rotation.y = -Math.PI / 2; d.visible = false; return d; });
+    let wait = 15, run = 0, lane = 0, saved = 0, boss = false;
+    lobbyAnim.push((dt, t) => {
+      const head = headPos(), near = (x, z, r) => Math.hypot(head.x - x, head.z - z) < r;
+      for (const b of lost) {
+        const p = b.d.position;
+        if (b.home) continue;
+        if (!b.following && near(p.x, p.z, 2)) { b.following = true; tone(700, 1100, 0.3, 0.2, 'sine'); say('A baby is following you!'); }
+        if (!b.following) continue;
+        const to = V().set(head.x - p.x, 0, head.z - p.z), far = to.length();
+        if (far > 1.5) p.addScaledVector(to.normalize(), Math.min(far - 1.5, dt * 9));
+        b.d.rotation.y = Math.atan2(-to.z, to.x); p.y = Math.abs(Math.sin(t * 8)) * 0.2;
+        if (p.distanceTo(nest) < 3) {
+          b.home = true; p.set(saved - 1, 0.2, 14); saved++; save.coins += saved === 3 ? 40 : 10; applySave();
+          say(saved === 3 ? 'All babies home! +40 coins' : `Baby home ${saved}/3! +10 coins`);
+        }
+      }
+      geysers.forEach((g, i) => {
+        g.jet.visible = Math.sin(t * 1.5 + i * 2) > 0.3;
+        if (g.jet.visible && near(g.x, g.z, 1.2)) velocity.y = Math.max(velocity.y, renderer.xr.isPresenting ? 4 : 7);
+      });
+      if (run <= 0) {
+        if ((wait -= dt) < 0) { wait = rand(14, 24); run = 7; lane = head.x; tone(50, 40, 3, 0.4); say('STAMPEDE! Get out of the way!'); }
+      } else {
+        run -= dt;
+        herd.forEach((d, i) => {
+          d.visible = run > 0; d.position.set(lane + (i - 1) * 1.5, Math.abs(Math.sin(t * 10 + i)) * 0.3, -48 + (7 - run) * 14 - i * 3);
+          if (run < 5.5 && near(d.position.x, d.position.z, 1.6)) { velocity.y = 4; say('Trampled!'); }
+        });
+      }
+      if (goal && got === goal && !boss) {
+        boss = true; monster('brute', 0, -38);
+        const king = monsters.at(-1); king.queen = 6; king.g.scale.setScalar(3.2);
+        stunShots = RAY_SHOTS; tone(60, 25, 2.5, 0.5); say('THE KING T-REX IS HERE! Dart him 6 times');
+      }
+      if (boss && !stunShots && !rayGuns.length) stunShots = RAY_SHOTS;
+    });
+  },
   graveyard() {
     atmosphere(0x0b1226, 36, 1.1);
     room(40, 3.5, 0x26332a, 0x34343f);
@@ -1605,6 +1670,14 @@ function invasion() {
     return { f, wings };
   });
   crystalHunt();
+  piece(new THREE.CylinderGeometry(1.1, 1.1, 0.08, 24), unlit(0xffa020), 10, 0.05, -4);
+  sign(['RAPTOR COUNTRY', 'Stand here for 3 seconds'], 10, 2, -5.3, 2.4, 0.8, 0, '#ffb547');
+  let onPad = 0;
+  lobbyAnim.push(dt => {
+    const head = headPos();
+    onPad = Math.hypot(head.x - 10, head.z + 4) < 1.1 ? onPad + dt : 0;
+    if (onPad > 3) { onPad = -99; queueMicrotask(() => load('jurassic')); }
+  });
   let under = 0, shown = 0;
   lobbyAnim.push((dt, t) => {
     const head = headPos();
@@ -2241,7 +2314,7 @@ let hudShown = '';
 function drawHud() {
   const g = hudCanvas.getContext('2d');
   const task = { owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Walk into a door to vote for a map', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
-    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
+    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', jurassic: `Find fossils ${got}/6`, survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
   let goalCost = 0;
   try { goalCost = ogCost(); } catch {}   // prices not loaded yet
   const now = [noteTime > 0 ? note : task, save.coins, goalCost].join('|');
@@ -2864,6 +2937,11 @@ function monster(type, x, z, place = area) {
   const [skin, h, speed] = { stalker: [0x0b0b0f, 2.1, 2.3], crawler: [0x3d1414, 0.6, 2.8], brute: [0x2c3a24, 1.6, 1.7] }[type];
   const tint = type === kind.base ? kind.color : skin;
   const look = type === kind.base && GORILLAS[place];
+  if (place === 'jurassic') {
+    const d = dino({ stalker: 0x6a7a2a, crawler: 0xa0522d, brute: 0x8a2a1a }[type], 0, 0, false, { stalker: 0.8, crawler: 0.55, brute: 1.3 }[type]);
+    d.rotation.y = -Math.PI / 2; level.remove(d); g.add(d); g.position.set(x, 0, z); level.add(g);
+    return void monsters.push({ g, legs, type, kind, speed: speed * kind.fast * MONSTER_SPEED, scare: 'reacher', home: V().set(x, 0, z), goal: V().set(x, 0, z), wait: 0 });
+  }
   if (place === 'alien') {
     creepyAlien(g, legs);
     squash(g);
@@ -3804,7 +3882,7 @@ const rayParts = new THREE.Group(); heldStun.add(rayParts);
   for (const z of [-0.13, -0.19, -0.25]) add(new THREE.TorusGeometry(0.045, 0.009, 6, 16), 0x55ff66, 0.04, z).rotation.x = 0;
   piece(new THREE.BoxGeometry(0.055, 0.13, 0.065), unlit(0x3a3a46), 0, -0.05, 0.03, rayParts); }
 function placeStun() {   // called every time an area loads
-  const alienMap = area === 'alien';
+  const alienMap = area === 'alien' || area === 'jurassic';
   heldStun.children.forEach(c => c.visible = c === rayParts ? alienMap : !alienMap);
   rayGuns = !alienMap ? [] : [[3, -3], [-16, -14], [18, -8], [-22, 20], [20, 26], [-40, -30], [38, -40], [-36, 36], [40, 38], [0, -45]].map(([x, z]) => {
     const spot = V().set(x, 1, z); collide(spot, 0.4);
@@ -3829,7 +3907,7 @@ function updateStun(dt, touch) {
     gun.rotation.y += 2 * dt;
     if (stunShots < RAY_SHOTS && touch.some(t => t.distanceTo(gun.position) < 0.7)) {
       level.remove(gun); rayGuns.splice(rayGuns.indexOf(gun), 1); stunShots = RAY_SHOTS; buzz(0.8, 150);
-      say(renderer.xr.isPresenting ? 'Ray gun! Pull the right trigger' : 'Ray gun! Press R to fire');
+      say(area === 'jurassic' ? (renderer.xr.isPresenting ? 'Dart gun! Pull the right trigger' : 'Dart gun! Press R to fire') : renderer.xr.isPresenting ? 'Ray gun! Pull the right trigger' : 'Ray gun! Press R to fire');
     }
   }
   if (stunFound) {
@@ -3841,7 +3919,7 @@ function updateStun(dt, touch) {
   }
   heldStun.visible = stunShots > 0;
   if (!heldStun.visible) return;
-  charges.forEach((c, i) => c.visible = area !== 'alien' && i < stunShots);
+  charges.forEach((c, i) => c.visible = area !== 'alien' && area !== 'jurassic' && i < stunShots);
   if (renderer.xr.isPresenting) {
     const hand = bySide()[1];
     heldStun.position.copy(hand.pos);
@@ -3854,7 +3932,7 @@ function updateStun(dt, touch) {
 }
 function fireStun() {
   if (stunShots <= 0 || stunWait > 0 || scare > 0 || menu.visible) return;
-  const ray = area === 'alien', range = ray ? 25 : 9;
+  const darts = area === 'jurassic', ray = area === 'alien' || darts, range = ray ? 25 : 9;
   stunShots--; stunWait = ray ? 0.5 : 1.2;
   const from = heldStun.position.clone(), aim = V().set(0, 0, -1).applyQuaternion(heldStun.quaternion);
   const flat = aim.clone().setY(0).normalize(), head = headPos();
@@ -3866,9 +3944,10 @@ function fireStun() {
     if (m.queen) {
       effect(ring(30, 2, 0xffcf3c, 0.3), 0.6, (o, age) => { o.position.copy(chest).setY(4); o.scale.setScalar(1 + age * 3); });
       m.stun = 1.2;
-      if (--m.queen === 0) { level.remove(m.g); monsters = monsters.filter(x => x !== m); save.coins += 50; applySave(); cut('YOU BEAT THE ALIEN QUEEN', '+50 coins'); }
+      if (--m.queen === 0) { level.remove(m.g); monsters = monsters.filter(x => x !== m); save.coins += 50; applySave(); cut(darts ? 'THE KING T-REX IS ASLEEP' : 'YOU BEAT THE ALIEN QUEEN', '+50 coins'); }
       continue;
     }
+    if (darts) { m.stun = 8; continue; }   // asleep for a while
     if (ray) {   // zapped: the alien is blasted back to where it started
       effect(ring(24, 0.8, 0xd34bff, 0.18), 0.6, (o, age) => { o.position.copy(chest); o.scale.setScalar(1 + age * 4); });
       m.g.position.copy(m.home); m.goal.copy(m.home);
@@ -3880,7 +3959,7 @@ function fireStun() {
   }
   effect(new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, end]), new THREE.LineBasicMaterial({ color: ray ? 0xff4bf0 : 0x5ae8ff, transparent: true })), 0.25, () => {});
   tone(1400, 200, 0.3, 0.3, 'square'); buzz(1, 120);
-  say((hitOne ? (ray ? 'ZAP! ' : 'Stunned! ') : 'Missed. ') + (stunShots ? `${stunShots} shots left` : ray ? 'Find another ray gun!' : 'Stun gun empty'));
+  say((hitOne ? (darts ? 'Zzz... ' : ray ? 'ZAP! ' : 'Stunned! ') : 'Missed. ') + (stunShots ? `${stunShots} shots left` : ray ? (darts ? 'Find another dart gun!' : 'Find another ray gun!') : 'Stun gun empty'));
 }
 
 function updateGame(dt, time) {
@@ -4239,6 +4318,7 @@ function updatePlus(dt) {
 
 // ---------- MONSTER TYPES, CUTSCENES, SECRETS ----------
 const VARIANTS = {
+  jurassic: { base: 'stalker', color: 0x6a7a2a, fast: 1.1, weak: 'light', smart: true, sight: 16 },
   alien:    { base: 'stalker', color: 0x8fa89a, fast: 1.15, weak: 'light', smart: true, sight: 16 },
   arctic:   { base: 'brute', color: 0xe9f1f7, fast: 1.2, weak: 'light', smart: true, sight: 15 },
   graveyard: { base: 'brute', color: 0xb9b39a, fast: 1.1, weak: 'light', smart: true, sight: 16 },
@@ -5011,7 +5091,7 @@ function load(name) {
   closeMenu();
   areas[name]();
   addVoteBoard(name);
-  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien'].includes(name)) batchBoxes();
+  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic'].includes(name)) batchBoxes();
   furnish(name);
   secrets();
   decorate(name);
@@ -5034,10 +5114,10 @@ function load(name) {
   recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
-const areaSize = { dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
+const areaSize = { jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
 
 // highest your head can go on each map, so nobody can jump or climb out of the top
-const ceiling = { dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
+const ceiling = { jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
 const MAX_FALL = 15;       // stops long falls passing through thin platforms
 
 const recent = [];   // last few pushes, averaged so leaps feel smooth
@@ -6225,7 +6305,7 @@ scareButton.onclick = () => { save.mild = !save.mild; applySave(); scareText(); 
 renderer.xr.addEventListener('sessionstart', leaveStart);
 
 // ----- fade in with the area name whenever you arrive somewhere -----
-const AREA_TITLES = { dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
+const AREA_TITLES = { jurassic: 'RAPTOR COUNTRY', dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, fog: false }));
 veil.position.z = -0.4; veil.renderOrder = 36; camera.add(veil);
 const titleCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 96 });
