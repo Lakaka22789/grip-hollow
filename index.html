@@ -559,7 +559,7 @@ function ball(x, z, r, color) {
 const areas = {
   lobby() {
     atmosphere(0x2a2050, 70, 1.6);
-    room(44, 8, 0x4d4273, 0x6c5a9e, LOBBY_BACK);
+    room(44, 8, 0x5c7a3a, 0x8a6a48, LOBBY_BACK);
     [['TAG','tag',-9,0x2fa8ff],['HORROR','horror',-3,0xd9304f],['SURVIVAL','survival',3,0xff8a2a],['FOOTBALL','football',9,0x35c46a]]
       .forEach(([l,t,x,c]) => door(x, -21.9, 0, l, t, c));
     sign(['MISSIONS', 'Tag: play it, find 6 bananas', 'Horror: find 5 runes', 'Survival: floor is lava, 3 gems', 'Football: score 3 goals', 'Graveyard: save 5 lost souls'], 0, 4.9, -21.9, 6, 2.2);
@@ -851,19 +851,6 @@ const areas = {
     atmosphere(0xf2a65a, 110, 1.5);
     room(60, 1.5, 0x5f8a3a, 0x7a5c3a);
     const ball = (to, c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = piece(new THREE.SphereGeometry(r, 14, 10), mat(c, 0.1), x, y, z, to); m.scale.set(sx, sy, sz); return m; };
-    // each dinosaur faces +x
-    const dino = (colour, x, z, longNeck, size) => {
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(size); level.add(g);
-      ball(g, colour, 1, 0, 1.9, 0, 1.7, 1, 0.9);
-      for (const lx of [-0.8, 0.8]) for (const lz of [-0.5, 0.5]) if (longNeck || lx < 0) ball(g, colour, 0.3, lx, 0.8, lz, 1, 2.8, 1);
-      const tail = piece(new THREE.ConeGeometry(0.55, 3, 8), mat(colour, 0.1), -2.8, 1.9, 0, g); tail.rotation.z = Math.PI / 2;
-      const hx = longNeck ? 2.7 : 2, hy = longNeck ? 4.6 : 3.2;
-      ball(g, colour, 0.4, (1.3 + hx) / 2, (2.2 + hy) / 2, 0, 1, longNeck ? 3.6 : 2, 1).rotation.z = -Math.atan2(hx - 1.3, hy - 2.2);
-      ball(g, colour, 0.55, hx + 0.2, hy, 0, longNeck ? 1.1 : 1.6, 0.8, 0.8);
-      for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.09, 8, 6), unlit(0x120500), hx + 0.45, hy + 0.2, k * 0.38, g);
-      if (!longNeck) for (let i = 0; i < 6; i++) piece(new THREE.ConeGeometry(0.07, 0.3, 5), unlit(0xfff6dc), hx + 0.2 + i * 0.16, hy - 0.45, 0.25, g).rotation.x = Math.PI;
-      return g;
-    };
     const rex = dino(0x8a3b2a, -13, -17, false, 1.4), herd = [dino(0x4f7f4a, 2, -18, true, 1.3), dino(0x6a7f9a, 8, -14, true, 0.9)];
     many(new THREE.ConeGeometry(4, 9, 7), 0x5a3a34, 3, (o, i) => o.position.set(-22 + i * 22, 4, -27));
     const portal = piece(new THREE.TorusGeometry(4, 0.5, 10, 40), unlit(0xd34bff), -14, 15, -24); portal.visible = false;
@@ -871,6 +858,16 @@ const areas = {
     ball(ship, 0x9aa4b8, 2.6, 0, 0, 0, 1, 0.25, 1); ball(ship, 0x7fe8ff, 1, 0, 0.6, 0);
     for (let i = 0; i < 10; i++) piece(new THREE.SphereGeometry(0.2, 8, 6), unlit(0x55ff66), Math.cos(i * 0.628) * 2.4, 0, Math.sin(i * 0.628) * 2.4, ship);
     const crew = [-3, 0, 3].map(x => { const a = new THREE.Group(); creepyAlien(a, []); a.position.set(x, 0, -11); a.visible = false; level.add(a); return a; });
+    // turn the player to face the action, whichever way they were looking when it started
+    let turned = false;
+    lobbyAnim.push(() => {
+      if (turned) return;
+      turned = true;
+      const before = headPos(), yaw = headYaw();
+      rig.rotation.y -= yaw;
+      const after = headPos();
+      rig.position.x += before.x - after.x; rig.position.z += before.z - after.z;
+    });
     let time = 0, step = 0;
     const at = (when, n) => time > when && step === n && ++step;
     cut('65 MILLION YEARS AGO', 'Look up!');
@@ -1561,68 +1558,52 @@ function flame(x, y, z, size) {
   });
 }
 
-// ---------- ALIEN INVASION: a mothership over the lobby ----------
+// a dinosaur facing +x, used by the cutscene and the lobby
+function dino(colour, x, z, longNeck, size) {
+  const ball = (to, c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = piece(new THREE.SphereGeometry(r, 14, 10), mat(c, 0.1), x, y, z, to); m.scale.set(sx, sy, sz); return m; };
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(size); level.add(g);
+      ball(g, colour, 1, 0, 1.9, 0, 1.7, 1, 0.9);
+      for (const lx of [-0.8, 0.8]) for (const lz of [-0.5, 0.5]) if (longNeck || lx < 0) ball(g, colour, 0.3, lx, 0.8, lz, 1, 2.8, 1);
+      const tail = piece(new THREE.ConeGeometry(0.55, 3, 8), mat(colour, 0.1), -2.8, 1.9, 0, g); tail.rotation.z = Math.PI / 2;
+      const hx = longNeck ? 2.7 : 2, hy = longNeck ? 4.6 : 3.2;
+      ball(g, colour, 0.4, (1.3 + hx) / 2, (2.2 + hy) / 2, 0, 1, longNeck ? 3.6 : 2, 1).rotation.z = -Math.atan2(hx - 1.3, hy - 2.2);
+      ball(g, colour, 0.55, hx + 0.2, hy, 0, longNeck ? 1.1 : 1.6, 0.8, 0.8);
+      for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.09, 8, 6), unlit(0x120500), hx + 0.45, hy + 0.2, k * 0.38, g);
+      if (!longNeck) for (let i = 0; i < 6; i++) piece(new THREE.ConeGeometry(0.07, 0.3, 5), unlit(0xfff6dc), hx + 0.2 + i * 0.16, hy - 0.45, 0.25, g).rotation.x = Math.PI;
+      squash(g);   // fewer things to draw
+      return g;
+}
+// ---------- DINOSAUR LOBBY: the alien ship has crashed in the middle ----------
 function invasion() {
-  const matte = (color, glow = 0) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
-  const seeThrough = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
-  // a scorched crater, and a landing pad you can climb on
-  const crater = piece(new THREE.CircleGeometry(3, 32), matte(0x1f1a2e, 0.2), 0, 0.05, 0); crater.rotation.x = -Math.PI / 2;
-  const glowRing = piece(new THREE.TorusGeometry(2.5, 0.08, 8, 48), unlit(0x55ff66), 0, 0.08, 0); glowRing.rotation.x = Math.PI / 2;
-  box(0, 0.3, 0, 0.9, 0.6, 0.9, 0x4a5068); box(0, 1, 0, 0.4, 0.8, 0.4, 0x4a5068);
-  // the mothership: a saucer with a glass dome, a pilot and lights round the rim
-  const ship = new THREE.Group(); ship.position.set(0, 4.6, 0); level.add(ship);
-  piece(new THREE.SphereGeometry(2.3, 32, 16), matte(0x9aa4b8, 0.25), 0, 0, 0, ship).scale.y = 0.22;
-  piece(new THREE.TorusGeometry(2.2, 0.13, 10, 48), matte(0x5a6278, 0.25), 0, 0, 0, ship).rotation.x = Math.PI / 2;
-  piece(new THREE.SphereGeometry(0.9, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), seeThrough(0x7fe8ff, 0.4), 0, 0.4, 0, ship);
-  const alien = (parent, x, y, z, size) => {
-    const a = new THREE.Group(); a.position.set(x, y, z); a.scale.setScalar(size); parent.add(a);
-    const skin = matte(0x6fe05a, 0.35), dark = unlit(0x08120a);
-    piece(new THREE.SphereGeometry(0.16, 14, 10), skin, 0, 0.24, 0, a).scale.y = 1.4;
-    piece(new THREE.SphereGeometry(0.24, 18, 14), skin, 0, 0.66, 0, a).scale.y = 0.9;
-    for (const s of [-1, 1]) {
-      const eye = piece(new THREE.SphereGeometry(0.08, 12, 10), dark, s * 0.1, 0.67, 0.19, a); eye.scale.set(0.8, 1.25, 0.5); eye.rotation.z = s * 0.45;
-      piece(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 6), skin, s * 0.2, 0.28, 0, a).rotation.z = s * 0.8;
-      piece(new THREE.CylinderGeometry(0.045, 0.045, 0.16, 6), skin, s * 0.08, 0.02, 0, a);
-    }
-    return a;
-  };
-  alien(ship, 0, 0.3, 0, 0.8);
-  const count = 16;
-  const lamps = many(new THREE.SphereGeometry(0.11, 8, 6), 0xffffff, count, (o, i) => o.position.set(Math.cos(i / count * 6.283) * 2.3, 0, Math.sin(i / count * 6.283) * 2.3));
-  lamps.material.dispose(); lamps.material = unlit(0xffffff); ship.add(lamps);
-  const hues = [0x55ff66, 0xd34bff, 0x46e8ff, 0xffe45c].map(c => new THREE.Color(c)), tint = new THREE.Color();
-  const blink = t => {
-    for (let i = 0; i < count; i++) lamps.setColorAt(i, tint.copy(hues[i % 4]).multiplyScalar(0.55 + 0.45 * Math.sin(t * 5 + i * 1.6)));
-    lamps.instanceColor.needsUpdate = true;
-  };
-  blink(0);
-  // the tractor beam
-  const beam = piece(new THREE.CylinderGeometry(0.7, 2.3, 4.3, 32, 1, true), seeThrough(0x7dff7a, 0.16), 0, 2.2, 0);
-  // aliens that have already landed
-  const landed = [[2.2, 0.8], [-2.1, 1.1], [-1.7, -1.6], [1.9, -1.5]].map(([x, z]) => { const a = alien(level, x, 0.1, z, 1.1); a.rotation.y = Math.atan2(x, z); return a; });
-  // little scout saucers circling overhead
-  const scouts = [0, 1, 2].map(i => {
-    const s = new THREE.Group(); level.add(s);
-    piece(new THREE.SphereGeometry(0.6, 20, 10), matte(0x8a93a8, 0.3), 0, 0, 0, s).scale.y = 0.28;
-    piece(new THREE.SphereGeometry(0.25, 14, 8), unlit(0x55ff66), 0, 0.14, 0, s);
-    return s;
+  // scorched earth round the crash
+  piece(new THREE.CircleGeometry(3, 32), mat(0x2b1d12), 0, 0.05, 0).rotation.x = -Math.PI / 2;
+  box(0, 0.3, 0, 0.9, 0.6, 0.9, 0x6b6258); box(0, 1, 0, 0.4, 0.8, 0.4, 0x6b6258);
+  const ship = new THREE.Group(); ship.position.set(0, 2.7, 0); ship.rotation.set(0.25, 0, 0.2); level.add(ship);
+  piece(new THREE.SphereGeometry(2.3, 32, 16), mat(0x9aa4b8, 0.2), 0, 0, 0, ship).scale.y = 0.22;
+  piece(new THREE.SphereGeometry(0.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7fe8ff, 0.4), 0, 0.4, 0, ship);
+  for (let i = 0; i < 8; i++) piece(new THREE.SphereGeometry(0.11, 8, 6), unlit(i % 2 ? 0x55ff66 : 0xffa020), Math.cos(i * 0.785) * 2.25, 0, Math.sin(i * 0.785) * 2.25, ship);
+  flame(1.7, 2.9, -0.6, 2); flame(-1.5, 2.1, 1, 1.4);
+  sign(['CRASHED SHIP', 'Stand under it for 5 seconds'], 2.9, 1.4, 2.2, 2, 0.7, -0.4, '#55ff66');
+  // giants peering over the walls
+  const giants = [dino(0x4f7f4a, -29, -6, true, 3), dino(0x6a7f9a, 29, 10, true, 3.2), dino(0x8a3b2a, -28, 26, false, 3.4), dino(0x9a7a3a, 4, -31, true, 3)];
+  [0, Math.PI, 0, -Math.PI / 2].forEach((turn, i) => giants[i].rotation.y = turn);
+  // friendly baby dinosaurs hopping round the plaza
+  const babies = [[4, 3, 0x6fbf4a], [-3.5, 3, 0xe08a3a], [-4, -4, 0x8a6fd0], [4.5, -3.5, 0x4ab0c0]].map(([x, z, c], i) => { const d = dino(c, x, z, i % 2 === 0, 0.3); d.rotation.y = Math.atan2(z, -x); return d; });
+  // a nest of eggs
+  piece(new THREE.TorusGeometry(1, 0.25, 8, 20), mat(0x6b4a26), 8, 0.2, 6).rotation.x = Math.PI / 2;
+  for (const [x, z] of [[-0.35, 0], [0.35, 0.2], [0, -0.35]]) piece(new THREE.SphereGeometry(0.3, 12, 10), mat(0xf1e6c8, 0.15), 8 + x, 0.45, 6 + z).scale.y = 1.35;
+  // ferns, a smoking volcano and flying pterodactyls
+  for (const [x, z] of [[-8, -12], [9, -13], [-13, 6], [13, 3], [-9, 18], [10, 24], [-12, 36], [12, 40]])
+    for (let i = 0; i < 6; i++) { const leaf = piece(new THREE.ConeGeometry(0.22, 1.6, 4), mat(0x2f8f3e, 0.1), x + Math.cos(i * 1.047) * 0.5, 0.45, z + Math.sin(i * 1.047) * 0.5); leaf.rotation.set(Math.sin(i * 1.047), 0, -Math.cos(i * 1.047)); }
+  piece(new THREE.ConeGeometry(16, 22, 10, 1, true), mat(0x4a3430), 18, 9, -52);
+  flame(18, 21, -52, 14);
+  const wing = new THREE.ConeGeometry(0.35, 1.8, 3).rotateX(Math.PI / 2);
+  const flyers = [0, 1, 2].map(() => {
+    const f = new THREE.Group(); level.add(f);
+    piece(new THREE.ConeGeometry(0.22, 1.3, 6).rotateZ(-Math.PI / 2), mat(0x8a5a40, 0.2), 0, 0, 0, f);
+    const wings = [-1, 1].map(k => piece(wing.clone().translate(0, 0, k * 0.9), mat(0xb07a50, 0.2), 0, 0, 0, f));
+    return { f, wings };
   });
-  const fly = t => scouts.forEach((s, i) => {
-    const a = t * 0.35 + i * 2.1;
-    s.position.set(Math.cos(a) * (8 + i * 3), 5.6 + Math.sin(t * 1.3 + i) * 0.4, Math.sin(a) * (8 + i * 3)); s.rotation.y = t * 3;
-  });
-  fly(0);
-  // green sparks drifting up all over the plaza
-  const sparks = headset ? 150 : 300, home = Array.from({ length: sparks }, () => [rand(-18, 18), rand(0, 7), rand(-18, 44), rand(0.2, 0.5)]);
-  const rise = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(sparks * 3), 3)),
-    new THREE.PointsMaterial({ color: 0x8dff6a, size: 0.06, transparent: true, opacity: 0.85, depthWrite: false }));
-  rise.frustumCulled = false; level.add(rise);
-  const drift = t => {
-    const a = rise.geometry.attributes.position;
-    home.forEach(([x, y, z, v], i) => a.setXYZ(i, x + Math.sin(t * 0.9 + i) * 0.3, (y + t * v) % 7, z));
-    a.needsUpdate = true;
-  };
-  drift(0);
   crystalHunt();
   let under = 0, shown = 0;
   lobbyAnim.push((dt, t) => {
@@ -1632,10 +1613,13 @@ function invasion() {
     if (under > 0 && left > 0 && left !== shown) { say(`The ship is taking you... ${left}`); tone(200 + (5 - left) * 120, 900, 0.3, 0.08, 'sine'); }
     shown = under > 0 ? left : 0;
     if (under >= 5) { under = -99; queueMicrotask(() => load('alien')); }
-    blink(t); fly(t); drift(t);
-    ship.position.y = 4.6 + Math.sin(t * 0.9) * 0.18; ship.rotation.y = t * 0.25;
-    beam.material.opacity = 0.13 + Math.sin(t * 2.5) * 0.05; beam.rotation.y = t;
-    landed.forEach((a, i) => { a.position.y = 0.1 + Math.max(0, Math.sin(t * 2.5 + i * 1.7)) * 0.18; });
+    babies.forEach((d, i) => { d.position.y = Math.max(0, Math.sin(t * 3 + i * 1.7)) * 0.2; });
+    giants.forEach((d, i) => { d.rotation.z = Math.sin(t * 0.7 + i) * 0.03; });
+    flyers.forEach(({ f, wings }, i) => {
+      const a = t * 0.3 + i * 2.1, r = 9 + i * 3;
+      f.position.set(Math.cos(a) * r, 6 + Math.sin(t + i) * 0.4, Math.sin(a) * r); f.rotation.y = -a - Math.PI / 2;
+      wings.forEach((w, k) => { w.rotation.x = Math.sin(t * 6 + i) * (k ? -0.4 : 0.4); });
+    });
   });
 }
 
@@ -6241,7 +6225,7 @@ scareButton.onclick = () => { save.mild = !save.mild; applySave(); scareText(); 
 renderer.xr.addEventListener('sessionstart', leaveStart);
 
 // ----- fade in with the area name whenever you arrive somewhere -----
-const AREA_TITLES = { dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'THE JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
+const AREA_TITLES = { dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, fog: false }));
 veil.position.z = -0.4; veil.renderOrder = 36; camera.add(veil);
 const titleCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 96 });
