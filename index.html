@@ -3080,6 +3080,7 @@ const ARMS = {"joints":{"L":[[-0.198,-0.339,0.1],[-0.34,-0.507,0.101],[-0.515,-0
 const bodyGeo = shapes.Body, restPos = bodyGeo.attributes.position.array, restNorm = bodyGeo.attributes.normal.array;
 const armVerts = new Uint16Array(bytes(ARMS.v)), armSeg = new Uint8Array(bytes(ARMS.s)), armWeight = new Uint8Array(bytes(ARMS.w));
 const armTris = [{ upper: [], hand: [] }, { upper: [], hand: [] }];
+const seams = [new Set(), new Set()];   // body points that the arm triangles also join on to
 {
   const info = new Map();   // vertex -> [side, is it part of the hand]
   armVerts.forEach((v, i) => info.set(v, [armSeg[i * 4] / 10 | 0, armSeg[i * 4] % 10 >= 3]));
@@ -3087,7 +3088,9 @@ const armTris = [{ upper: [], hand: [] }, { upper: [], hand: [] }];
   for (let i = 0; i < index.length; i += 3) {
     const tri = [index[i], index[i + 1], index[i + 2]], found = tri.map(v => info.get(v)).filter(Boolean);
     if (!found.length) torso.push(...tri);
-    else armTris[found[0][0]][found.length === 3 && found.every(f => f[1]) ? 'hand' : 'upper'].push(...tri);
+    else if (found.length < 3) tri.forEach(v => info.has(v) || seams[found[0][0]].add(v));
+    if (!found.length) continue;
+    armTris[found[0][0]][found.length === 3 && found.every(f => f[1]) ? 'hand' : 'upper'].push(...tri);
   }
   bodyGeo.setIndex(torso);
 }
@@ -3185,6 +3188,12 @@ function skin(arm, side, parts) {
     sumN.normalize();
     arm.position.setXYZ(v, sum.x, sum.y, sum.z); arm.normal.setXYZ(v, sumN.x, sumN.y, sumN.z);
   });
+  // the seam stays on the body, or those triangles stretch off into the middle of the map
+  for (const v of seams[side]) {
+    p.fromArray(restPos, v * 3).applyQuaternion(parts[0].q).add(parts[0].to);
+    n.fromArray(restNorm, v * 3).applyQuaternion(parts[0].q);
+    arm.position.setXYZ(v, p.x, p.y, p.z); arm.normal.setXYZ(v, n.x, n.y, n.z);
+  }
   arm.position.needsUpdate = arm.normal.needsUpdate = true;
 }
 
@@ -4296,6 +4305,7 @@ const mine = {};
 let nukeHold = 0;
 function updateOwner(dt) {
   clockT += dt;
+  nukeAnim?.(dt);
   // VR shortcut: the owner holds B and Y together for 2 seconds to nuke
   const both = isOwner && renderer.xr.isPresenting && ['left', 'right'].every(side => hands.some(h => h.source?.handedness === side && h.source.gamepad?.buttons[5]?.pressed));
   if (!both) nukeHold = 0;
@@ -5066,28 +5076,69 @@ async function runCommand({ cmd, arg, to, from }) {
 }
 // ----- owner chaos -----
 let gravity = 9.8, gravityTimer = 0, nukeArmed = 0, nuking = false, partying = false;
+let nukeAnim = null;   // runs every frame while a nuke is going off
 function nuke() {
   if (nuking) return;
   nuking = true;
-  let count = 5;
-  const tick = () => {
-    if (count) { say(`☢ NUKE IN ${count--}...`); tone(900, 900, 0.3, 0.3, 'square'); return setTimeout(tick, 1000); }
-    say('☢ BOOM');
-    thud(1); tone(120, 25, 2.5, 0.5, 'sawtooth');
-    hands.forEach(h => h.source?.gamepad?.hapticActuators?.[0]?.pulse(1, 900)?.catch(() => {}));
-    const blast = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false, depthTest: false }));
-    blast.renderOrder = 8; blast.position.copy(headPos()).add(V().set(0, 0, -14).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())));
-    scene.add(blast);
-    const start = Date.now(), grow = setInterval(() => {
-      const k = (Date.now() - start) / 2500;
-      blast.scale.setScalar(1 + k * 60); blast.material.color.setHSL(0.1 - k * 0.08, 1, Math.max(0.3, 1 - k)); blast.material.opacity = Math.min(1, 2 - k * 2);
-      if (k < 1) return;
-      clearInterval(grow); scene.remove(blast); blast.geometry.dispose(); blast.material.dispose(); nuking = false;
-      if (room_.code) { peer?.destroy(); room_.code = ''; Object.keys(peers).forEach(drop); }   // everyone leaves: the server is gone
-      load('lobby'); say('The server was NUKED');
-    }, 30);
+  const fx = new THREE.Group(); scene.add(fx);
+  const make = (geo, color, parent = fx, see = false) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, fog: false, side: THREE.DoubleSide, transparent: see, depthWrite: !see }));
+    parent.add(m); return m;
   };
-  tick();
+  // it lands in front of you, inside the map
+  const head = headPos(), ahead = camera.getWorldDirection(V()).setY(0).normalize(), limit = Math.max(2, areaSize[area] / 2 - 3);
+  const at = head.clone().addScaledVector(ahead, 12).setY(0);
+  at.x = THREE.MathUtils.clamp(at.x, -limit, limit); at.z = THREE.MathUtils.clamp(at.z, -limit, limit);
+  const bomb = new THREE.Group(); fx.add(bomb);
+  make(new THREE.CylinderGeometry(0.9, 0.9, 3, 16), 0x3d4a35, bomb);
+  make(new THREE.SphereGeometry(0.9, 16, 10), 0x3d4a35, bomb).position.y = -1.5;
+  make(new THREE.CylinderGeometry(0.93, 0.93, 0.4, 16), 0xffd21f, bomb).position.y = -0.6;
+  make(new THREE.ConeGeometry(0.9, 1, 16), 0x2a3326, bomb).position.y = 2;
+  for (let k = 0; k < 4; k++) { const fin = make(new THREE.BoxGeometry(2.6, 0.9, 0.12), 0xb8323f, bomb); fin.position.y = 2.3; fin.rotation.y = k * Math.PI / 4; }
+  const target = make(new THREE.TorusGeometry(2.5, 0.15, 8, 32), 0xff2020); target.rotation.x = Math.PI / 2; target.position.set(at.x, 0.1, at.z);
+  const smoke = [];
+  let t = 0, count = 6, puffIn = 0, boom = null;
+  nukeAnim = dt => {
+    t += dt;
+    if (t < 5) {                                    // falling, faster and faster
+      const k = t / 5, left = Math.ceil(5 - t);
+      if (left < count) { count = left; say(`☢ NUKE IN ${left}...`); tone(900, 900, 0.25, 0.25, 'square'); }
+      bomb.position.set(at.x, 2 + 38 * (1 - k * k), at.z); bomb.rotation.y += dt * 2;
+      target.scale.setScalar(1 + Math.sin(t * 10) * 0.15);
+      if ((puffIn -= dt) <= 0) {
+        puffIn = 0.12;
+        const puff_ = make(new THREE.SphereGeometry(0.6, 8, 6), 0xbbbbbb, fx, true);
+        puff_.position.copy(bomb.position).y += 3; smoke.push(puff_);
+      }
+    } else if (!boom) {                             // impact
+      bomb.visible = target.visible = false;
+      say('☢ BOOM'); thud(1); tone(120, 25, 3, 0.5, 'sawtooth');
+      hands.forEach(h => h.source?.gamepad?.hapticActuators?.[0]?.pulse(1, 900)?.catch(() => {}));
+      const cloud = new THREE.Group(); cloud.position.copy(at); fx.add(cloud);
+      const stem = make(new THREE.CylinderGeometry(2, 3.5, 1, 20, 1, true), 0xff7a1e, cloud, true);
+      const cap = make(new THREE.SphereGeometry(5, 24, 16), 0xffb040, cloud, true); cap.scale.y = 0.6;
+      const rim = make(new THREE.TorusGeometry(4.5, 1.8, 10, 28), 0xff5a10, cloud, true); rim.rotation.x = Math.PI / 2;
+      const wave = make(new THREE.TorusGeometry(1, 0.12, 8, 48), 0xffffff, cloud, true); wave.rotation.x = Math.PI / 2; wave.position.y = 0.5;
+      const flash = make(new THREE.SphereGeometry(1, 24, 16), 0xffffff, cloud, true);
+      boom = { stem, cap, rim, wave, flash };
+    } else {                                        // mushroom cloud
+      const age = t - 5, grow = 1 - (1 - Math.min(1, age / 3)) ** 3, fade = THREE.MathUtils.clamp((5 - age) / 1.5, 0, 1);
+      const height = 1 + 15 * grow;
+      boom.stem.scale.set(grow + 0.2, height, grow + 0.2); boom.stem.position.y = height / 2;
+      boom.cap.position.y = height; boom.cap.scale.set(grow + 0.2, (grow + 0.2) * 0.6, grow + 0.2);
+      boom.rim.position.y = height - 1.5; boom.rim.scale.setScalar(grow + 0.2); boom.rim.rotation.z += dt;
+      boom.wave.scale.set(1 + age * 14, 1 + age * 14, 1);
+      boom.flash.scale.setScalar(1 + age * 30); boom.flash.material.opacity = Math.max(0, 1 - age);
+      boom.wave.material.opacity = Math.max(0, 1 - age / 2);
+      for (const m of [boom.stem, boom.cap, boom.rim]) { m.material.opacity = fade; m.material.color.lerp(new THREE.Color(0x3a2e2a), dt * 0.35); }
+    }
+    for (const p of smoke) { p.scale.addScalar(dt * 0.8); p.material.opacity = Math.max(0, p.material.opacity - dt * 0.5); }
+    if (t < 10) return;
+    fx.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); scene.remove(fx);
+    nukeAnim = null; nuking = false;
+    if (room_.code) { peer?.destroy(); room_.code = ''; Object.keys(peers).forEach(drop); }   // everyone leaves: the server is gone
+    load('lobby'); say('The server was NUKED');
+  };
 }
 function disco() {
   if (partying) return;
