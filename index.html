@@ -25,6 +25,14 @@
   #start p{font-size:15px;max-width:460px}
   #start button{font-size:16px;padding:9px 22px} #start #play{font-size:24px;padding:14px 56px;border-radius:12px}
   #play:disabled{opacity:.5;cursor:wait}
+  /* v2.0 look */
+  body{background:#04060d;color:#dffaff}
+  #help{background:#080d1af0;border-color:#35e8ff55;border-top-color:#35e8ff}
+  h1{color:#35e8ff} button{background:#35e8ff;color:#04060d} input,select{background:#04060d;border-color:#35e8ff66}
+  #start{background:repeating-linear-gradient(0deg,#35e8ff0d 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 60%,#2a0614ee,#02030a 75%)}
+  #start h2{font-family:ui-monospace,monospace;color:#eaffff;text-shadow:-4px 0 #ff2a55,4px 0 #35e8ff,0 0 40px #ff103088;animation:glitch 4s steps(1) infinite}
+  @keyframes glitch{92%{transform:translateX(-6px) skewX(8deg)}94%{transform:translateX(5px)}96%{transform:none}}
+  @media (prefers-reduced-motion:reduce){#start h2{animation:none}}
 </style>
 <script>
 // shows any uncaught error on screen, so it can be copied and fixed
@@ -54,13 +62,13 @@
 <body>
 <div id="start">
   <h2>APEFULL</h2>
-  <p>Swing through the jungle. Finish the missions. Escape.</p>
+  <p>Year 2187. The jungle is a machine now, and something inside it is still hungry.<br>Stay out of the drone’s red light.</p>
   <button id="play" disabled>Loading…</button>
   <button id="scares">Jump scares: full</button>
   <p><small>Contains jump scares, flashing lights, blood and monsters. Choose mild scares if you would rather.<br>In VR, clear some space around you, then press Enter VR.</small></p>
 </div>
 <div id="help">
-  <header><h1>APEFULL</h1><small>v1.0</small><button id="hide">Hide (H)</button></header>
+  <header><h1>APEFULL</h1><small>v2.0</small><button id="hide">Hide (H)</button></header>
   <p>Monkey name <input id="name" maxlength="16"></p>
   <details open><summary>How to play</summary>
     <p><b>VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. To climb, touch a surface, hold grip and pull.</p>
@@ -120,7 +128,7 @@ const V = () => new THREE.Vector3();
 // ---------- SAVED SETTINGS AND TEXTURES ----------
 const COLOURS = [['Silverback', 0x5a5a66], ['Midnight', 0x22222c], ['Brown', 0x4f2d1d],
   ['Crimson', 0xb8323f], ['Jungle', 0x2f8f4e], ['Electric', 0x2f7fe0]];
-const save = { colour: 2, shadows: true, turn: 30, reach: 1.6, name: 'Monkey', coins: 0, done: [], hats: [], hat: '', glasses: '', gloves: '', shirt: '', back: '', volume: 0.8, low: false, sens: 1, mic: false, mild: false, endings: [], skin: 0, pattern: 0, found: [], intro: false };
+const save = { colour: 2, shadows: true, turn: 30, reach: 1.6, name: 'Monkey', coins: 0, done: [], hats: [], hat: '', glasses: '', gloves: '', shirt: '', back: '', volume: 0.8, low: false, sens: 1, mic: false, mild: false, endings: [], skin: 0, pattern: 0, found: [], intro: false, boom: false };
 const blank = structuredClone(save);
 try { Object.assign(save, JSON.parse(localStorage.getItem('gripHollow'))); } catch {}
 // a damaged save must never stop the game from starting: put back anything that is the wrong kind of value
@@ -185,11 +193,11 @@ function box(x, y, z, w, h, d, color, solid = true, glow = 0) {
   return m;
 }
 
-function sign(lines, x, y, z, w, h, turn = 0, accent = '#ffb547') {
+function sign(lines, x, y, z, w, h, turn = 0, accent = '#35e8ff') {
   const c = document.createElement('canvas');
   c.width = 512; c.height = Math.round(512 * h / w);
   const g = c.getContext('2d');
-  g.fillStyle = '#1b1433'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#070b16'; g.fillRect(0, 0, c.width, c.height);
   g.strokeStyle = accent; g.lineWidth = 12; g.strokeRect(6, 6, c.width - 12, c.height - 12);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((text, i) => {
@@ -340,7 +348,7 @@ function treeMonkeys(spots) {
   move(0); lobbyAnim.push((dt, t) => move(t));
 }
 function scenery(name) {
-  const half = areaSize[name] / 2, onBeach = name === 'football' && footyMap !== 'stadium', day = !onBeach && ['park', 'lobby', 'tag', 'football', 'survival', 'sky', 'mall'].includes(name), dark = ['nest', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'store', 'alien'].includes(name);
+  const half = areaSize[name] / 2, onBeach = name === 'football' && footyMap !== 'stadium', day = !onBeach && ['park', 'tag', 'football', 'survival', 'sky', 'mall'].includes(name), dark = ['nest', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'store', 'alien'].includes(name);
   fx = { day, flames: [], puffs: [], beams: [] };
   apparition = null; apparitionWait = 14;
   if (DREAD.includes(name)) base.far *= 0.85;   // thicker fog
@@ -351,7 +359,7 @@ function scenery(name) {
   // forest beyond the walls
   const spots = Array.from({ length: headset ? 60 : 130 }, () => { const a = Math.random() * 6.283, r = half * 1.45 + Math.random() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r;
     return [x, name === 'lobby' && z > 0 ? z + LOBBY_BACK - half : z, 1 + Math.random()]; });
-  if (!['bunker', 'football', 'footyroom', 'horrorroom', 'graveyard', 'volcano', 'sky', 'crypt', 'arctic', 'mall', 'store', 'alien'].includes(name)) {
+  if (!['bunker', 'football', 'footyroom', 'horrorroom', 'graveyard', 'volcano', 'sky', 'crypt', 'arctic', 'mall', 'store', 'alien', 'lobby', 'city'].includes(name)) {
     many(new THREE.CylinderGeometry(0.25, 0.45, 6, 5), 0x4a3424, spots.length, (o, i) => { const [x, z, k] = spots[i]; o.position.set(x, 3 * k, z); o.scale.setScalar(k); });
     for (const [y, w, c] of [[6, 2.6, 0x1f4a2a], [8, 2, 0x285c33], [9.8, 1.3, 0x32703c]])
       many(new THREE.ConeGeometry(w, 3.2, 7), c, spots.length, (o, i) => { const [x, z, k] = spots[i]; o.position.set(x, y * k, z); o.scale.setScalar(k); });
@@ -367,15 +375,15 @@ function scenery(name) {
   if (name === 'graveyard') treeMonkeys([[-17, -6], [17, -15], [16, 6], [-16, 15], [4, -16]].map(([x, z]) => [x, 4, z, 1]));
   if (name === 'arctic') treeMonkeys([[-15, 5], [20, 7], [7, -13], [-7, -17]].map(([x, z]) => [x, 4.3, z, 1]));
   const inside = () => (Math.random() - 0.5) * (half * 2 - 2);
-  if (!onBeach && ['lobby', 'tag', 'football', 'jungle'].includes(name))
+  if (!onBeach && ['tag', 'football', 'jungle'].includes(name))
     many(new THREE.ConeGeometry(0.035, 0.22, 3), name === 'survival' ? 0x6d6a3a : 0x4f9a43, headset ? 500 : 1600, o => { o.position.set(inside(), 0.09, name === 'lobby' ? rand(1 - half, LOBBY_BACK - 1) : inside()); o.rotation.y = Math.random() * 3; o.scale.setScalar(0.6 + Math.random()); });
-  if (!['football', 'volcano', 'sky', 'arctic'].includes(name))
+  if (!['football', 'volcano', 'sky', 'arctic', 'lobby', 'city'].includes(name))
     many(new THREE.DodecahedronGeometry(0.22), 0x6f7076, headset ? 30 : 70, o => { const edge = (half - 0.5) * (Math.random() < 0.5 ? -1 : 1), t = inside(); o.position.set(...(Math.random() < 0.5 ? [edge, 0.08, t] : [t, 0.08, name === 'lobby' && edge > 0 ? LOBBY_BACK - 0.5 : edge])); o.rotation.set(Math.random(), Math.random(), 0); o.scale.set(1, 0.5 + Math.random() * 0.5, 1.4); });
   if (name === 'football' && !onBeach) for (let i = 0; i < 6; i++) {
     const stripe = new THREE.Mesh(new THREE.PlaneGeometry(3, 36), new THREE.MeshStandardMaterial({ color: 0x3fb35c, transparent: true, opacity: 0.35 }));
     stripe.rotation.x = -Math.PI / 2; stripe.position.set(-15 + i * 6, 0.006, 0); level.add(stripe);
   }
-  if (!onBeach && !['bunker', 'devroom', 'volcano', 'arctic', 'alien'].includes(name)) fx.leaves = scatter(headset ? 80 : 200, half * 2, 8, 0xc98a35, 0.09);
+  if (!onBeach && !['bunker', 'devroom', 'volcano', 'arctic', 'alien', 'lobby', 'dino', 'city'].includes(name)) fx.leaves = scatter(headset ? 80 : 200, half * 2, 8, 0xc98a35, 0.09);
   fx.snow = scatter(headset ? 300 : 800, 30, 12, 0xffffff, 0.06); fx.snow.visible = false;
   if (dark) for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const fire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xff8a1e, transparent: true, opacity: 0.9 }));
@@ -486,6 +494,57 @@ function dread(dt, time, head) {
     apparition = { g, seen: 0, life: 9 };
   }
 }
+// ---------- FUTURE HORROR: hunter drone, glitching holograms, scan pulse ----------
+const HOLO = { lobby: ['ONE MONKEY IS MISSING', 'DO NOT TRUST THE MIRROR'], horror: ['SPECIMEN LOOSE', 'IT LEARNED YOUR NAME'], bunker: ['POWER FAILING', 'SEAL BROKEN'],
+  survival: ['NO RESCUE COMING', 'STAY IN THE LIGHT'], escape: ['EXIT DENIED', 'THEY ARE WATCHING'], other: ['SIGNAL LOST', 'DO NOT LOOK BACK'] };
+let future = null;
+function buildFuture(name) {
+  future = null;
+  const hunted = DREAD.includes(name);
+  if (!hunted && name !== 'lobby') return;
+  const high = Math.min(3, (ceiling[name] || 6) - 0.8), r = Math.min(14, areaSize[name] * 0.25);
+  const holos = (HOLO[name] || HOLO.other).map((text, i) => {
+    const c = Object.assign(document.createElement('canvas'), { width: 512, height: 96 }), g = c.getContext('2d');
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 38px monospace';
+    for (const [dx, col] of [[-4, '#ff2a55'], [4, '#35e8ff'], [0, '#eaffff']]) { g.fillStyle = col; g.fillText(text, 256 + dx, 48, 490); }
+    g.fillStyle = '#35e8ff55'; for (let y = 0; y < 96; y += 6) g.fillRect(0, y, 512, 2);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(i ? r * 0.7 : -r * 0.7, high, i ? r * 0.4 : -r * 0.6); level.add(m); return m;
+  });
+  future = { holos, drone: null, seen: 0, cool: 0 };
+  if (!hunted) return;
+  const drone = new THREE.Group(), red = o => new THREE.MeshBasicMaterial({ color: 0xff1030, ...o });
+  drone.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0x15151c, metalness: 0.7, roughness: 0.3 })));
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), red({ fog: false })); eye.position.y = -0.24;
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, high, 16, 1, true), red({ transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = -high / 2;
+  const spot = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.4, 32), red({ transparent: true, opacity: 0.8, side: THREE.DoubleSide })); spot.rotation.x = Math.PI / 2; spot.position.y = 0.04 - high;
+  drone.add(eye, beam, spot); drone.position.set(r, high, -r); level.add(drone);
+  Object.assign(future, { drone, beam, spot, r });
+}
+function updateFuture(dt, time, head) {
+  if (!future) return;
+  const t = time / 1000, calm = save.mild;
+  future.holos.forEach((m, i) => {
+    m.lookAt(head.x, m.position.y, head.z);
+    const glitch = !calm && Math.sin(t * 3.1 + i * 4) * Math.sin(t * 7.3) > 0.8;
+    m.scale.x = glitch ? 1.15 : 1; m.material.opacity = glitch ? 0.35 : 0.85;
+  });
+  const d = future.drone;
+  if (!d || scare > 0) return;
+  // it patrols in a slow loop, and drifts towards you
+  const goalX = Math.sin(t * 0.23) * future.r + head.x * 0.4, goalZ = Math.cos(t * 0.31) * future.r + head.z * 0.4;
+  const dx = goalX - d.position.x, dz = goalZ - d.position.z, step = Math.min(1, (calm ? 1.2 : 2) * dt / (Math.hypot(dx, dz) || 1));
+  d.position.x += dx * step; d.position.z += dz * step; d.children[0].rotation.y += dt * 2;
+  const lit = safe <= 0 && head.y < d.position.y && Math.hypot(head.x - d.position.x, head.z - d.position.z) < 1.4;
+  future.seen = lit ? future.seen + dt : 0;
+  future.beam.material.opacity = lit ? 0.32 : 0.13;
+  future.spot.scale.setScalar(lit ? 1 : 0.85 + Math.sin(t * 4) * 0.15);
+  if ((future.cool -= dt) <= 0 && lit) {
+    future.cool = 0.35; if (audio) tone(1400, 700, 0.15, calm ? 0.04 : 0.12, 'square');
+    if (future.seen > 1.5 && monsters.length) { hurt(calm ? 10 : 20, monsters[0]); future.seen = 0; say('The drone found you! Move!'); }
+  }
+}
 const to0 = (from, head) => new THREE.Vector3(head.x - from.x, 0, head.z - from.z).normalize();
 function updateScenery(dt, time) {
   if (!fx) return;
@@ -494,6 +553,7 @@ function updateScenery(dt, time) {
   footfalls(head);
   extras(dt, head);
   dread(dt, time, head);
+  updateFuture(dt, time, head);
   fx.sky.position.set(head.x, 0, head.z); fx.sky.material.map.offset.x += dt * 0.004;
   if (fx.day) {
     const t = (dayClock += dt) / 300 % 1, i = DAYSKY.findIndex(k => k[0] > t), a = DAYSKY[i - 1], b = DAYSKY[i], f = (t - a[0]) / (b[0] - a[0]);
@@ -558,8 +618,8 @@ function ball(x, z, r, color) {
 // ---------- AREAS ----------
 const areas = {
   lobby() {
-    atmosphere(0x2a2050, 70, 1.6);
-    room(44, 8, 0x5c7a3a, 0x8a6a48, LOBBY_BACK);
+    atmosphere(0x070d22, 80, 1.7);
+    room(44, 8, 0x26314d, 0x3a466a, LOBBY_BACK);
     [['TAG','tag',-9,0x2fa8ff],['HORROR','horror',-3,0xd9304f],['SURVIVAL','survival',3,0xff8a2a],['FOOTBALL','football',9,0x35c46a]]
       .forEach(([l,t,x,c]) => door(x, -21.9, 0, l, t, c));
     sign(['MISSIONS', 'Tag: play it, find 6 bananas', 'Horror: find 5 runes', 'Survival: floor is lava, 3 gems', 'Football: score 3 goals', 'Graveyard: save 5 lost souls'], 0, 4.9, -21.9, 6, 2.2);
@@ -629,12 +689,13 @@ const areas = {
     door(2, LOBBY_BACK - 0.1, Math.PI, 'ESCAPE', 'escape', 0x55ff88);
     door(8, LOBBY_BACK - 0.1, Math.PI, 'GRAVEYARD', 'graveyard', 0x3f6b4a);
     door(-15, LOBBY_BACK - 0.1, Math.PI, 'ARCTIC', 'arctic', 0x9fe8ff);
-    door(-9.5, LOBBY_BACK - 0.1, Math.PI, 'DINO NEST', 'nest', 0xc0262f);
+    door(-9.5, LOBBY_BACK - 0.1, Math.PI, 'ROBOT FACTORY', 'nest', 0xc0262f);
     door(-15, -21.9, 0, 'GIANT JUNGLE', 'jungle', 0x35c46a);
     door(15, -21.9, 0, 'VOLCANO', 'volcano', 0xff5a1a);
     door(15, LOBBY_BACK - 0.1, Math.PI, 'SKY ISLANDS', 'sky', 0x5fc8ff);
     door(-21.9, 5, Math.PI / 2, 'SHOPPING MALL', 'mall', 0xff5fa2);
-    door(-21.9, 18, Math.PI / 2, 'DINO PARK', 'park', 0x46d05a);
+    door(-21.9, 18, Math.PI / 2, 'TECH PARK', 'park', 0x46d05a);
+    door(21.9, 21, -Math.PI / 2, 'NEON CITY', 'city', 0xd34bff);
     jumpPad(12, 0, 3, 11);
     sign(['BOUNCE PAD', 'T / left trigger: snowball'], 12, 3.6, 3, 2.6, 0.9);
     // beat all three big worlds to be crowned
@@ -650,9 +711,9 @@ const areas = {
     [['TOY STORE', 'store:TOYS', 0xff5fa2], ['SNACK STORE', 'store:SNACKS', 0xffcf3c], ['BANANA WORLD', 'store:BANANA WORLD', 0xffe135], ['ARCADE', 'store:ARCADE', 0x5fc8ff]]
       .forEach(([l, t, c], i) => door(21.9, 27 + i * 6, -Math.PI / 2, l, t, c));
     sign(['MAP HALL', 'A door to every map'], 0, 5.2, 20, 6, 1.8, Math.PI, '#55ff66');
-    sign(['DINO BACKBLINGS', 'Touch one to buy or wear'], 0, 3.5, 22, 3.6, 1.1, Math.PI, '#55ff66');
+    sign(['TECH BACKBLINGS', 'Touch one to buy or wear'], 0, 3.5, 22, 3.6, 1.1, Math.PI, '#55ff66');
     HATS.filter(h => slotOf(h[0]) === 'back').forEach(([name, price], i) => {
-      const x = [-10, -7.5, -5, 5, 7.5][i], z = 22;
+      const x = [-10, -7.5, -5, 5, 7.5, 10][i], z = 22;
       box(x, 0.45, z, 0.55, 0.9, 0.55, 0x3b2f63);
       const m = hatMesh(name); m.position.set(x, 1.3, z); m.rotation.y = Math.PI; level.add(m);
       const board = canvasPlane(1.6, 0.8, x, 2.15, z, (g, w, h) => {
@@ -776,7 +837,7 @@ const areas = {
     const hatched = new Set();
     let queenHere = false, after = 0;
     piece(new THREE.CylinderGeometry(1, 1, 0.08, 24), unlit(0xd34bff), 6, 0.05, 2);
-    sign(['TIME PAD', 'Stand here to watch the crash'], 6, 2, 0.6, 2.4, 0.8, 0, '#d34bff');
+    sign(['BLAST PAD', 'Stand here to watch it blow'], 6, 2, 0.6, 2.4, 0.8, 0, '#d34bff');
     lobbyAnim.push(dt => {
       const head = headPos();
       if (queenHere && !monsters.some(m => m.queen)) after += dt;
@@ -849,55 +910,160 @@ const areas = {
     monster('crawler', -26, 18); monster('brute', 0, -28); monster('brute', -8, 30);
     monster('stalker', -38, -10); monster('crawler', 40, 4);
   },
-  dino() {   // cutscene: the aliens go back in time and crash into the dinosaurs
-    atmosphere(0xf2a65a, 110, 1.5);
-    room(60, 1.5, 0x5f8a3a, 0x7a5c3a);
-    const ball = (to, c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = piece(new THREE.SphereGeometry(r, 14, 10), mat(c, 0.1), x, y, z, to); m.scale.set(sx, sy, sz); return m; };
-    const rex = dino(0x8a3b2a, -13, -17, false, 1.4), herd = [dino(0x4f7f4a, 2, -18, true, 1.3), dino(0x6a7f9a, 8, -14, true, 0.9)];
-    many(new THREE.ConeGeometry(4, 9, 7), 0x5a3a34, 3, (o, i) => o.position.set(-22 + i * 22, 4, -27));
-    const portal = piece(new THREE.TorusGeometry(4, 0.5, 10, 40), unlit(0xd34bff), -14, 15, -24); portal.visible = false;
-    const ship = new THREE.Group(); ship.visible = false; level.add(ship);
-    ball(ship, 0x9aa4b8, 2.6, 0, 0, 0, 1, 0.25, 1); ball(ship, 0x7fe8ff, 1, 0, 0.6, 0);
-    for (let i = 0; i < 10; i++) piece(new THREE.SphereGeometry(0.2, 8, 6), unlit(0x55ff66), Math.cos(i * 0.628) * 2.4, 0, Math.sin(i * 0.628) * 2.4, ship);
-    const crew = [-3, 0, 3].map(x => { const a = new THREE.Group(); creepyAlien(a, []); a.position.set(x, 0, -11); a.visible = false; level.add(a); return a; });
-    // turn the player to face the action, whichever way they were looking when it started
-    let turned = false;
-    lobbyAnim.push(() => {
-      if (turned) return;
-      turned = true;
-      const before = headPos(), yaw = headYaw();
-      rig.rotation.y -= yaw;
-      const after = headPos();
-      rig.position.x += before.x - after.x; rig.position.z += before.z - after.z;
+  dino() {   // cutscene: the alien ship explodes and leaves the future behind
+    atmosphere(0x0a0618, 120, 1.3);
+    room(60, 1.5, 0x26314d, 0x151c30);
+    const ship = new THREE.Group(); ship.position.set(0, 9, -18); level.add(ship);
+    piece(new THREE.SphereGeometry(6, 28, 12), mat(0x9aa4b8, 0.25), 0, 0, 0, ship).scale.y = 0.2;
+    piece(new THREE.SphereGeometry(2.2, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7fe8ff, 0.5), 0, 0.8, 0, ship);
+    for (let i = 0; i < 12; i++) piece(new THREE.SphereGeometry(0.3, 8, 6), unlit(i % 2 ? 0x55ff66 : 0xff2a6d), Math.cos(i * 0.524) * 5.8, 0, Math.sin(i * 0.524) * 5.8, ship);
+    squash(ship);
+    const fireball = piece(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, depthWrite: false }), 0, 9, -18); fireball.visible = false;
+    const shock = piece(new THREE.TorusGeometry(1, 0.08, 6, 40), unlit(0xbfe8ff), 0, 9, -18); shock.visible = false;
+    const bits = Array.from({ length: 30 }, (_, i) => {
+      const m = piece(new THREE.TetrahedronGeometry(0.5 + i % 3 * 0.25), unlit([0x9aa4b8, 0xff7a1e, 0x55ff66][i % 3]), 0, 9, -18); m.visible = false;
+      return { m, v: V().randomDirection().multiplyScalar(5 + i % 7) };
     });
-    let time = 0, step = 0;
+    // turn the player to face the ship
+    let turned = false, time = 0, step = 0, blast = 1;
     const at = (when, n) => time > when && step === n && ++step;
-    cut('65 MILLION YEARS AGO', 'Look up!');
+    save.boom = true; applySave();
+    cut('THE MOTHERSHIP', 'Look up!');
     lobbyAnim.push(dt => {
+      if (!turned) {
+        turned = true;
+        const before = headPos(); rig.rotation.y -= headYaw();
+        const after = headPos(); rig.position.x += before.x - after.x; rig.position.z += before.z - after.z;
+      }
       time += dt;
-      herd.forEach((d, i) => { if (time < 11) d.position.y = Math.abs(Math.sin(time * 2 + i)) * 0.15; });
-      if (at(3, 0)) { portal.visible = ship.visible = true; tone(80, 600, 3, 0.3); say('Something is coming...'); }
-      portal.rotation.z = time * 3;
-      if (time > 3 && time < 7) { const k = (time - 3) / 4; ship.position.set(-14 + k * 10, 15 - k * 3, -24 + k * 6); ship.scale.setScalar(Math.min(1, k * 2)); }
-      if (at(7, 1)) { portal.visible = false; tone(900, 90, 4, 0.3); say('The aliens are losing control!'); }
-      if (time > 7 && time < 11) {
-        const k = ((time - 7) / 4) ** 2;
-        ship.position.set(-4 + k * 7 + Math.sin(time * 9) * (1 - k), 12 - k * 11, -18 + k * 2); ship.rotation.set(Math.sin(time * 7) * 0.4, time * 5, k * 0.5);
+      if (time < 8) {
+        ship.rotation.y += dt * (0.4 + time * 0.3);
+        if (time > 3) ship.position.x = Math.sin(time * 30) * (time - 3) * 0.08;
+        if ((blast -= dt) < 0 && time > 2.5) { blast = 0.7; puff(V().set(rand(-5, 5), 9, -15), 0xff7a1e, 40, 0.3); tone(160, 40, 0.5, 0.25); hiss(0.4, 0.2, 800); }
       }
-      if (at(11, 2)) {
-        puff(ship.position, 0xff7a1e, 200, 0.5); puff(ship.position, 0x555555, 150, 0.8); tone(100, 25, 2, 0.5); say('CRASH!');
-        for (const k of [-1, 0, 1]) flame(3 + k * 1.6, 1.6, -15.5, 5);
+      if (at(2.5, 0)) say('WARNING! The ship core is overheating');
+      if (at(5.5, 1)) say('It is going to blow!');
+      if (at(8, 2)) {
+        ship.visible = false; fireball.visible = shock.visible = true; bits.forEach(b => b.m.visible = true);
+        puff(fireball.position, 0xffe27a, 200, 0.6); tone(120, 20, 3, 0.6); hiss(3, 0.5, 600); buzz(1, 900); say('BOOOOM!');
       }
-      if (time > 11 && time < 13) herd.forEach((d, i) => { const k = (time - 11) / 2; d.position.x += dt * (i ? 4 : -4); d.position.y = Math.sin(k * Math.PI) * 4; d.rotation.z = (i ? -1 : 1) * k * 1.4; });
-      if (at(13, 3)) { crew.forEach(a => a.visible = true); tone(300, 900, 0.6, 0.2); say('The aliens climb out...'); }
-      if (at(15, 4)) { tone(120, 40, 2, 0.5); say('ROAR! The T-rex is not happy'); }
-      if (time > 15) {
-        rex.position.x += dt * 4; rex.position.z = -13; rex.position.y = Math.abs(Math.sin(time * 9)) * 0.3;
-        crew.forEach((a, i) => { a.position.x += dt * (4.5 + i * 0.4); a.rotation.y = Math.PI / 2; a.position.y = Math.abs(Math.sin(time * 12 + i)) * 0.3; });
+      if (time > 8) {
+        const k = time - 8;
+        fireball.scale.setScalar(1 + k * 6); fireball.material.opacity = Math.max(0, 1 - k / 3.5);
+        shock.scale.setScalar(1 + k * 12); shock.visible = k < 3;
+        bits.forEach(b => { b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 4; b.v.y -= dt * 2; });
       }
-      if (at(19, 5)) cut('THE END', 'Back to the jungle...');
-      if (at(23, 6)) queueMicrotask(() => load('lobby'));
+      if (at(11.5, 3)) cut('THE SHIP IS GONE', 'Welcome to the future');
+      if (at(14.5, 4)) queueMicrotask(() => load('lobby'));
     });
+  },
+  city() {   // a neon city at night
+    atmosphere(0x070b22, 130, 1.8);
+    room(80, 1.5, 0x1b2340, 0x2b3558);
+    // towers you can climb, with lit bands drawn all in one go
+    const towers = [[-30,-28,12],[-18,-32,8],[18,-32,10],[31,-26,14],[-33,-6,9],[33,-4,11],[-32,20,13],[32,22,8],[-14,32,10],[14,32,12]];
+    towers.forEach(([x, z, h]) => box(x, h / 2, z, 4, h, 4, 0x2a3358));
+    const bands = towers.flatMap(([x, z, h]) => Array.from({ length: Math.floor(h / 2.5) }, (_, i) => [x, 1.6 + i * 2.5, z]));
+    [0x46e8ff, 0xd34bff].forEach((c, k) => { const list = bands.filter((_, i) => i % 2 === k); many(new THREE.BoxGeometry(4.1, 0.18, 4.1), 0, list.length, (o, i) => o.position.set(...list[i])).material = unlit(c); });
+    dinoDetails(30);
+    let ride = null;
+    const near = (x, z, r) => { const h = headPos(); return Math.hypot(h.x - x, h.z - z) < r; };
+    const touched = (p, r) => headPos().distanceTo(p) < r || hands.some(h => h.mesh.visible && h.pos.distanceTo(p) < r);
+    const win = (coins, text) => { save.coins += coins; applySave(); buzz(0.7, 150); tone(500, 1200, 0.4, 0.2, 'sine'); say(`${text} +${coins} coins`); };
+    const carry = (x, y, z) => { const h = headPos(); rig.position.x += x - h.x; rig.position.y += y - h.y; rig.position.z += z - h.z; velocity.set(0, 0, 0); walk.set(0, 0, 0); hands.forEach(k => { k.anchor = null; k.ready = false; }); };
+    const board = (x, z, title, line) => sign([title, line], x, 2.6, z, 3.4, 1.1, 0, '#46e8ff');
+    const pad = (x, z, colour, start) => {
+      piece(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 20), unlit(colour), x, 0.05, z);
+      let on = 0, armed = true;
+      lobbyAnim.push(dt => {
+        if (!near(x, z, 1.2)) { on = 0; armed = true; return; }
+        if (armed && !ride && (on += dt) > 1.5) { armed = false; on = 0; start(); }
+      });
+    };
+
+    // rides: a hover car round the city and a rocket straight up
+    const car = new THREE.Group(); level.add(car);
+    piece(new THREE.BoxGeometry(2.4, 0.5, 1.3), mat(0xd34bff, 0.3), 0, 0, 0, car);
+    piece(new THREE.BoxGeometry(2.5, 0.08, 1.4), unlit(0x46e8ff), 0, -0.3, 0, car);
+    const rocket = new THREE.Group(); level.add(rocket);
+    piece(new THREE.CylinderGeometry(0.7, 0.7, 3, 14), mat(0xdfe6f5, 0.2), 0, 1.8, 0, rocket);
+    piece(new THREE.ConeGeometry(0.7, 1.2, 14), mat(0xff4a4a, 0.3), 0, 3.9, 0, rocket);
+    const fire = piece(new THREE.ConeGeometry(0.55, 1.6, 10).rotateX(Math.PI), unlit(0xffa020), 0, -0.5, 0, rocket);
+    board(-10, 7, 'HOVER CAR', 'Stand on the pink pad for a city tour');
+    pad(-10, 10, 0xd34bff, () => { ride = { kind: 'car', t: 0 }; say('Engines on!'); tone(200, 800, 1, 0.2); });
+    board(12, 7, 'ROCKET LAUNCH', 'Stand on the red pad. 3, 2, 1...');
+    pad(12, 10, 0xff4040, () => { ride = { kind: 'rocket', t: 0, last: 4 }; });
+    lobbyAnim.push((dt, t) => {
+      if (ride) ride.t += dt;
+      fire.visible = ride?.kind === 'rocket' && ride.t > 3; fire.scale.y = 1 + Math.sin(t * 40) * 0.25;
+      if (ride?.kind === 'car') {
+        const k = Math.min(1, ride.t / 24), a = k * Math.PI * 2, y = 1 + Math.sin(Math.PI * k) * 7;
+        const x = -10 + Math.sin(a) * 20, z = 10 - (1 - Math.cos(a)) * 16;
+        car.position.set(x, y, z); car.rotation.y = a; carry(x, y + 1.4, z);
+        if (k >= 1) { ride = null; carry(-10, 1.6, 12.5); win(10, 'Tour complete!'); }
+      } else { car.position.set(-10, 0.6, 10); car.rotation.y = 0; }
+      if (ride?.kind === 'rocket') {
+        const left = Math.ceil(3 - ride.t);
+        if (left > 0 && left !== ride.last) { ride.last = left; say(`${left}...`); tone(500, 500, 0.2, 0.2, 'square'); }
+        const up = ride.t < 3 ? 0 : Math.sin(Math.min(1, (ride.t - 3) / 14) * Math.PI) * 13;
+        rocket.position.set(12, up, 10); carry(12, up + 2.2, 11.3);
+        if (ride.t > 17) { ride = null; rocket.position.y = 0; carry(12, 1.6, 12.8); win(10, 'Touchdown!'); }
+      } else rocket.position.set(12, 0, 10);
+    });
+
+    // drone blaster: pop the drones as they fly past
+    board(0, -7, 'DRONE POP', 'Touch the glowing drones');
+    let popped = 0;
+    const drones = Array.from({ length: 8 }, (_, i) => {
+      const d = new THREE.Group(); level.add(d);
+      piece(new THREE.OctahedronGeometry(0.3), unlit(0x55ff66), 0, 0, 0, d);
+      piece(new THREE.TorusGeometry(0.45, 0.04, 6, 18), unlit(0xffffff), 0, 0, 0, d).rotation.x = Math.PI / 2;
+      return { d, back: 0, i };
+    });
+    lobbyAnim.push((dt, t) => {
+      for (const q of drones) {
+        const a = t * 0.5 + q.i * 0.785;
+        q.d.position.set(Math.cos(a) * (3 + q.i % 3), 1.4 + Math.sin(t * 2 + q.i) * 0.5, -13 + Math.sin(a) * 4);
+        if ((q.back -= dt) > 0) continue;
+        q.d.visible = true;
+        if (ride || !touched(q.d.position, 0.7)) continue;
+        q.d.visible = false; q.back = 8; puff(q.d.position, 0x55ff66, 30, 0.2);
+        win(++popped % 8 ? 1 : 10, popped % 8 ? `Pop! ${popped % 8}/8` : 'All drones popped!');
+      }
+    });
+
+    // laser run: duck under or jump the moving beams
+    board(20, 12, 'LASER RUN', 'Get from the green pad to the gold ring');
+    const beams = [6, 2, -2, -6, -10].map((z, i) => ({ m: piece(new THREE.BoxGeometry(6, 0.07, 0.07), unlit(0xff1438), 22, 1, z), i }));
+    for (const x of [19, 25]) box(x, 1.5, -2, 0.2, 3, 20, 0x2a3358);
+    piece(new THREE.TorusGeometry(1, 0.12, 6, 24), unlit(0xffd23f), 22, 0.1, -14).rotation.x = Math.PI / 2;
+    let running = false;
+    piece(new THREE.CylinderGeometry(1.2, 1.2, 0.08, 20), unlit(0x46d05a), 22, 0.05, 10);
+    lobbyAnim.push((dt, t) => {
+      if (near(22, 10, 1.2)) running = true;
+      const head = headPos();
+      for (const b of beams) {
+        b.m.position.y = 1.1 + Math.sin(t * 1.6 + b.i * 1.3) * 0.8;
+        if (running && Math.abs(head.x - 22) < 3 && Math.abs(head.z - b.m.position.z) < 0.25 && Math.abs(head.y - b.m.position.y) < 0.3) {
+          running = false; carry(22, 1.6, 10); buzz(1, 300); tone(200, 60, 0.5, 0.3); say('ZAP! Back to the start');
+        }
+      }
+      if (running && near(22, -14, 1.2)) { running = false; win(20, 'Laser run beaten!'); }
+    });
+
+    // teleporters and bounce pads
+    [[-22, 4, 30, -18, 0x46e8ff], [-6, 24, -24, -20, 0x55ff66]].forEach(([ax, az, bx, bz, c]) => {
+      for (const [x, z, tx, tz] of [[ax, az, bx, bz], [bx, bz, ax, az]]) {
+        piece(new THREE.TorusGeometry(1, 0.1, 6, 24), unlit(c), x, 0.1, z).rotation.x = Math.PI / 2;
+        let on = 0;
+        lobbyAnim.push(dt => {
+          on = !ride && near(x, z, 0.9) ? on + dt : 0;
+          if (on > 1) { on = 0; carry(tx + 2, 1.6, tz); tone(300, 1500, 0.3, 0.2, 'sine'); say('Teleported!'); }
+        });
+      }
+    });
+    jumpPad(-4, 0, 16, 12); jumpPad(6, 0, 22, 14);
+    sign(['NEON CITY', 'Drive, launch, pop, dodge and teleport'], -4, 1.8, 0, 3.6, 1.1, 0.5, '#d34bff');
   },
   park() {   // a sunny park full of dinosaur games
     atmosphere(0x8fd3ff, 110, 1.4);
@@ -921,23 +1087,23 @@ const areas = {
     // 1. feed the T-rex
     const rex = dino(0x8a2a1a, -25, -8, false, 1.6);
     box(-12, 0.4, 2, 1.2, 0.8, 1.2, 0x7a5030);
-    const meat = piece(new THREE.SphereGeometry(0.3, 10, 8), mat(0xc0303a, 0.3), -12, 1.2, 2);
+    const meat = piece(new THREE.SphereGeometry(0.3, 10, 8), mat(0x55ff66, 0.7), -12, 1.2, 2);
     piece(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6), mat(0xf1e6c8, 0.2), 0, 0, 0, meat).rotation.z = 1.2;
-    board(-12, 0.8, 'FEED THE T-REX', 'Grab the meat, carry it to his mouth');
+    board(-12, 0.8, 'CHARGE THE MEGA BOT', 'Carry the battery to his head');
     let carrying = false, fed = 0, chomp = 0;
     lobbyAnim.push((dt, t) => {
       const head = headPos();
-      if (!carrying && !ride && touched(meat.position, 0.9)) { carrying = true; say('Take it to the T-rex!'); }
+      if (!carrying && !ride && touched(meat.position, 0.9)) { carrying = true; say('Take it to the Mega Bot!'); }
       if (carrying) meat.position.set(head.x, head.y - 0.55, head.z - 0.5); else meat.position.set(-12, 1.2, 2);
       chomp = Math.max(0, chomp - dt);
       rex.position.y = Math.abs(Math.sin(chomp * 10)) * 0.4;
-      if (carrying && near(-20.5, -8, 2.5)) { carrying = false; chomp = 1; tone(120, 40, 0.8, 0.4); win(++fed % 5 ? 3 : 15, fed % 5 ? `CHOMP! ${fed % 5}/5` : 'He is full!'); }
+      if (carrying && near(-20.5, -8, 2.5)) { carrying = false; chomp = 1; tone(120, 40, 0.8, 0.4); win(++fed % 5 ? 3 : 15, fed % 5 ? `CHARGING! ${fed % 5}/5` : 'Fully charged!'); }
     });
 
     // 2. dig for bones and build a skeleton
-    board(20, 9.5, 'DINO DIG', 'Stand on a mound to dig. Find all 6 bones');
+    board(20, 9.5, 'ROBOT REPAIR', 'Search the scrap piles for all 6 parts');
     const skeleton = new THREE.Group(); skeleton.position.set(20, 0, -9); level.add(skeleton);
-    const white = mat(0xf1e6c8, 0.2);
+    const white = mat(0x9fb4d8, 0.35);
     const parts = [[0.25, 2.4, 0, 1.4, 1.57], [0.5, 0.5, 1.7, 2.1, 0], [0.12, 1.4, -0.7, 0.7, 0], [0.12, 1.4, 0.7, 0.7, 0], [0.15, 1.6, -1.9, 1.2, 1.2], [0.15, 1, 1.3, 1.75, -0.8]]
       .map(([r, len, x, y, tilt]) => { const m = piece(new THREE.CylinderGeometry(r, r, len, 8), white, x, y, 0, skeleton); m.rotation.z = tilt; m.visible = false; return m; });
     let found = 0;
@@ -947,8 +1113,8 @@ const areas = {
         if (!d.m.visible) continue;
         if (ride || !near(d.m.position.x, d.m.position.z, 1)) { d.on = 0; continue; }
         if ((d.on += dt) < 1.5) { d.m.scale.y = 1 - d.on * 0.5; continue; }
-        d.m.visible = false; parts[found++].visible = true; win(2, `Bone ${found}/6!`);
-        if (found === parts.length) { win(20, 'Skeleton complete!'); found = 0; setTimeout(() => { for (const e of mounds) { e.m.visible = true; e.m.scale.y = 1; e.on = 0; } parts.forEach(b => b.visible = false); }, 6000); }
+        d.m.visible = false; parts[found++].visible = true; win(2, `Part ${found}/6!`);
+        if (found === parts.length) { win(20, 'Robot rebuilt!'); found = 0; setTimeout(() => { for (const e of mounds) { e.m.visible = true; e.m.scale.y = 1; e.on = 0; } parts.forEach(b => b.visible = false); }, 6000); }
       }
     });
 
@@ -957,7 +1123,7 @@ const areas = {
     const hoops = track.map(([x, z]) => { const m = piece(new THREE.TorusGeometry(1.6, 0.12, 6, 20), unlit(0xffd23f), x, 1.6, z); m.visible = false; return m; });
     const racer = dino(0x4a8a3a, 3, -8, false, 0.55);
     let race = null;
-    board(0, -9.6, 'RAPTOR RACE', 'Run through every ring before the raptor');
+    board(0, -9.6, 'DRONE RACE', 'Run through every ring before the bot');
     pad(0, -7, 0xffd23f, () => { race = { wait: 3, ring: 0, at: 0, x: 3, z: -8 }; say('Ready... the race starts in 3'); tone(400, 400, 0.2, 0.2, 'square'); });
     lobbyAnim.push(dt => {
       hoops.forEach((h, i) => { h.visible = !!race && i === race.ring; });
@@ -967,8 +1133,8 @@ const areas = {
       if (d <= step) race.at++; else { race.x += dx / d * step; race.z += dz / d * step; racer.rotation.y = Math.atan2(-dz, dx); }
       racer.position.set(race.x, Math.abs(Math.sin(race.at + d * 3)) * 0.2, race.z);
       if (near(...track[race.ring], 1.8)) { race.ring++; tone(600, 1000, 0.2, 0.15, 'sine'); }
-      if (race.ring === track.length) { race = null; win(25, 'You beat the raptor!'); }
-      else if (race.at === track.length) { race = null; say('The raptor won! Stand on the pad to try again'); }
+      if (race.ring === track.length) { race = null; win(25, 'You beat the bot!'); }
+      else if (race.at === track.length) { race = null; say('The bot won! Stand on the pad to try again'); }
     });
 
     // 4 and 5. rides: your head follows the dinosaur until the ride ends
@@ -976,9 +1142,9 @@ const areas = {
     const flyer = new THREE.Group(); level.add(flyer);
     piece(new THREE.ConeGeometry(0.5, 2.6, 8).rotateZ(-Math.PI / 2), mat(0x8a5a40, 0.2), 0, 0, 0, flyer);
     const wings = [-1, 1].map(k => piece(new THREE.ConeGeometry(0.8, 3.6, 3).rotateX(k * Math.PI / 2).scale(1, 0.12, 1).translate(0, 0, k * 1.8), mat(0xb07a50, 0.2), 0, 0, 0, flyer));
-    board(-12, 12, 'PTERODACTYL RIDE', 'Stand on the blue pad to fly');
+    board(-12, 12, 'HOVER JET RIDE', 'Stand on the blue pad to fly');
     const bronto = dino(0x6a7f9a, 9, 22, true, 1.4);
-    board(5, 19.5, 'BRONTO RIDE', 'Stand on the green pad to climb on');
+    board(5, 19.5, 'MECH RIDE', 'Stand on the green pad to climb on');
     pad(-12, 15, 0x3fa8ff, () => { ride = { kind: 'fly', t: 0 }; say('Hold on!'); tone(300, 900, 1, 0.2); });
     pad(5, 22, 0x46d05a, () => { ride = { kind: 'walk', t: 0 }; say('Up you go!'); tone(90, 60, 1.2, 0.3); });
     lobbyAnim.push((dt, t) => {
@@ -1008,8 +1174,8 @@ const areas = {
       squash(g); return g;
     });
     let whack = null;
-    board(-21, 17, 'WHACK-A-RAPTOR', 'Stand on the red pad, then bonk them!');
-    pad(-21, 19, 0xff4040, () => { whack = { left: 30, pop: 0, up: null, hits: 0 }; say('30 seconds. Bonk the raptors!'); });
+    board(-21, 17, 'ZAP-A-BOT', 'Stand on the red pad, then bonk them!');
+    pad(-21, 19, 0xff4040, () => { whack = { left: 30, pop: 0, up: null, hits: 0 }; say('30 seconds. Bonk the bots!'); });
     lobbyAnim.push(dt => {
       if (!whack) return;
       whack.left -= dt; whack.pop -= dt;
@@ -1017,7 +1183,7 @@ const areas = {
       if (whack.pop <= 0) { if (whack.up) whack.up.visible = false; whack.up = holes[Math.random() * holes.length | 0]; whack.up.visible = true; whack.pop = 1.6; }
       if (whack.left <= 0) { if (whack.up) whack.up.visible = false; const n = whack.hits; whack = null; win(Math.min(n, 30), `Time! ${n} bonks.`); }
     });
-    sign(['DINO PARK', 'Feed, dig, race, fly, ride and bonk'], -5, 1.8, 0, 3.6, 1.1, 0.5, '#46d05a');
+    sign(['TECH PARK', 'Charge, repair, race, fly, ride and bonk'], -5, 1.8, 0, 3.6, 1.1, 0.5, '#46d05a');
     dino(0x4f7f4a, -34, -30, true, 2.2); dino(0x9a7a3a, 33, 30, true, 2).rotation.y = Math.PI;
   },
   nest() {   // the raptors' lair at night: free the alien hostages
@@ -1032,8 +1198,8 @@ const areas = {
     // giant ribcages and eggs
     const ribs = [];
     for (const [x, z] of [[-9, -10], [12, 8], [-16, 22], [22, -20], [0, -26]]) for (let i = 0; i < 4; i++) ribs.push([x, 0, z + i * 0.9]);
-    many(new THREE.TorusGeometry(2, 0.14, 5, 14, Math.PI), 0xd8cfb4, ribs.length, (o, i) => o.position.set(...ribs[i]));
-    many(new THREE.SphereGeometry(0.35, 8, 6).scale(1, 1.4, 1), 0xc9b98a, 30, (o, i) => { const a = i * 1.9, r = 8 + i * 7 % 34; o.position.set(Math.cos(a) * r, 0.4, Math.sin(a) * r); });
+    many(new THREE.TorusGeometry(2, 0.14, 5, 14, Math.PI), 0x46e8ff, ribs.length, (o, i) => o.position.set(...ribs[i]));
+    many(new THREE.SphereGeometry(0.35, 8, 6).scale(1, 1.4, 1), 0x6a4a9a, 30, (o, i) => { const a = i * 1.9, r = 8 + i * 7 % 34; o.position.set(Math.cos(a) * r, 0.4, Math.sin(a) * r); });
     // red eyes blinking in the dark, in two sets
     const red = new THREE.MeshBasicMaterial({ color: 0xff2010, fog: false });
     const eyes = [0, 1].map(set => {
@@ -1079,11 +1245,11 @@ const areas = {
         king = true; save.coins += 20; if (!save.done.includes('nest')) save.done.push('nest'); applySave();
         monster('brute', 0, -36);
         const boss = monsters.at(-1); boss.queen = 5; boss.g.scale.setScalar(2.6);
-        stunShots = RAY_SHOTS; tone(60, 25, 3, 0.5); buzz(1, 600); say('THE KING T-REX IS AWAKE! Dart him 5 times');
+        stunShots = RAY_SHOTS; tone(60, 25, 3, 0.5); buzz(1, 600); say('THE MEGA BOT IS ONLINE! Zap him 5 times');
       }
       if (king && !stunShots && !rayGuns.length) stunShots = RAY_SHOTS;   // never stuck without darts
     });
-    sign(['THE DINO NEST', 'Free 4 alien hostages. Darts put dinosaurs to sleep.'], -4, 1.8, -1, 3.2, 1, 0.45, '#ff5040');
+    sign(['ROBOT FACTORY', 'Free 4 alien hostages. Your zapper shuts robots down.'], -4, 1.8, -1, 3.2, 1, 0.45, '#ff5040');
     for (const [type, x, z] of [['stalker', -18, -22], ['stalker', 22, 24], ['crawler', 28, -30], ['brute', -32, 8]]) monster(type, x, z);
   },
   jurassic() {
@@ -1094,17 +1260,17 @@ const areas = {
     for (let i = 0; i < (headset ? 55 : 80); i++) {
       const a = i * 2.4, r = 11 + (i * 7.3) % 37, x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(x) < 3) continue;
-      box(x, 2.5, z, 0.8, 5, 0.8, 0x5a3a20); tops.push([x, 6, z]);
+      box(x, 2.5, z, 0.8, 5, 0.8, 0x3a466a); tops.push([x, 6, z]);
     }
-    many(new THREE.ConeGeometry(2.2, 2.6, 7), 0x2f7a2a, tops.length, (o, i) => o.position.set(...tops[i]));
-    sign(['RAPTOR COUNTRY', 'Find 6 fossils. Darts put dinosaurs to sleep.'], -4, 1.8, -1, 3.2, 1, 0.45, '#ffb547');
+    many(new THREE.ConeGeometry(2.2, 2.6, 7), 0x2a8aaa, tops.length, (o, i) => o.position.set(...tops[i]));
+    sign(['BOT YARD', 'Find 6 data chips. Your zapper shuts robots down.'], -4, 1.8, -1, 3.2, 1, 0.45, '#ffb547');
     mission([[-38, 1, -34], [39, 1, -28], [-42, 1, 14], [40, 1, 24], [-16, 1, 42], [22, 1, -44]]);
     pickups.forEach(m => { m.geometry = new THREE.CapsuleGeometry(0.09, 0.45, 3, 8).rotateZ(1); m.material = mat(0xfff0c8, 0.6); });
     for (const [type, x, z] of [['stalker', -18, -22], ['stalker', 22, 24], ['crawler', 26, -8], ['crawler', -26, 18], ['brute', 0, -34]]) monster(type, x, z);
     // three lost babies to lead home to the nest
     const nest = V().set(0, 0, 14);
     piece(new THREE.TorusGeometry(1.6, 0.35, 8, 24), mat(0x6b4a26), 0, 0.3, 14).rotation.x = Math.PI / 2;
-    sign(['NEST', 'Bring the lost babies here'], 0, 2.2, 15.8, 2.2, 0.7, Math.PI, '#ffb547');
+    sign(['DOCK', 'Bring the lost mini bots here'], 0, 2.2, 15.8, 2.2, 0.7, Math.PI, '#ffb547');
     const lost = [[-30, -8, 0x8a6fd0], [31, 6, 0x4ab0c0], [8, 36, 0xe08a3a]].map(([x, z, c]) => ({ d: dino(c, x, z, true, 0.3), following: false, home: false }));
     // steaming geysers that throw you into the air
     const geysers = [[-10, -12], [13, 10], [-20, 28], [28, -22]].map(([x, z]) => {
@@ -1120,7 +1286,7 @@ const areas = {
       for (const b of lost) {
         const p = b.d.position;
         if (b.home) continue;
-        if (!b.following && near(p.x, p.z, 2)) { b.following = true; tone(700, 1100, 0.3, 0.2, 'sine'); say('A baby is following you!'); }
+        if (!b.following && near(p.x, p.z, 2)) { b.following = true; tone(700, 1100, 0.3, 0.2, 'sine'); say('A mini bot is following you!'); }
         if (!b.following) continue;
         const to = V().set(head.x - p.x, 0, head.z - p.z), far = to.length();
         if (far > 1.5) p.addScaledVector(to.normalize(), Math.min(far - 1.5, dt * 9));
@@ -1146,7 +1312,7 @@ const areas = {
       if (goal && got === goal && !boss) {
         boss = true; monster('brute', 0, -38);
         const king = monsters.at(-1); king.queen = 6; king.g.scale.setScalar(3.2);
-        stunShots = RAY_SHOTS; tone(60, 25, 2.5, 0.5); say('THE KING T-REX IS HERE! Dart him 6 times');
+        stunShots = RAY_SHOTS; tone(60, 25, 2.5, 0.5); say('THE MEGA BOT IS HERE! Zap him 6 times');
       }
       if (boss && !stunShots && !rayGuns.length) stunShots = RAY_SHOTS;
     });
@@ -1813,105 +1979,77 @@ function flame(x, y, z, size) {
 }
 
 // a dinosaur facing +x, used by the cutscene and the lobby
-function dino(colour, x, z, longNeck, size) {
-  const ball = (to, c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = piece(new THREE.SphereGeometry(r, 10, 8), mat(c, 0.1), x, y, z, to); m.scale.set(sx, sy, sz); return m; };
-      const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(size); level.add(g);
-      ball(g, colour, 1, 0, 1.9, 0, 1.7, 1, 0.9);
-      for (const lx of [-0.8, 0.8]) for (const lz of [-0.5, 0.5]) if (longNeck || lx < 0) ball(g, colour, 0.3, lx, 0.8, lz, 1, 2.8, 1);
-      const tail = piece(new THREE.ConeGeometry(0.55, 3, 8), mat(colour, 0.1), -2.8, 1.9, 0, g); tail.rotation.z = Math.PI / 2;
-      const hx = longNeck ? 2.7 : 2, hy = longNeck ? 4.6 : 3.2;
-      ball(g, colour, 0.4, (1.3 + hx) / 2, (2.2 + hy) / 2, 0, 1, longNeck ? 3.6 : 2, 1).rotation.z = -Math.atan2(hx - 1.3, hy - 2.2);
-      ball(g, colour, 0.55, hx + 0.2, hy, 0, longNeck ? 1.1 : 1.6, 0.8, 0.8);
-      for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.09, 8, 6), unlit(0x120500), hx + 0.45, hy + 0.2, k * 0.38, g);
-      if (!longNeck) for (let i = 0; i < 6; i++) piece(new THREE.ConeGeometry(0.07, 0.3, 5), unlit(0xfff6dc), hx + 0.2 + i * 0.16, hy - 0.45, 0.25, g).rotation.x = Math.PI;
-      squash(g);   // fewer things to draw
-      return g;
+function dino(colour, x, z, longNeck, size) {   // a robot walker, facing +x
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(size); level.add(g);
+  const shell = mat(colour, 0.15), steel = mat(0x8a93a8, 0.1), glow = unlit(0x46e8ff);
+  const block = (w, h, d, px, py, pz, m = shell) => piece(new THREE.BoxGeometry(w, h, d), m, px, py, pz, g);
+  block(2.8, 1.3, 1.4, 0, 1.9, 0);
+  for (const lx of [-0.8, 0.8]) for (const lz of [-0.55, 0.55]) if (longNeck || lx < 0) { block(0.3, 1.4, 0.3, lx, 0.8, lz, steel); block(0.55, 0.2, 0.45, lx + 0.1, 0.1, lz); }
+  block(1.4, 0.15, 0.15, -2, 2.2, 0, steel); piece(new THREE.SphereGeometry(0.18, 8, 6), glow, -2.75, 2.2, 0, g);
+  const hx = longNeck ? 2.7 : 2, hy = longNeck ? 4.6 : 3.2;
+  block(0.35, Math.hypot(hx - 1.2, hy - 2.2), 0.35, (1.2 + hx) / 2, (2.2 + hy) / 2, 0, steel).rotation.z = -Math.atan2(hx - 1.2, hy - 2.2);
+  block(1.1, 0.75, 0.85, hx + 0.25, hy, 0);
+  block(0.06, 0.2, 0.7, hx + 0.82, hy + 0.1, 0, glow);
+  block(0.5, 0.5, 1.44, 0.3, 1.9, 0, glow);
+  squash(g);
+  return g;
 }
-// footprints, ferns and old bones: each kind is drawn once, so they cost very little
+// neon floor strips, light posts and crates: each kind is drawn once, so they cost very little
 function dinoDetails(spread) {
-  const print = mergeGeometries([new THREE.CircleGeometry(0.17, 8), ...[-1, 0, 1].map(k => new THREE.CircleGeometry(0.075, 6).scale(1, 2, 1).rotateZ(-k * 0.55).translate(k * 0.17, k ? 0.2 : 0.27, 0))]).rotateX(-Math.PI / 2);
-  many(print, 0, 26, (o, i) => { const k = Math.floor(i / 13), j = i % 13; o.position.set((k ? -1 : 1) * (3 + j * 0.8) + (j % 2) * 0.35, 0.07, 9 - j * 1.3); o.rotation.y = k ? 0.6 : -0.6; }).material = unlit(0x1c120a);
   const at = (i, step) => [Math.cos(i * step) * (6 + i * 5 % spread), Math.sin(i * step) * (6 + i * 5 % spread)];
-  many(new THREE.ConeGeometry(0.12, 0.7, 4).translate(0, 0.35, 0), 0x2f7a35, 120, (o, i) => { const [x, z] = at(Math.floor(i / 6), 2.4), a = i * 1.047; o.position.set(x + Math.cos(a) * 0.18, 0, z + Math.sin(a) * 0.18); o.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7); });
-  const bone = mergeGeometries([new THREE.CylinderGeometry(0.045, 0.045, 0.6, 6), ...[[-0.05, 0.3], [0.05, 0.3], [-0.05, -0.3], [0.05, -0.3]].map(([x, y]) => new THREE.SphereGeometry(0.07, 6, 4).translate(x, y, 0))]).rotateZ(Math.PI / 2);
-  many(bone, 0xd8cfb4, 14, (o, i) => { const [x, z] = at(i + 3, 1.7); o.position.set(x, 0.1, z); o.rotation.y = i * 2.2; });
+  many(new THREE.BoxGeometry(1.4, 0.03, 0.09), 0, 30, (o, i) => { const [x, z] = at(i, 1.9); o.position.set(x, 0.05, z); o.rotation.y = i % 2 ? Math.PI / 2 : 0; }).material = unlit(0x46e8ff);
+  many(new THREE.CylinderGeometry(0.07, 0.1, 1.6, 6), 0x8a93a8, 14, (o, i) => { const [x, z] = at(i + 2, 2.4); o.position.set(x, 0.8, z); });
+  many(new THREE.SphereGeometry(0.16, 8, 6), 0, 14, (o, i) => { const [x, z] = at(i + 2, 2.4); o.position.set(x, 1.7, z); }).material = unlit(0xd34bff);
+  many(new THREE.BoxGeometry(0.6, 0.6, 0.6), 0x4a5678, 12, (o, i) => { const [x, z] = at(i + 5, 1.3); o.position.set(x, 0.3, z); o.rotation.y = i; });
 }
 
-// ---------- DINOSAUR LOBBY: the alien ship has crashed in the middle ----------
+// ---------- THE FUTURE START ROOM: what is left after the alien ship blew up ----------
 function invasion() {
-  // scorched earth round the crash
-  piece(new THREE.CircleGeometry(3, 32), mat(0x2b1d12), 0, 0.05, 0).rotation.x = -Math.PI / 2;
-  box(0, 0.3, 0, 0.9, 0.6, 0.9, 0x6b6258); box(0, 1, 0, 0.4, 0.8, 0.4, 0x6b6258);
-  const ship = new THREE.Group(); ship.position.set(0, 2.7, 0); ship.rotation.set(0.25, 0, 0.2); level.add(ship);
-  piece(new THREE.SphereGeometry(2.3, 32, 16), mat(0x9aa4b8, 0.2), 0, 0, 0, ship).scale.y = 0.22;
-  piece(new THREE.SphereGeometry(0.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7fe8ff, 0.4), 0, 0.4, 0, ship);
-  for (let i = 0; i < 8; i++) piece(new THREE.SphereGeometry(0.11, 8, 6), unlit(i % 2 ? 0x55ff66 : 0xffa020), Math.cos(i * 0.785) * 2.25, 0, Math.sin(i * 0.785) * 2.25, ship);
-  flame(1.7, 2.9, -0.6, 2); flame(-1.5, 2.1, 1, 1.4);
-  // the takeover: a T-rex stands on the wreck and a raptor pack patrols the plaza
-  const boss = dino(0x8a2a1a, 0, 0, false, 0.9); boss.position.y = 2.9;
-  const pack = (headset ? [0, 1, 2] : [0, 1, 2, 3, 4]).map(i => dino([0x6a7a2a, 0xa0522d, 0x4f7f4a][i % 3], 0, 0, false, 0.55));
-  let roar = 2, told = false;
-  lobbyAnim.push((dt, t) => {
-    boss.rotation.y = t * 0.4;
-    pack.forEach((d, i) => { const a = t * 0.35 + i * 6.283 / pack.length; d.position.set(Math.cos(a) * 7, Math.abs(Math.sin(t * 7 + i)) * 0.12, Math.sin(a) * 7); d.rotation.y = -a - Math.PI / 2; });
-    if ((roar -= dt) > 0) return;
-    roar = 14 + Math.random() * 8; tone(140, 45, 1.4, 0.25); buzz(0.5, 250);
-    if (!told) { told = true; say('THE DINOSAURS HAVE TAKEN OVER!'); }
-  });
+  // a portal where the ship used to be
+  for (let i = 0; i < 3; i++) piece(new THREE.TorusGeometry(2.3 - i * 0.6, 0.08, 6, 32), unlit([0x46e8ff, 0xd34bff, 0x55ff66][i]), 0, 0.08 + i * 0.02, 0).rotation.x = Math.PI / 2;
+  const core = piece(new THREE.OctahedronGeometry(0.6), mat(0x46e8ff, 0.9), 0, 3.2, 0); halo(0, 0, 0, 2.4, 0x46e8ff, core);
+  sign(['ALIEN PORTAL', 'Stand in the rings for 5 seconds'], 2.9, 1.4, 2.2, 2, 0.7, -0.4, '#46e8ff');
   dinoDetails(14);
-  // a baby hatching by the nest of eggs: it pops up to look round
-  const hatch = new THREE.Group(); hatch.position.set(9.6, 0, 6.9); level.add(hatch);
-  const baby = new THREE.Group(); hatch.add(baby);
-  piece(new THREE.SphereGeometry(0.2, 10, 8), mat(0x6fbf4a, 0.2), 0, 0.55, 0, baby);
-  for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.045, 6, 4), unlit(0x120500), k * 0.08, 0.61, -0.17, baby);
-  piece(new THREE.SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0xf1e6c8, 0.15), 0, 0.32, 0, hatch).material.side = THREE.DoubleSide;
-  squash(baby);
-  lobbyAnim.push((dt, t) => { baby.position.y = Math.max(-0.25, Math.min(0.08, Math.sin(t * 1.3) * 0.4)); baby.rotation.y = Math.sin(t * 2.6) * 0.5; });
-  sign(['CRUSHED SHIP', 'Stand under it for 5 seconds'], 2.9, 1.4, 2.2, 2, 0.7, -0.4, '#55ff66');
-  // giants peering over the walls
-  const giants = [dino(0x4f7f4a, -29, -6, true, 3), dino(0x6a7f9a, 29, 10, true, 3.2), dino(0x8a3b2a, -28, 26, false, 3.4), dino(0x9a7a3a, 4, -31, true, 3)];
-  [0, Math.PI, 0, -Math.PI / 2].forEach((turn, i) => giants[i].rotation.y = turn);
-  // friendly baby dinosaurs hopping round the plaza
-  const babies = [[4, 3, 0x6fbf4a], [-3.5, 3, 0xe08a3a], [-4, -4, 0x8a6fd0], [4.5, -3.5, 0x4ab0c0]].map(([x, z, c], i) => { const d = dino(c, x, z, i % 2 === 0, 0.3); d.rotation.y = Math.atan2(z, -x); return d; });
-  // a nest of eggs
-  piece(new THREE.TorusGeometry(1, 0.25, 8, 20), mat(0x6b4a26), 8, 0.2, 6).rotation.x = Math.PI / 2;
-  for (const [x, z] of [[-0.35, 0], [0.35, 0.2], [0, -0.35]]) piece(new THREE.SphereGeometry(0.3, 12, 10), mat(0xf1e6c8, 0.15), 8 + x, 0.45, 6 + z).scale.y = 1.35;
-  // ferns, a smoking volcano and flying pterodactyls
-  for (const [x, z] of [[-8, -12], [9, -13], [-13, 6], [13, 3], [-9, 18], [10, 24], [-12, 36], [12, 40]])
-    for (let i = 0; i < 6; i++) { const leaf = piece(new THREE.ConeGeometry(0.22, 1.6, 4), mat(0x2f8f3e, 0.1), x + Math.cos(i * 1.047) * 0.5, 0.45, z + Math.sin(i * 1.047) * 0.5); leaf.rotation.set(Math.sin(i * 1.047), 0, -Math.cos(i * 1.047)); }
-  piece(new THREE.ConeGeometry(16, 22, 10, 1, true), mat(0x4a3430), 18, 9, -52);
-  flame(18, 21, -52, 14);
-  const wing = new THREE.ConeGeometry(0.35, 1.8, 3).rotateX(Math.PI / 2);
-  const flyers = [0, 1, 2].map(() => {
-    const f = new THREE.Group(); level.add(f);
-    piece(new THREE.ConeGeometry(0.22, 1.3, 6).rotateZ(-Math.PI / 2), mat(0x8a5a40, 0.2), 0, 0, 0, f);
-    const wings = [-1, 1].map(k => piece(wing.clone().translate(0, 0, k * 0.9), mat(0xb07a50, 0.2), 0, 0, 0, f));
-    return { f, wings };
+  // glowing columns round the walls and light bars overhead, each drawn in one go
+  const posts = []; for (let z = -18; z <= LOBBY_BACK - 4; z += 8) posts.push([-21.4, z], [21.4, z]);
+  many(new THREE.BoxGeometry(0.25, 7, 0.5), 0, posts.length, (o, i) => o.position.set(posts[i][0], 3.5, posts[i][1] + 2)).material = unlit(0x2f8fff);
+  many(new THREE.BoxGeometry(30, 0.1, 0.35), 0, 7, (o, i) => o.position.set(0, 7.4, -18 + i * 10)).material = unlit(0xbfe8ff);
+  // giant guardian robots, service bots on patrol and drones
+  [[-29, -6, 0x3a5a8a, 3, 0], [29, 10, 0x6a4a9a, 3.2, Math.PI], [4, -31, 0x2a7a7a, 3, -Math.PI / 2]].forEach(([x, z, c, k, turn]) => { dino(c, x, z, true, k).rotation.y = turn; });
+  const bots = (headset ? [0, 1, 2] : [0, 1, 2, 3, 4]).map(i => dino([0x46a0d8, 0xd8a046, 0x9a6ad8][i % 3], 0, 0, false, 0.4));
+  const drones = [0, 1, 2].map(i => { const d = new THREE.Group(); level.add(d); piece(new THREE.SphereGeometry(0.25, 10, 8), mat(0x8a93a8, 0.2), 0, 0, 0, d); piece(new THREE.TorusGeometry(0.45, 0.04, 6, 20), unlit(0x55ff66), 0, 0, 0, d).rotation.x = Math.PI / 2; return d; });
+  lobbyAnim.push((dt, t) => {
+    core.rotation.y = t; core.position.y = 3.2 + Math.sin(t * 2) * 0.2;
+    bots.forEach((d, i) => { const a = t * 0.3 + i * 6.283 / bots.length; d.position.set(Math.cos(a) * 7, 0, Math.sin(a) * 7); d.rotation.y = -a - Math.PI / 2; });
+    drones.forEach((d, i) => { const a = -t * 0.4 + i * 2.1; d.position.set(Math.cos(a) * (9 + i * 3), 5 + Math.sin(t * 2 + i) * 0.4, Math.sin(a) * (9 + i * 3)); });
+  });
+  // a spinning hologram planet and hover cars passing overhead
+  const planet = new THREE.Group(); planet.position.set(0, 5.6, -10); level.add(planet);
+  piece(new THREE.IcosahedronGeometry(1.2, 2), new THREE.MeshBasicMaterial({ color: 0x46e8ff, wireframe: true }), 0, 0, 0, planet);
+  piece(new THREE.TorusGeometry(1.9, 0.04, 6, 40), unlit(0xd34bff), 0, 0, 0, planet).rotation.x = 1.2;
+  const cars = [0xd34bff, 0x46e8ff, 0xffd23f, 0x55ff66].map(c => { const g = new THREE.Group(); level.add(g); piece(new THREE.BoxGeometry(1.4, 0.3, 0.7), mat(c, 0.6), 0, 0, 0, g); piece(new THREE.BoxGeometry(0.5, 0.25, 0.5), mat(0x8a93a8, 0.2), 0.2, 0.25, 0, g); return g; });
+  lobbyAnim.push((dt, t) => {
+    planet.rotation.y = t * 0.5;
+    cars.forEach((g, i) => { const way = i % 2 ? 1 : -1; g.position.set(((t * (3 + i) * way + i * 11) % 40 + 40) % 40 - 20, 6.2 + i * 0.3, -15 + i * 12); g.rotation.y = way > 0 ? 0 : Math.PI; });
   });
   crystalHunt();
-  piece(new THREE.CylinderGeometry(1.1, 1.1, 0.08, 24), unlit(0xffa020), 10, 0.05, -4);
-  sign(['RAPTOR COUNTRY', 'Stand here for 3 seconds'], 10, 2, -5.3, 2.4, 0.8, 0, '#ffb547');
-  let onPad = 0;
+  const pad = (x, z, colour) => { piece(new THREE.CylinderGeometry(1.1, 1.1, 0.08, 24), unlit(colour), x, 0.05, z); };
+  pad(10, -4, 0xffa020); sign(['BOT YARD', 'Stand here for 3 seconds'], 10, 2, -5.3, 2.4, 0.8, 0, '#ffb547');
+  pad(-10, -4, 0xd34bff); sign(['REPLAY THE BLAST', 'Stand here for 3 seconds'], -10, 2, -5.3, 2.4, 0.8, 0, '#d34bff');
+  let onPad = 0, onBlast = 0, first = 0, under = 0, shown = 0;
   lobbyAnim.push(dt => {
-    const head = headPos();
-    onPad = Math.hypot(head.x - 10, head.z + 4) < 1.1 ? onPad + dt : 0;
+    const head = headPos(), on = (x, z, r) => Math.hypot(head.x - x, head.z - z) < r;
+    onPad = on(10, -4, 1.1) ? onPad + dt : 0;
     if (onPad > 3) { onPad = -99; queueMicrotask(() => load('jurassic')); }
-  });
-  let under = 0, shown = 0;
-  lobbyAnim.push((dt, t) => {
-    const head = headPos();
-    under = Math.hypot(head.x, head.z) < 2.3 ? under + dt : 0;
+    onBlast = on(-10, -4, 1.1) ? onBlast + dt : 0;
+    if (onBlast > 3) { onBlast = -99; queueMicrotask(() => load('dino')); }
+    // the first time you play, the ship blows up by itself
+    if (!save.boom && (renderer.xr.isPresenting || document.getElementById('start').classList.contains('gone')) && (first += dt) > 3) { first = -999; queueMicrotask(() => load('dino')); }
+    under = on(0, 0, 2.3) ? under + dt : 0;
     const left = Math.ceil(5 - under);
-    if (under > 0 && left > 0 && left !== shown) { say(`The ship is taking you... ${left}`); tone(200 + (5 - left) * 120, 900, 0.3, 0.08, 'sine'); }
+    if (under > 0 && left > 0 && left !== shown) { say(`Portal opening... ${left}`); tone(200 + (5 - left) * 120, 900, 0.3, 0.08, 'sine'); }
     shown = under > 0 ? left : 0;
     if (under >= 5) { under = -99; queueMicrotask(() => load('alien')); }
-    babies.forEach((d, i) => { d.position.y = Math.max(0, Math.sin(t * 3 + i * 1.7)) * 0.2; });
-    giants.forEach((d, i) => { d.rotation.z = Math.sin(t * 0.7 + i) * 0.03; });
-    flyers.forEach(({ f, wings }, i) => {
-      const a = t * 0.3 + i * 2.1, r = 9 + i * 3;
-      f.position.set(Math.cos(a) * r, 6 + Math.sin(t + i) * 0.4, Math.sin(a) * r); f.rotation.y = -a - Math.PI / 2;
-      wings.forEach((w, k) => { w.rotation.x = Math.sin(t * 6 + i) * (k ? -0.4 : 0.4); });
-    });
   });
 }
 
@@ -1924,10 +2062,10 @@ function crystalHunt() {
   if (save.hunt?.day !== today) save.hunt = { day: today, found: [] };
   const counter = canvasPlane(2.6, 0.9, 6, 3, -4, (g, w, h) => {
     g.fillStyle = '#0d1a14'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#55ff66'; g.font = `bold ${h * 0.3}px system-ui`; g.fillText('DINO AMBER', w / 2, h * 0.3, w - 12);
+    g.fillStyle = '#55ff66'; g.font = `bold ${h * 0.3}px system-ui`; g.fillText('ENERGY ORBS', w / 2, h * 0.3, w - 12);
     g.fillStyle = '#f3ecff'; g.font = `bold ${h * 0.36}px system-ui`; g.fillText(`${save.hunt.found.length} / ${CRYSTAL_SPOTS.length}`, w / 2, h * 0.72, w - 12);
   });
-  const colours = [0xffa020, 0xffc23f, 0xd9740a];
+  const colours = [0x46e8ff, 0x55ff66, 0xd34bff];
   CRYSTAL_SPOTS.forEach(([x, y, z], i) => {
     if (save.hunt.found.includes(i)) return;
     const gem = piece(new THREE.OctahedronGeometry(0.23), mat(colours[i % 3], 0.8), x, y, z); gem.scale.y = 1.6;
@@ -1940,7 +2078,7 @@ function crystalHunt() {
       gem.visible = false; save.hunt.found.push(i);
       const all = save.hunt.found.length === CRYSTAL_SPOTS.length;
       save.coins += all ? 105 : 5; buzz(0.6, 90); applySave(); counter.redraw(); tone(700, 1400, 0.3, 0.2, 'triangle');
-      say(all ? 'All the dino amber! +100 bonus coins' : `Dino amber ${save.hunt.found.length}/${CRYSTAL_SPOTS.length}! +5 coins`);
+      say(all ? 'All the energy orbs! +100 bonus coins' : `Energy orb ${save.hunt.found.length}/${CRYSTAL_SPOTS.length}! +5 coins`);
     });
   });
 }
@@ -1954,7 +2092,7 @@ function lobbyDetails() {
     const fill = g.createLinearGradient(0, 0, 0, h * 0.75);
     fill.addColorStop(0, '#fff3a0'); fill.addColorStop(1, '#ff8a2a');
     g.strokeText('APEFULL', w / 2, h * 0.42, w - 40); g.fillStyle = fill; g.fillText('APEFULL', w / 2, h * 0.42, w - 40);
-    g.font = '700 36px system-ui'; g.fillStyle = '#f3ecff'; g.fillText('DINOSAUR TAKEOVER', w / 2, h * 0.86);
+    g.font = '700 36px system-ui'; g.fillStyle = '#f3ecff'; g.fillText('FUTURE BASE', w / 2, h * 0.86);
   });
 
   // stepping stones from spawn to each mission door
@@ -2533,7 +2671,7 @@ let hudShown = '';
 function drawHud() {
   const g = hudCanvas.getContext('2d');
   const task = { owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Walk into a door to vote for a map', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
-    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', jurassic: `Find fossils ${got}/6`, park: 'Dino Park: follow the signs', nest: got < 4 ? `Free the aliens ${got}/4` : 'All aliens free!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
+    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', jurassic: `Find data chips ${got}/6`, city: 'Neon City: follow the signs', park: 'Tech Park: follow the signs', nest: got < 4 ? `Free the aliens ${got}/4` : 'All aliens free!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
   let goalCost = 0;
   try { goalCost = ogCost(); } catch {}   // prices not loaded yet
   const now = [noteTime > 0 ? note : task, save.coins, goalCost].join('|');
@@ -3335,10 +3473,11 @@ function caught(m) {
 }
 
 const BUNDLES = {
+  'Space bundle': { items: ['Space helmet', 'Laser visor', 'Plasma gloves', 'Rocket pack backbling'], price: 850, z: 6, text: 'Helmet + Visor + Gloves + Rocket pack' },
   'OG bundle': { items: ['Crown', 'Skull mask', 'Gold gloves'], price: 1000, z: 0.25, text: 'Crown + Skull + Gold gloves' },
   'Renny bundle': { items: ['Crown', 'Pink gloves', 'Disco glasses'], price: 1000, z: -8, text: 'Crown + Pink gloves + Disco glasses' },
   // the crest is last of the two hats, so it is the one you wear; the T-rex hat is yours to swap to
-  'Dino bundle': { items: ['T-rex hat', 'Dino crest', 'Claw gloves', 'Raptor glasses', 'Dino tee', 'Dino tail backbling'], price: 750, z: -12, text: 'Hats + Gloves + Glasses + Tee + Tail' },
+  'Future bundle': { items: ['Drone hat', 'Antenna crest', 'Cyber gloves', 'Holo glasses', 'Circuit tee', 'Jet thruster backbling'], price: 750, z: -12, text: 'Hats + Gloves + Glasses + Tee + Tail' },
   'Solar bundle': { items: ['Moon hat', 'Star glasses', 'Galaxy gloves'], price: 700, z: 10, text: 'Moon hat + Star glasses + Galaxy gloves' },
 };
 // you only pay for what you don't own yet, up to the bundle price
@@ -3366,7 +3505,7 @@ function bundleStand(id) {
   part3d(skinOf([...bodyGeo.index.array, ...armTris[0].upper, ...armTris[1].upper]), bodyFur);
   part3d(skinOf([...armTris[0].hand, ...armTris[1].hand]), gloves ? gloveMat(gloves) : skinMat);
   const feet = new THREE.Box3().setFromObject(model).min.y;
-  for (const name of items.filter(n => n !== gloves && n !== 'T-rex hat' && n !== 'Orange crown')) { const item = hatMesh(name); if (slotOf(name) !== 'shirt') item.position.set(...mountAt(name)); model.add(item); }
+  for (const name of items.filter(n => n !== gloves && n !== 'Drone hat' && n !== 'Orange crown')) { const item = hatMesh(name); if (slotOf(name) !== 'shirt') item.position.set(...mountAt(name)); model.add(item); }
   squash(model).scale.setScalar(1.2);
   model.position.set(x, 0.3 - feet * 1.2, z);   // feet on the pedestal
   // it turns a little from side to side so you can see the outfit
@@ -3397,32 +3536,44 @@ const HATS = [['Party hat', 30, 0xff5fa2], ['Horns', 60, 0xd9304f], ['Crown', 40
   ['Red gloves', 40, 0xd92b2b], ['Blue gloves', 40, 0x2463e0], ['Neon gloves', 120, 0x55ff33], ['Gold gloves', 500, 0xffcf3c], ['Galaxy gloves', 400, 0x6a2cd8],
   ['Skull mask', 350, 0xe8e2cc], ['Pumpkin mask', 150, 0xff7a10], ['Porcelain mask', 200, 0xf4f1ee], ['Stitched mask', 220, 0x9a7b4f],
   ['Plague mask', 300, 0x2a2622], ['Demon mask', 350, 0xa3101c], ['Void mask', 500, 0x050308], ['Top hat', 130, 0x15121c], ['Witch hat', 180, 0x3b1d5e], ['Pirate hat', 240, 0x221a16], ['Heart glasses', 100, 0xff2f6d], ['Laser glasses', 350, 0xff1010],
-  ['Zombie mask', 180, 0x6f8f52], ['Raptor mask', 260, 0x4f7f4a], ['Ghost gloves', 180, 0xdfeaff], ['Lava gloves', 350, 0xff4a0a], ['Dino crest', 100, 0xffa020], ['T-rex hat', 120, 0x5f8f3a],
+  ['Zombie mask', 180, 0x6f8f52], ['Robot mask', 260, 0x8a93a8], ['Ghost gloves', 180, 0xdfeaff], ['Lava gloves', 350, 0xff4a0a], ['Antenna crest', 100, 0x46e8ff], ['Drone hat', 120, 0x8a93a8],
   ['Pink gloves', 400, 0xff69b4], ['Disco glasses', 350, 0xc8d0ff],
-  ['Claw gloves', 300, 0x5f8f3a], ['Raptor glasses', 300, 0xffb020],
-  ['Snowflake tee', 100, 0x1f5fbf], ['Snowman tee', 120, 0xc0262f], ['Dino tee', 120, 0x2f5f2a], ['Nordic stripes tee', 150, 0xf2f2f2], ['Northern lights tee', 250, 0x101838],
+  ['Cyber gloves', 300, 0x2f8fff], ['Holo glasses', 300, 0x46e8ff],
+  ['Snowflake tee', 100, 0x1f5fbf], ['Snowman tee', 120, 0xc0262f], ['Circuit tee', 120, 0x141c3a], ['Nordic stripes tee', 150, 0xf2f2f2], ['Northern lights tee', 250, 0x101838],
   ['Orange crown', 200, 0xff8c1a], ['Jaffa cake hat', 200, 0xd9a45a], ['Orange slice glasses', 200, 0xff9a1f], ['Jaffa gloves', 250, 0xff7a00], ['Jaffa tee', 150, 0xff8c1a],
+  ['Space helmet', 250, 0xbfe8ff], ['Laser visor', 200, 0xff2a6d], ['Plasma gloves', 300, 0xd34bff], ['Rocket pack backbling', 350, 0xdfe6f5],
   ['Moon hat', 200, 0xfff1a8], ['Star glasses', 250, 0xffd23f],
-  ['Dino egg backbling', 120, 0xf1e6c8], ['Dino tail backbling', 150, 0x5f8f3a], ['Amber claw backbling', 250, 0xffa020], ['Baby raptor backbling', 300, 0x8a9a3a], ['Pterodactyl backbling', 500, 0xb07a50]];
+  ['Power core backbling', 120, 0x8a93a8], ['Jet thruster backbling', 150, 0x8a93a8], ['Data crystal backbling', 250, 0xd34bff], ['Mini bot backbling', 300, 0x46a0d8], ['Hover wings backbling', 500, 0x46e8ff]];
 // which slot each thing is worn in: one hat, one pair of glasses, one pair of gloves and one backbling at a time
 // where a thing sits on a monkey: backblings go between the shoulders, everything else on the head
 const mountAt = name => slotOf(name) === 'back' ? [0, -0.45, 0.37] : slotOf(name) === 'glasses' ? [0, 0.115, -0.015] : [0, 0.17, 0.02];
 const slotOf = name => name.endsWith(' backbling') ? 'back' : /specs|glasses|shades|visor|mask/i.test(name) ? 'glasses' : name.endsWith('gloves') ? 'gloves' : name.endsWith(' tee') ? 'shirt' : 'hat';
-// things bought for earlier seasons become the dino ones, so nobody loses coins
+// things bought for earlier seasons become the tech ones, so nobody loses coins
 const SWAPPED = {
-  'Alien mask': 'Raptor mask',
-  'Alien antennae': 'Dino crest',
-  'UFO hat': 'T-rex hat',
-  'Slime gloves': 'Claw gloves',
-  'Visitor glasses': 'Raptor glasses',
-  'UFO tee': 'Dino tee',
-  'Jetpack backbling': 'Dino egg backbling',
-  'Ray gun backbling': 'Dino tail backbling',
-  'Alien jar backbling': 'Amber claw backbling',
-  'Baby alien backbling': 'Baby raptor backbling',
-  'Flying saucer backbling': 'Pterodactyl backbling',
-  'Santa hat': 'Dino crest', 'Reindeer antlers': 'T-rex hat', 'Holly gloves': 'Claw gloves', 'Snowflake glasses': 'Raptor glasses', 'Christmas tree tee': 'Dino tee',
-  'Bunny ears': 'Dino crest', 'Chick hat': 'T-rex hat', 'Carrot gloves': 'Claw gloves', 'Egg glasses': 'Raptor glasses', 'Easter egg tee': 'Dino tee', 'Egg backbling': 'Dino egg backbling', 'Carrot backbling': 'Dino tail backbling', 'Egg basket backbling': 'Amber claw backbling', 'Bunny backbling': 'Baby raptor backbling', 'Golden egg backbling': 'Pterodactyl backbling'
+  'Raptor mask': 'Robot mask',
+  'Dino crest': 'Antenna crest',
+  'T-rex hat': 'Drone hat',
+  'Claw gloves': 'Cyber gloves',
+  'Raptor glasses': 'Holo glasses',
+  'Dino tee': 'Circuit tee',
+  'Dino egg backbling': 'Power core backbling',
+  'Dino tail backbling': 'Jet thruster backbling',
+  'Amber claw backbling': 'Data crystal backbling',
+  'Baby raptor backbling': 'Mini bot backbling',
+  'Pterodactyl backbling': 'Hover wings backbling',
+  'Alien mask': 'Robot mask',
+  'Alien antennae': 'Antenna crest',
+  'UFO hat': 'Drone hat',
+  'Slime gloves': 'Cyber gloves',
+  'Visitor glasses': 'Holo glasses',
+  'UFO tee': 'Circuit tee',
+  'Jetpack backbling': 'Power core backbling',
+  'Ray gun backbling': 'Jet thruster backbling',
+  'Alien jar backbling': 'Data crystal backbling',
+  'Baby alien backbling': 'Mini bot backbling',
+  'Flying saucer backbling': 'Hover wings backbling',
+  'Santa hat': 'Antenna crest', 'Reindeer antlers': 'Drone hat', 'Holly gloves': 'Cyber gloves', 'Snowflake glasses': 'Holo glasses', 'Christmas tree tee': 'Circuit tee',
+  'Bunny ears': 'Antenna crest', 'Chick hat': 'Drone hat', 'Carrot gloves': 'Cyber gloves', 'Egg glasses': 'Holo glasses', 'Easter egg tee': 'Circuit tee', 'Egg backbling': 'Power core backbling', 'Carrot backbling': 'Jet thruster backbling', 'Egg basket backbling': 'Data crystal backbling', 'Bunny backbling': 'Mini bot backbling', 'Golden egg backbling': 'Hover wings backbling'
 };
 save.hats = [...new Set(save.hats.map(n => SWAPPED[n] || n))];
 for (const slot of ['hat', 'glasses', 'gloves', 'shirt', 'back']) if (SWAPPED[save[slot]]) save[slot] = SWAPPED[save[slot]];
@@ -3502,10 +3653,9 @@ function shirtParts(name) {
   } else if (name === 'Snowman tee') {
     dot(128, 170, 46, '#fff'); dot(128, 105, 32, '#fff'); dot(116, 98, 5, '#111'); dot(140, 98, 5, '#111'); dot(128, 112, 7, '#ff8a1e');
     for (const y of [155, 178, 200]) dot(128, y, 5, '#111');
-  } else if (name === 'Dino tee') {   // a giant dino footprint
-    g.fillStyle = '#ffb547';
-    g.beginPath(); g.ellipse(128, 165, 36, 42, 0, 0, 7); g.fill();
-    for (const [x, a] of [[74, -0.6], [128, 0], [182, 0.6]]) { g.beginPath(); g.ellipse(x, x === 128 ? 88 : 108, 17, 40, a, 0, 7); g.fill(); }
+  } else if (name === 'Circuit tee') {   // glowing circuit lines
+    g.strokeStyle = '#46e8ff'; g.lineWidth = 7;
+    for (let i = 0; i < 7; i++) { const x = 30 + i * 33, y = 60 + i * 47 % 120; g.beginPath(); g.moveTo(x, 230); g.lineTo(x, y + 30); g.lineTo(x + 16, y); g.stroke(); dot(x + 16, y, 9, '#55ff66'); }
   } else if (name === 'Nordic stripes tee') {
     for (const [y, col] of [[60, '#b3202e'], [176, '#b3202e']]) {
       g.fillStyle = col; g.fillRect(0, y, 256, 34);
@@ -3601,12 +3751,9 @@ function buildHat(name) {
     }
     bridge(0xff3fa4);
   }
-  else if (name === 'Raptor glasses') {   // amber raptor eyes with slit pupils
-    for (const s of [-1, 1]) {
-      const lens = bit(new THREE.SphereGeometry(0.05, 16, 12), c, s * 0.062, -0.15, -0.21); lens.scale.set(1.15, 0.85, 0.25); lens.rotation.z = s * 0.3;
-      bit(new THREE.BoxGeometry(0.009, 0.06, 0.004), 0x120500, s * 0.062, -0.15, -0.224);
-    }
-    bridge(0x3f6f2a);
+  else if (name === 'Holo glasses') {   // one glowing holo strip
+    bit(new THREE.BoxGeometry(0.26, 0.055, 0.012), c, 0, -0.15, -0.215);
+    for (const s of [-1, 1]) bit(new THREE.BoxGeometry(0.02, 0.08, 0.03), 0xd34bff, s * 0.135, -0.15, -0.205);
   }
   else if (name === 'Jaffa cake hat') {   // sponge, orange jelly, then chocolate
     bit(new THREE.CylinderGeometry(0.19, 0.17, 0.05, 24), c, 0, 0, 0);
@@ -3644,19 +3791,20 @@ function buildHat(name) {
     }
     bridge(c);
   }
-  else if (name === 'Dino crest') {   // a row of spikes from brow to neck
-    for (let i = 0; i < 6; i++) { const a = -0.9 + i * 0.36; bit(new THREE.ConeGeometry(0.035, 0.11 - Math.abs(i - 2) * 0.012, 6), c, 0, Math.cos(a) * 0.14 - 0.08, Math.sin(a) * 0.19).rotation.x = a; }
+  else if (name === 'Antenna crest') {   // twin antennae on a metal band
+    bit(new THREE.TorusGeometry(0.14, 0.016, 6, 24), 0x8a93a8, 0, -0.02, 0).rotation.x = Math.PI / 2;
+    for (const x of [-1, 1]) { bit(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 6), 0x8a93a8, x * 0.13, 0.08, 0); bit(new THREE.OctahedronGeometry(0.035), c, x * 0.13, 0.2, 0); }
   }
-  else if (name === 'T-rex hat') {   // a little T-rex head riding on yours
-    bit(new THREE.SphereGeometry(0.13, 18, 12), c, 0, 0.05, 0.04).scale.set(1, 0.75, 1);
-    bit(new THREE.BoxGeometry(0.15, 0.06, 0.17), c, 0, 0.055, -0.13);
-    bit(new THREE.BoxGeometry(0.13, 0.025, 0.14), 0x3f6f2a, 0, -0.005, -0.12);
-    for (const s of [-1, 1]) {
-      bit(new THREE.SphereGeometry(0.028, 10, 8), 0xffd23f, s * 0.075, 0.11, -0.03);
-      bit(new THREE.SphereGeometry(0.012, 8, 6), 0x120500, s * 0.085, 0.112, -0.052);
-      for (let i = 0; i < 3; i++) bit(new THREE.ConeGeometry(0.012, 0.035, 5), 0xfff6dc, s * 0.06, 0.017, -0.19 + i * 0.045).rotation.x = Math.PI;
-    }
+  else if (name === 'Drone hat') {   // a little drone hovering on your head
+    bit(new THREE.SphereGeometry(0.09, 12, 8), c, 0, 0.08, 0).scale.y = 0.6;
+    bit(new THREE.SphereGeometry(0.025, 8, 6), 0x46e8ff, 0, 0.08, -0.09);
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bit(new THREE.TorusGeometry(0.055, 0.008, 6, 16), 0x46e8ff, x * 0.11, 0.1, z * 0.11).rotation.x = Math.PI / 2;
   }
+  else if (name === 'Space helmet') {   // a clear bubble with a lit collar
+    const dome = bit(new THREE.SphereGeometry(0.25, 20, 14), c, 0, -0.11, 0).material; dome.transparent = true; dome.opacity = 0.25; dome.depthWrite = false;
+    bit(new THREE.TorusGeometry(0.2, 0.025, 8, 24), 0x46e8ff, 0, -0.27, 0).rotation.x = Math.PI / 2;
+  }
+  else if (name === 'Laser visor') { bit(new THREE.BoxGeometry(0.27, 0.035, 0.02), c, 0, -0.15, -0.217); bit(new THREE.BoxGeometry(0.29, 0.012, 0.03), 0x222233, 0, -0.12, -0.21); }
   else if (name === 'Round specs') { rim(-0.055, c, 24); rim(0.055, c, 24); bridge(c); }
   else if (name === '3D glasses') { for (const [x, lens] of [[-0.055, 0xff2b2b], [0.055, 0x18c8ff]]) { bit(new THREE.BoxGeometry(0.095, 0.065, 0.012), c, x, -0.15, -0.205); bit(new THREE.BoxGeometry(0.07, 0.04, 0.01), lens, x, -0.15, -0.215); } bridge(c); }
   else if (name === 'Star shades') {
@@ -3673,33 +3821,28 @@ function buildHat(name) {
   else for (const s of [-1, 1]) part(g, new THREE.ConeGeometry(0.05, 0.22, 8), c, s * 0.12, 0, 0, 0.3).rotation.z = -s * 0.5;
   return g;
 }
-// ----- dino backblings -----
+// ----- tech backblings -----
 function backModel(g, name, c, bit) {
-  const ball = (r, colour, x, y, z) => bit(new THREE.SphereGeometry(r, 16, 12), colour, x, y, z);
-  const cone = (r, h, colour, x, y, z) => bit(new THREE.ConeGeometry(r, h, 8), colour, x, y, z);
-  if (name === 'Dino egg backbling') {   // a big spotted egg
-    ball(0.13, c, 0, 0, 0.05).scale.set(1, 1.35, 0.8);
-    for (const [x, y] of [[-0.06, 0.07], [0.05, 0.02], [-0.02, -0.09], [0.07, -0.07]]) ball(0.025, 0x6a9a3a, x, y, 0.14).scale.z = 0.4;
-  } else if (name === 'Dino tail backbling') {   // a swishy spiked tail
-    for (let i = 0; i < 7; i++) {
-      const r = 0.085 - i * 0.01, y = -0.05 - i * 0.065, z = 0.03 + i * 0.045;
-      ball(r, c, 0, y, z); cone(r * 0.4, r * 1.1, 0xffa020, 0, y + r * 0.5, z + r * 0.8).rotation.x = 0.9;
-    }
-  } else if (name === 'Amber claw backbling') {   // a fossil claw stuck in amber
-    const amber = bit(new THREE.OctahedronGeometry(0.17, 1), c, 0, 0, 0.05); amber.scale.set(0.85, 1.2, 0.6);
-    amber.material.transparent = true; amber.material.opacity = 0.45; amber.material.depthWrite = false;
-    cone(0.035, 0.16, 0x3a2008, 0, 0, 0.05).rotation.z = 0.7;
-    ball(0.035, 0x3a2008, 0.05, -0.045, 0.05);
-  } else if (name === 'Baby raptor backbling') {   // a baby raptor hitching a ride
-    ball(0.09, c, 0, -0.07, 0.01).scale.y = 1.3; ball(0.085, c, 0, 0.1, 0.04); ball(0.055, c, 0, 0.08, 0.12);
-    for (const s of [-1, 1]) { ball(0.022, 0xffd23f, s * 0.05, 0.135, 0.095); ball(0.01, 0x120500, s * 0.056, 0.137, 0.113); ball(0.032, c, s * 0.095, -0.06, 0.04); }
-    for (let i = 0; i < 3; i++) cone(0.02, 0.06, 0xffa020, 0, 0.19 - i * 0.02, 0.01 - i * 0.04);
-  } else {   // pterodactyl wings
-    ball(0.055, c, 0, 0, 0.02).scale.y = 1.8;
-    for (const s of [-1, 1]) {
-      const w = cone(0.11, 0.42, c, s * 0.22, 0.07, 0.04); w.rotation.z = -s * 1.25; w.scale.z = 0.15;
-      const tip = cone(0.06, 0.24, 0x8a5a40, s * 0.42, 0.06, 0.04); tip.rotation.z = -s * 2.1; tip.scale.z = 0.15;
-    }
+  const ball = (r, colour, x, y, z) => bit(new THREE.SphereGeometry(r, 12, 8), colour, x, y, z);
+  const box3 = (w, h, d, colour, x, y, z) => bit(new THREE.BoxGeometry(w, h, d), colour, x, y, z);
+  if (name === 'Rocket pack backbling') {
+    bit(new THREE.CylinderGeometry(0.09, 0.09, 0.32, 14), c, 0, 0, 0.08); bit(new THREE.ConeGeometry(0.09, 0.12, 14), 0xff4a4a, 0, 0.22, 0.08);
+    for (const s of [-1, 1]) box3(0.09, 0.1, 0.02, 0xff4a4a, s * 0.12, -0.13, 0.08);
+    bit(new THREE.ConeGeometry(0.06, 0.18, 10), 0xffa020, 0, -0.25, 0.08).rotation.x = Math.PI;
+  } else if (name === 'Power core backbling') {   // power core
+    box3(0.24, 0.26, 0.07, c, 0, 0, 0.02); ball(0.08, 0x46e8ff, 0, 0, 0.08);
+    bit(new THREE.TorusGeometry(0.11, 0.014, 6, 24), 0x55ff66, 0, 0, 0.08);
+  } else if (name === 'Jet thruster backbling') {   // jet thrusters
+    for (const x of [-0.09, 0.09]) { bit(new THREE.CylinderGeometry(0.06, 0.07, 0.26, 12), c, x, 0, 0.05); bit(new THREE.ConeGeometry(0.05, 0.2, 10), 0x46e8ff, x, -0.23, 0.05).rotation.x = Math.PI; }
+  } else if (name === 'Data crystal backbling') {   // data crystal
+    bit(new THREE.OctahedronGeometry(0.15), c, 0, 0, 0.07).scale.set(0.8, 1.4, 0.6);
+    bit(new THREE.TorusGeometry(0.17, 0.012, 6, 24), 0x46e8ff, 0, 0, 0.07).rotation.x = 1.3;
+  } else if (name === 'Mini bot backbling') {   // mini bot
+    box3(0.15, 0.17, 0.09, c, 0, -0.07, 0.03); box3(0.17, 0.12, 0.11, c, 0, 0.1, 0.04); box3(0.12, 0.03, 0.01, 0x46e8ff, 0, 0.11, 0.1);
+    for (const s of [-1, 1]) box3(0.03, 0.11, 0.03, 0x8a93a8, s * 0.11, -0.07, 0.03);
+  } else {   // hover wings
+    box3(0.08, 0.2, 0.05, 0x8a93a8, 0, 0, 0.02);
+    for (const s of [-1, 1]) for (const [y, len] of [[0.08, 0.36], [-0.03, 0.28]]) box3(len, 0.05, 0.015, c, s * (len / 2 + 0.04), y, 0.04).rotation.z = s * (0.35 + y);
   }
   return g;
 }
@@ -3743,10 +3886,9 @@ function scaryMask(g, name, colour) {
     eyes(0xd8ff3a, 0.032); bar(0.09, 0.03, dark, 0.01, Y - 0.08).rotation.z = 0.15;
     for (const x of [-0.02, 0.025]) bar(0.014, 0.02, lit(0xd9d2a0), x, Y - 0.072, -0.27);
     bar(0.05, 0.012, lit(0x7a0a10), -0.04, Y + 0.085).rotation.z = 0.5;
-  } else if (name === 'Raptor mask') {   // raptor face
-    for (const x of [-0.055, 0.055]) { add(ball(0.032), lit(0xffd23f), x, Y + 0.035, -0.25).scale.z = 0.4; bar(0.008, 0.04, dark, x, Y + 0.035); }
-    add(ball(0.07), skin, 0, Y - 0.05, -0.27).scale.set(1, 0.7, 1.2);
-    for (let i = -2; i <= 2; i++) add(cone(0.009, 0.03), lit(0xfff6dc), i * 0.022, Y - 0.095, -0.33).rotation.x = Math.PI;
+  } else if (name === 'Robot mask') {   // robot face plate
+    bar(0.17, 0.05, lit(0x46e8ff), 0, Y + 0.035); bar(0.11, 0.05, dark, 0, Y - 0.075);
+    for (let i = -2; i <= 2; i++) bar(0.008, 0.04, lit(0x46e8ff), i * 0.02, Y - 0.075, -0.27);
   } else {   // Void mask: nothing there but too many eyes
     [[-0.05, 0.03], [0.05, 0.03], [0, 0.085], [-0.07, -0.045], [0.065, -0.06], [0, -0.02]].forEach(([x, y], i) => add(ball(i < 2 ? 0.018 : 0.01), lit(0xb06cff), x, Y + y, -0.264));
   }
@@ -4126,7 +4268,7 @@ function updateStun(dt, touch) {
     gun.rotation.y += 2 * dt;
     if (stunShots < RAY_SHOTS && touch.some(t => t.distanceTo(gun.position) < 0.7)) {
       level.remove(gun); rayGuns.splice(rayGuns.indexOf(gun), 1); stunShots = RAY_SHOTS; buzz(0.8, 150);
-      say(area === 'jurassic' || area === 'nest' ? (renderer.xr.isPresenting ? 'Dart gun! Pull the right trigger' : 'Dart gun! Press R to fire') : renderer.xr.isPresenting ? 'Ray gun! Pull the right trigger' : 'Ray gun! Press R to fire');
+      say(area === 'jurassic' || area === 'nest' ? (renderer.xr.isPresenting ? 'Zapper! Pull the right trigger' : 'Zapper! Press R to fire') : renderer.xr.isPresenting ? 'Ray gun! Pull the right trigger' : 'Ray gun! Press R to fire');
     }
   }
   if (stunFound) {
@@ -4163,7 +4305,7 @@ function fireStun() {
     if (m.queen) {
       effect(ring(30, 2, 0xffcf3c, 0.3), 0.6, (o, age) => { o.position.copy(chest).setY(4); o.scale.setScalar(1 + age * 3); });
       m.stun = 1.2;
-      if (--m.queen === 0) { level.remove(m.g); monsters = monsters.filter(x => x !== m); save.coins += 50; applySave(); cut(darts ? 'THE KING T-REX IS ASLEEP' : 'YOU BEAT THE ALIEN QUEEN', '+50 coins'); }
+      if (--m.queen === 0) { level.remove(m.g); monsters = monsters.filter(x => x !== m); save.coins += 50; applySave(); cut(darts ? 'THE MEGA BOT IS SHUT DOWN' : 'YOU BEAT THE ALIEN QUEEN', '+50 coins'); }
       continue;
     }
     if (darts) { m.stun = 8; continue; }   // asleep for a while
@@ -4178,7 +4320,7 @@ function fireStun() {
   }
   effect(new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, end]), new THREE.LineBasicMaterial({ color: ray ? 0xff4bf0 : 0x5ae8ff, transparent: true })), 0.25, () => {});
   tone(1400, 200, 0.3, 0.3, 'square'); buzz(1, 120);
-  say((hitOne ? (darts ? 'Zzz... ' : ray ? 'ZAP! ' : 'Stunned! ') : 'Missed. ') + (stunShots ? `${stunShots} shots left` : ray ? (darts ? 'Find another dart gun!' : 'Find another ray gun!') : 'Stun gun empty'));
+  say((hitOne ? (darts ? 'Shut down! ' : ray ? 'ZAP! ' : 'Stunned! ') : 'Missed. ') + (stunShots ? `${stunShots} shots left` : ray ? (darts ? 'Find another zapper!' : 'Find another ray gun!') : 'Stun gun empty'));
 }
 
 function updateGame(dt, time) {
@@ -5073,10 +5215,10 @@ function updateMini(dt) {
 
 // ---------- OWNER EXCLUSIVES AND RARITY ----------
 const BADGES = ['👑 Founder', '🛠️ Developer', '🔥 Owner', '💎 Legendary', '🐵 Creator'];
-const RARITY = { 'Dino egg backbling': 'Common', 'Dino tail backbling': 'Uncommon', 'Amber claw backbling': 'Rare', 'Baby raptor backbling': 'Epic', 'Pterodactyl backbling': 'Legendary', 'Orange crown': 'Epic', 'Jaffa cake hat': 'Legendary', 'Orange slice glasses': 'Rare', 'Jaffa gloves': 'Epic', 'Jaffa tee': 'Rare', 'Moon hat': 'Legendary', 'Star glasses': 'Epic', 'Snowflake tee': 'Common', 'Snowman tee': 'Uncommon', 'Dino tee': 'Uncommon', 'Nordic stripes tee': 'Rare', 'Northern lights tee': 'Epic', 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Raptor mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
+const RARITY = { 'Space helmet': 'Epic', 'Laser visor': 'Rare', 'Plasma gloves': 'Legendary', 'Rocket pack backbling': 'Legendary', 'Power core backbling': 'Common', 'Jet thruster backbling': 'Uncommon', 'Data crystal backbling': 'Rare', 'Mini bot backbling': 'Epic', 'Hover wings backbling': 'Legendary', 'Orange crown': 'Epic', 'Jaffa cake hat': 'Legendary', 'Orange slice glasses': 'Rare', 'Jaffa gloves': 'Epic', 'Jaffa tee': 'Rare', 'Moon hat': 'Legendary', 'Star glasses': 'Epic', 'Snowflake tee': 'Common', 'Snowman tee': 'Uncommon', 'Circuit tee': 'Uncommon', 'Nordic stripes tee': 'Rare', 'Northern lights tee': 'Epic', 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Robot mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
   'Purple hat': 'Uncommon', 'Cyan hat': 'Uncommon', 'Football cap': 'Rare', 'Basketball cap': 'Rare', 'Disco ball cap': 'Legendary',
   'Round specs': 'Common', '3D glasses': 'Uncommon', 'Star shades': 'Rare', 'Cyber visor': 'Epic',
-  'Red gloves': 'Common', 'Blue gloves': 'Common', 'Neon gloves': 'Rare', 'Gold gloves': 'Epic', 'Galaxy gloves': 'Legendary', 'Dino crest': 'Rare', 'T-rex hat': 'Rare', 'Pink gloves': 'Epic', 'Disco glasses': 'Epic', 'Claw gloves': 'Rare', 'Raptor glasses': 'Epic' };
+  'Red gloves': 'Common', 'Blue gloves': 'Common', 'Neon gloves': 'Rare', 'Gold gloves': 'Epic', 'Galaxy gloves': 'Legendary', 'Antenna crest': 'Rare', 'Drone hat': 'Rare', 'Pink gloves': 'Epic', 'Disco glasses': 'Epic', 'Cyber gloves': 'Rare', 'Holo glasses': 'Epic' };
 save.style ||= {};
 let flyTime = 0, clockT = 0, target = 0;
 const badges = st => st?.Badge ? BADGES[st.Badge - 1] : BADGES.map(b => b.split(' ')[0]).join('');
@@ -5227,13 +5369,13 @@ const headPos = () => { rig.updateMatrixWorld(true); return camera.getWorldPosit
 const STORE_DOORS = ['store:TOYS', 'store:SNACKS', 'store:BANANA WORLD', 'store:ARCADE'];
 const FOOTY_DOORS = ['football:stadium', 'football:day', 'football:dark'], HORROR_DOORS = ['horror:classic', 'horror:school'];
 const VOTE_ROOMS = {
-  lobby: ['park', 'nest', 'tag', 'horror', 'survival', 'football', 'bunker', 'escape', 'graveyard', 'arctic', 'jungle', 'volcano', 'sky', 'mall', ...FOOTY_DOORS, ...HORROR_DOORS, ...STORE_DOORS],
+  lobby: ['city', 'park', 'nest', 'tag', 'horror', 'survival', 'football', 'bunker', 'escape', 'graveyard', 'arctic', 'jungle', 'volcano', 'sky', 'mall', ...FOOTY_DOORS, ...HORROR_DOORS, ...STORE_DOORS],
   mall: STORE_DOORS, footyroom: FOOTY_DOORS, horrorroom: HORROR_DOORS
 };
 const OPEN_FOR = 60;       // seconds the winning door stays open before a new vote can start
 let polls = {}, mapPicks = {}, pollId = 0, pollSend = 0;
 const mapName = t => ({ 'store:TOYS': 'Toy Store', 'store:SNACKS': 'Snack Store', 'store:BANANA WORLD': 'Banana World', 'store:ARCADE': 'Arcade', 'football:stadium': 'Football Stadium',
-  'football:day': 'Beach Day', 'football:dark': 'Beach Dark', 'horror:classic': 'Horror Classic', 'horror:school': 'Horror Playground', jungle: 'Giant Jungle', nest: 'Dino Nest', park: 'Dino Park', sky: 'Sky Islands', mall: 'Shopping Mall' }[t] || t[0].toUpperCase() + t.slice(1));
+  'football:day': 'Beach Day', 'football:dark': 'Beach Dark', 'horror:classic': 'Horror Classic', 'horror:school': 'Horror Playground', jungle: 'Giant Jungle', nest: 'Robot Factory', park: 'Tech Park', city: 'Neon City', sky: 'Sky Islands', mall: 'Shopping Mall' }[t] || t[0].toUpperCase() + t.slice(1));
 const isVoteDoor = d => !!VOTE_ROOMS[area]?.includes(d.target);
 const doorOpen = d => !isVoteDoor(d) || polls[area]?.won === d.target;
 // only the person running the room counts votes (that's you when you play alone)
@@ -5317,11 +5459,12 @@ function load(name) {
   closeMenu();
   areas[name]();
   addVoteBoard(name);
-  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic', 'nest', 'park'].includes(name)) batchBoxes();
+  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic', 'nest', 'park', 'city'].includes(name)) batchBoxes();
   furnish(name);
   secrets();
   decorate(name);
   scenery(name);
+  buildFuture(name);
   drawHud();
   arriveIn(name);
   placeStun();
@@ -5340,10 +5483,10 @@ function load(name) {
   recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
-const areaSize = { park: 80, nest: 90, jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
+const areaSize = { city: 80, park: 80, nest: 90, jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
 
 // highest your head can go on each map, so nobody can jump or climb out of the top
-const ceiling = { park: 15, nest: 9, jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
+const ceiling = { city: 22, park: 15, nest: 9, jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
 const MAX_FALL = 15;       // stops long falls passing through thin platforms
 
 const recent = [];   // last few pushes, averaged so leaps feel smooth
@@ -5735,7 +5878,7 @@ function items() {
       : [`Need ${price - save.coins} more coins`, () => {}];
     return [[`${shopPick} (${RARITY[shopPick]})`, () => {}], main, shop];
   }
-  if (page === 'modes') return [...['park', 'nest', 'horror', 'football', 'tag', 'survival', 'bunker', 'escape', 'graveyard', 'arctic', 'mall', ...BIG]
+  if (page === 'modes') return [...['city', 'park', 'nest', 'horror', 'football', 'tag', 'survival', 'bunker', 'escape', 'graveyard', 'arctic', 'mall', ...BIG]
     .map(n => [polls.lobby?.won === n ? `✓ ${mapName(n)}` : `Vote: ${mapName(n)}`, () => {
       if (polls.lobby?.won === n) return enter(n);
       closeMenu(); if (area !== 'lobby') load('lobby'); voteFor('lobby', n);
@@ -6531,7 +6674,7 @@ scareButton.onclick = () => { save.mild = !save.mild; applySave(); scareText(); 
 renderer.xr.addEventListener('sessionstart', leaveStart);
 
 // ----- fade in with the area name whenever you arrive somewhere -----
-const AREA_TITLES = { park: 'DINO PARK', nest: 'THE DINO NEST', jurassic: 'RAPTOR COUNTRY', dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
+const AREA_TITLES = { city: 'NEON CITY', park: 'TECH PARK', nest: 'ROBOT FACTORY', jurassic: 'BOT YARD', dino: 'THE BLAST', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'FUTURE BASE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, fog: false }));
 veil.position.z = -0.4; veil.renderOrder = 36; camera.add(veil);
 const titleCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 96 });
@@ -6542,7 +6685,7 @@ let fade = 0;
 function arriveIn(name) {
   const g = titleCanvas.getContext('2d');
   g.clearRect(0, 0, 512, 96); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 52px system-ui';
-  g.fillStyle = '#ffb547'; g.fillText((name === 'football' && { day: 'BEACH DAY', dark: 'BEACH DARK' }[footyMap]) || (name === 'footyroom' && 'PICK A PITCH') || (name === 'horrorroom' && 'CHOOSE') || (name === 'horror' && horrorMap === 'school' && 'PLAYGROUND') || AREA_TITLES[name] || name.toUpperCase(), 256, 48, 490);
+  g.shadowColor = '#ff2a55'; g.shadowOffsetX = 5; g.fillStyle = '#35e8ff'; g.fillText((name === 'football' && { day: 'BEACH DAY', dark: 'BEACH DARK' }[footyMap]) || (name === 'footyroom' && 'PICK A PITCH') || (name === 'horrorroom' && 'CHOOSE') || (name === 'horror' && horrorMap === 'school' && 'PLAYGROUND') || AREA_TITLES[name] || name.toUpperCase(), 256, 48, 490);
   titleTex.needsUpdate = true; fade = 2;
 }
 function updateFade(dt) {
