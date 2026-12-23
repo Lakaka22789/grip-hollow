@@ -3393,7 +3393,7 @@ function updateGame(dt, time) {
     if (now && !s.touching) s.press ? s.press() : buy(s.name);
     s.touching = now;
   }
-  if (area === 'football') for (const b of balls) {
+  if (area === 'football' && !(room_.code && ballBoss())) for (const b of balls) {
     const p = b.m.position;
     if (b.scored > 0) { if ((b.scored -= dt) <= 0) resetBall(b); }     // let it sit in the net for a moment
     else if (Math.abs(p.x) > 16.9 && Math.abs(p.z) < 1.95 && p.y < 1.9) { b.scored = 1.8; goalScored(p.x); if (got < goal) progress(); else say('GOAL!'); }
@@ -3806,7 +3806,7 @@ async function host(own) {
   setTimeout(() => peer?.on('connection', c => {
     if (room_.locked || save.bans.includes(c.metadata?.uid) || Object.keys(links).length >= 5) return c.on('open', () => { c.send({ t: 'kick' }); });
     c.on('open', () => { c.send({ t: 'roster', ids: Object.keys(links) }); links[c.peer] = c; if (voteTime) c.send({ t: 'poll', time: voteTime }); else { votes = {}; voteTime = 20; shout({ t: 'poll', time: 20 }); } });
-    c.on('data', msg => { msg.id = c.peer; if (msg.t === 'pos') { unique(msg); everyone(msg); handle(msg); } else if (['vote', 'infect', 'tagged', 'cmd', 'dev'].includes(msg.t)) handle(msg); });
+    c.on('data', msg => { msg.id = c.peer; if (msg.t === 'pos') { unique(msg); everyone(msg); handle(msg); } else if (['vote', 'infect', 'tagged', 'cmd', 'dev'].includes(msg.t)) handle(msg); else if (msg.t === 'ball' || msg.t === 'hit') { everyone(msg); handle(msg); } });
     c.on('close', () => { delete links[c.peer]; drop(c.peer); everyone({ t: 'left', who: c.peer }); });
   }), 0);
 }
@@ -3941,6 +3941,7 @@ function handle(m) {
   if (m.t === 'roster') return m.ids.forEach(id => { const call = voice && peer.call(id, voice); if (call) hear(call); });
   if (m.t === 'left') return drop(m.who);
   if (m.t === 'cmd') return receiveCommand(m);
+  if (m.t === 'ball' || m.t === 'hit') return receiveBall(m);
   if (m.t === 'pos' && m.id !== myId()) {
     const q = peers[m.id] ||= {};
     if (m.sig && !q.checked) { q.checked = true; verify(m.sig, `${room_.code}:${m.id}`).then(ok => q.owner = ok); }
@@ -3951,6 +3952,7 @@ function handle(m) {
     q.style = q.owner ? m.style || {} : {};     // owner looks only for the verified owner
     if (!q.body) remote(q);
     q.fid = /^[A-Z0-9]{5}$/.test(m.fid) ? m.fid : '';
+    if (q.area !== m.area || !q.since) q.since = Date.now() - (+m.age || 0) * 1000;
     Object.assign(q, { uid: String(m.uid).slice(0, 12), score: +m.score || 0, level: +m.level || 1, wins: +m.wins || 0 });
     q.claimed = (Array.isArray(m.badges) ? m.badges : []).filter(b => BADGE_LIST[b] && !GRANTED.includes(b));
     q.granted ||= {};
@@ -4137,7 +4139,7 @@ function updateNet(dt) {
   const msg = { t: 'pos', fid: save.friendId, id: myId(), name: save.name, hat: save.hat, glasses: save.glasses, gloves: save.gloves, shirt: save.shirt, area: place(), colour: save.colour, h: head.toArray(),
     yaw: avatar.rotation.y, hands: bySide().map(h => h.mesh.visible ? h.pos.toArray() : null),
     rot: bySide().map(h => h.mesh.quaternion.toArray()) };
-  msg.sig = proof;
+  msg.sig = proof; msg.age = (Date.now() - pitchSince) / 1000;
   Object.assign(msg, { uid: save.uid, badges: earned(), grants: save.grants, score, level: 1 + Math.floor(save.stats.xp / 200), wins: save.stats.wins });
   if (isOwner) msg.style = save.style;
   if (save.dev?.name === save.name) msg.dev = save.dev.pass;
@@ -4291,8 +4293,16 @@ function teleport() {
   hands.forEach(h => { h.anchor = null; h.ready = false; }); tone(300, 1500, 0.5, 0.3, 'sine'); power = 0; closeMenu();
 }
 const mine = {};
+let nukeHold = 0;
 function updateOwner(dt) {
   clockT += dt;
+  // VR shortcut: the owner holds B and Y together for 2 seconds to nuke
+  const both = isOwner && renderer.xr.isPresenting && ['left', 'right'].every(side => hands.some(h => h.source?.handedness === side && h.source.gamepad?.buttons[5]?.pressed));
+  if (!both) nukeHold = 0;
+  else if (nukeHold >= 0) {
+    if (!nukeHold) say('Keep holding B + Y to NUKE...');
+    if ((nukeHold += dt) >= 2) { nukeHold = -1; closeMenu(); command('nuke'); }   // once per hold
+  }
   if (flyTime > 0 && (flyTime -= dt) <= 0) { fly = false; say('Flight ended'); }
   const st = isOwner ? save.style : {};
   if (st.Invisible || st.Disguise) safe = Math.max(safe, 0.5);
@@ -4360,7 +4370,7 @@ function load(name) {
   area = name; monsters = []; pickups = []; stands = []; goal = got = 0; loot = []; usables = []; health = 100; hurtTime = 0; powered = destroy = freed = false; escapeTime = 0; locks = []; bonus = null; power = alarm = flash = 0;
   scareTime = rand(20, 50); eventTime = rand(30, 60); safe = 5; scare = 0; face.visible = false; endScare();
   level.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
-  level.clear(); lobbyAnim = []; wardrobe = null; pitch = null;
+  level.clear(); lobbyAnim = []; wardrobe = null; pitch = null; pitchSince = Date.now();
   colliders = []; doors = []; balls = []; swatches = []; flicker = null; sun = null;
   closeMenu();
   areas[name]();
@@ -4519,7 +4529,7 @@ function moveBalls(dt) {
       const aim = camera.getWorldDirection(V());
       b.v.set(aim.x, 0, aim.z).normalize().multiplyScalar(10);
       b.v.y = THREE.MathUtils.clamp(3.5 + aim.y * 8, 1, 7);
-      thud(0.5); b.cool = 0.15;
+      thud(0.5); b.cool = 0.15; b.touched = true;
     }
     // small steps, so a hard shot can't pass through a post or a net
     const fastest = hitters.reduce((most, hit) => Math.max(most, hit.speed.length()), b.v.length());
@@ -4536,6 +4546,7 @@ function moveBalls(dt) {
         p.copy(hit.pos).addScaledVector(away, min);
         const closing = b.v.clone().sub(hit.speed).dot(away);
         if (closing >= 0) continue;
+        b.touched = true;
         b.v.addScaledVector(away, -1.55 * closing);
         const power = hit.speed.length();
         b.w.copy(away).cross(hit.speed).multiplyScalar(0.6 / b.r);
@@ -4567,7 +4578,39 @@ function moveBalls(dt) {
     b.w.multiplyScalar(1 - 0.5 * dt);
     const edge = areaSize[area] / 2 + 0.5;            // lost it? put it back
     if (p.y < -2 || p.y > 30 || Math.abs(p.x) > edge || Math.abs(p.z) > edge) resetBall(b);
+    if (area === 'football' && room_.code && (b.sent = (b.sent || 0) - dt) <= 0) {
+      if (!ballBoss()) { sendBall('ball', b); b.sent = 0.05; }
+      else if (b.touched) { sendBall('hit', b); b.sent = 0.05; b.mine = Date.now() + 350; }
+    }
+    b.touched = false;
   }
+}
+// ----- shared football: whoever has been on the pitch longest runs the ball and the score -----
+let pitchSince = 0;
+function ballBoss() {
+  let boss = null, since = pitchSince;
+  for (const [id, q] of Object.entries(peers)) if (q.area === place() && (q.since < since || q.since === since && id < (boss || myId()))) { boss = id; since = q.since; }
+  return boss;   // null means it is you
+}
+function sendBall(t, b) {
+  const msg = { t, id: myId(), at: place(), p: b.m.position.toArray(), v: b.v.toArray(), w: b.w.toArray() };
+  if (t === 'ball' && pitch) msg.score = [pitch.score.blue, pitch.score.red];
+  if (room_.host) everyone(msg); else if (hostLink?.open) hostLink.send(msg);
+}
+function receiveBall(m) {
+  const b = balls[0], boss = ballBoss();
+  if (!b || area !== 'football' || m.at !== place() || m.id === myId()) return;
+  if (![m.p, m.v, m.w].every(a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite))) return;
+  if (m.t === 'hit') { if (!boss && !(b.scored > 0)) { b.m.position.fromArray(m.p); b.v.fromArray(m.v); b.w.fromArray(m.w); } return; }
+  if (m.id !== boss) return;
+  if (!(b.mine > Date.now())) {   // just after your own touch, trust what you see
+    const at = V().fromArray(m.p);
+    b.m.position.lerp(at, b.m.position.distanceTo(at) > 2 ? 1 : 0.5); b.v.fromArray(m.v); b.w.fromArray(m.w);
+  }
+  if (!pitch || !Array.isArray(m.score)) return;
+  const [blue, red] = m.score.map(n => +n || 0), more = blue - pitch.score.blue + red - pitch.score.red;
+  if (more === 1) { goalScored(blue > pitch.score.blue ? 1 : -1); if (got < goal) progress(); else say('GOAL!'); }
+  else if (blue !== pitch.score.blue || red !== pitch.score.red) { Object.assign(pitch.score, { blue, red }); pitch.boards.forEach(x => x.redraw()); }
 }
 function resetBall(b) { b.m.position.set(0, 1, 0); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.scored = 0; }
 function thud(volume) { if (audio) tone(150, 55, 0.12, volume, 'sine'); }
@@ -5032,8 +5075,8 @@ function nuke() {
     say('☢ BOOM');
     thud(1); tone(120, 25, 2.5, 0.5, 'sawtooth');
     hands.forEach(h => h.source?.gamepad?.hapticActuators?.[0]?.pulse(1, 900)?.catch(() => {}));
-    const blast = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false }));
-    blast.position.copy(headPos()).add(V().set(0, 0, -14).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())));
+    const blast = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: THREE.DoubleSide, fog: false, depthWrite: false, depthTest: false }));
+    blast.renderOrder = 8; blast.position.copy(headPos()).add(V().set(0, 0, -14).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())));
     scene.add(blast);
     const start = Date.now(), grow = setInterval(() => {
       const k = (Date.now() - start) / 2500;
