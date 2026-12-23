@@ -85,6 +85,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 // ---------- SETUP ----------
@@ -92,13 +93,15 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.xr.setFoveation(1);
 // Quest 2: lighter graphics so it stays smooth
 const quest2 = /Quest 2/.test(navigator.userAgent);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // richer colour and softer highlights
 renderer.toneMappingExposure = 1.35;
-if (!quest2) renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const anyQuest = /Quest/.test(navigator.userAgent);
+if (!anyQuest) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+else { renderer.shadowMap.enabled = false; renderer.xr.setFramebufferScaleFactor(0.9); }
 if (quest2) { renderer.xr.setFramebufferScaleFactor(0.85); renderer.shadowMap.enabled = false; }
 document.body.append(renderer.domElement, VRButton.createButton(renderer));
 const scene = new THREE.Scene();
@@ -160,9 +163,10 @@ function box(x, y, z, w, h, d, color, solid = true, glow = 0) {
     for (let i = 0; i < uv.count; i++)
       uv.setXY(i, uv.getX(i) * size[i / 4 | 0][0] / 2, uv.getY(i) * size[i / 4 | 0][1] / 2);
     m.material.map = grain;
-    if (!quest2) { m.material.bumpMap = grain; m.material.bumpScale = 1.5; }   // surfaces catch the light
+    if (!anyQuest) { m.material.bumpMap = grain; m.material.bumpScale = 1.5; }   // surfaces catch the light
   }
   m.receiveShadow = true;
+  m.userData.still = solid;
   m.castShadow = solid && w < 8 && d < 8;
   level.add(m);
   if (solid) colliders.push(new THREE.Box3().setFromObject(m));
@@ -397,6 +401,7 @@ function updateScenery(dt, time) {
   if (!fx) return;
   const head = headPos();
   if (sun) { sun.position.set(head.x + 3, 12, head.z + 5); sun.target.position.set(head.x, 0, head.z); sun.target.updateMatrixWorld(); }
+  footfalls(head);
   extras(dt, head);
   dread(dt, time, head);
   fx.sky.position.set(head.x, 0, head.z); fx.sky.material.map.offset.x += dt * 0.004;
@@ -437,7 +442,7 @@ function atmosphere(sky, far, brightness) {
   sun = new THREE.DirectionalLight(0xfff0dd, brightness * 0.7);
   sun.position.set(3, 12, 5); level.add(sun);
   sun.castShadow = save.shadows;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   if (brightness < 1.2) nightSky();
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
   sun.shadow.bias = -0.001; sun.shadow.normalBias = 0.03;
@@ -520,6 +525,8 @@ const areas = {
     lobbyDetails();
     addWardrobe();
     lobbySecrets();
+    ogStand();
+    bats(6, 9, 7);
   },
   graveyard() {
     atmosphere(0x0b1226, 36, 1.1);
@@ -659,6 +666,7 @@ const areas = {
     for (const x of [-6, 6]) for (const z of [-5, 0, 5]) { box(x, 0.4, z, 1.2, 0.8, 2.4, 0x4a4652); flame(x, 1.3, z, 0.8); }
     sign(['THE STONES REMEMBER', 'Red, Green, Blue, Yellow'], 0, 2.4, 9.9, 5, 1.6, Math.PI, '#b06cff');
     treasure('crypt', 'The hidden crypt', 0, 1, -5);
+    bats(5, 5, 3.6);
   },
   // ---------- THE BIG WORLDS ----------
   jungle() {
@@ -679,6 +687,8 @@ const areas = {
     for (let i = 0; i < 4; i++) box(0, 0.6 + i * 1.2, -24, 12 - i * 3, 1.2, 12 - i * 3, i % 2 ? 0x8d9a7a : 0x76836a);   // temple
     for (const x of [-7, 7]) for (const z of [-17, -31]) { box(x, 2, z, 1, 4, 1, 0x76836a); flame(x, 4.4, z, 2.5); }
     for (const x of [-37, -19, 19, 37]) for (const z of [-20, 2, 24]) box(x, 4.5, z, 0.2, 5, 0.2, 0x3fae5a);   // vines
+    const flies = scatter(120, 80, 6, 0xd8ff6a, 0.1);
+    lobbyAnim.push((dt, t) => { flies.position.y = Math.sin(t * 0.8) * 0.4; });
     jumpPad(-33, 0, -30, 11, 2); jumpPad(33, 0, -30, 11, -2);
     // waterfall and pool
     box(-35, 6, -58, 14, 12, 4, 0x66705f);
@@ -812,6 +822,25 @@ function course(points) {
     say(record_ ? `NEW BEST: ${secs}s! +25 coins` : `Finished in ${secs}s. Best: ${save.best[name]}s`); noteTime = 8;
   });
 }
+// bats flapping in circles overhead
+function bats(n, radius, height) {
+  const geo = new THREE.ConeGeometry(0.35, 0.12, 3), black = unlit(0x08050a);
+  const flock = Array.from({ length: n }, () => piece(geo, black, 0, height, 0));
+  lobbyAnim.push((dt, t) => flock.forEach((b, i) => {
+    const a = t * (0.5 + i * 0.05) + i * 2;
+    b.position.set(Math.cos(a) * (radius + i), height + Math.sin(t * 3 + i), Math.sin(a) * (radius + i));
+    b.rotation.y = -a; b.scale.x = 0.5 + Math.abs(Math.sin(t * 14 + i));
+  }));
+}
+let fallSpeed = 0, strode = 0, lastStep = null;
+// a thump when you land, and soft footsteps when walking on a Chromebook
+function footfalls(head) {
+  if (fallSpeed < -5 && velocity.y > -0.5) { thud(0.3); buzz(0.4, 60); }
+  fallSpeed = velocity.y;
+  if (lastStep && !renderer.xr.isPresenting && Math.abs(velocity.y) < 0.3) strode += Math.min(0.3, Math.hypot(head.x - lastStep.x, head.z - lastStep.z));
+  lastStep = head.clone();
+  if (strode > 1.7) { strode = 0; tone(90, 55, 0.07, 0.05, 'triangle'); }
+}
 const SECRETS = 4;
 function secret(id, label) {
   save.secrets ||= [];
@@ -861,6 +890,7 @@ function lobbySecrets() {
 // a platform that glides to and fro, carrying you if you stand on it
 function mover(x, top, z, axis, range) {
   const m = box(x, top - 0.2, z, 3, 0.4, 3, 0xffb547), solid = colliders.at(-1);
+  m.userData.still = false;
   lobbyAnim.push((dt, t) => {
     const next = (axis === 'x' ? x : z) + Math.sin(t * 0.6) * range, step = next - m.position[axis], head = headPos();
     if (Math.abs(head.x - m.position.x) < 1.7 && Math.abs(head.z - m.position.z) < 1.7 && head.y > top && head.y < top + 1.8) rig.position[axis] += step;
@@ -889,6 +919,24 @@ function canvasPlane(w, h, x, y, z, paint) {
 const unlit = color => new THREE.MeshBasicMaterial({ color });
 function piece(geo, material, x, y, z, parent = level) {
   const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); parent.add(m); return m;
+}
+
+function batchBoxes() {
+  const groups = new Map();
+  for (const m of [...level.children]) {
+    if (!m.userData.still || !m.visible) continue;
+    const key = `${m.material.color.getHex()}|${m.castShadow}|${m.material.emissiveIntensity}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const geo = mergeGeometries(list.map(m => m.geometry.translate(m.position.x, m.position.y, m.position.z)));
+    const one = new THREE.Mesh(geo, list[0].material);
+    one.castShadow = list[0].castShadow; one.receiveShadow = true;
+    list.forEach(m => { level.remove(m); m.geometry.dispose(); });
+    level.add(one);
+  }
 }
 
 // a soft glow round bright things
@@ -2162,6 +2210,8 @@ function moveMonsters(dt, time) {
   for (const m of monsters) {
     const p = m.g.position, eye = p.clone().setY(1), gap = eye.distanceTo(head), view = safe <= 0 && sees(eye, head);
     let speed = m.speed * 0.45;
+    // stunned: it shakes on the spot and cannot catch you
+    if (m.stun > 0) { m.stun -= dt; m.g.rotation.z = m.stun > 0 ? Math.sin(time / 30) * 0.08 : 0; continue; }
     // brute hunts by noise, the others by sight
     const hunting = safe <= 0 && (m.type === 'brute' ? velocity.length() > 2 && gap < 20 || view && gap < (m.kind.sight || 5) : view && gap < 14);
     if (hunting) { m.goal.copy(head); if (m.kind.smart) m.goal.addScaledVector(velocity, 0.8); m.wait = 3; speed = m.speed; m.last = head.clone(); m.search = 3; m.lost = 0; }
@@ -2281,13 +2331,51 @@ function caught(m) {
   if (scare > 0) return;
   audio ||= new AudioContext();
   if (!save.mild) hiss(1.2, 0.7, 4000);
-  scare = 1.4; record('losses'); safe = 99; face.visible = !m;
+  scare = 1.4; record('losses'); safe = 99; face.visible = !m; heldStun.visible = false;
   hands.forEach(h => h.source?.gamepad?.hapticActuators?.[0]?.pulse(1, 600)?.catch(() => {}));
   audio.resume();
   if (m) startScare(m);
 }
 
+const OG_SET = ['Crown', 'Skull mask', 'Gold gloves'], OG_PRICE = 350;
+const ogCost = () => Math.min(OG_PRICE, OG_SET.filter(n => !save.hats.includes(n)).reduce((sum, n) => sum + HATS.find(h => h[0] === n)[1], 0));
+function buyBundle() {
+  const cost = ogCost();
+  if (save.coins < cost) return say(`Need ${cost - save.coins} more coins`);
+  save.coins -= cost;
+  for (const n of OG_SET) { if (!save.hats.includes(n)) save.hats.push(n); save[slotOf(n)] = n; }
+  applySave(); dress(); buzz(0.8, 200); tone(600, 1500, 0.4, 0.2, 'square'); say(cost ? 'OG bundle unlocked!' : 'Wearing the OG set');
+  stands.forEach(s => s.redraw());
+}
+function ogStand() {
+  const x = -20.5, z = 0.25;
+  box(x, 0.15, z, 0.9, 0.3, 0.9, 0x3a2a55);
+  halo(x - 0.6, 1.2, z, 2.4, 0xffcf3c);   // behind the model, so it doesn't wash it out
+  // a monkey like you, wearing the whole bundle
+  const model = new THREE.Group(); level.add(model);
+  const part3d = (geo, material) => model.add(new THREE.Mesh(geo, material));
+  for (const [name, geo] of Object.entries(shapes)) if (name !== 'Body') part3d(geo.clone(), skinMat);
+  const skinOf = tris => { const g = bodyGeo.clone(); g.setIndex(tris); return g; };
+  part3d(skinOf([...bodyGeo.index.array, ...armTris[0].upper, ...armTris[1].upper]), bodyFur);
+  part3d(skinOf([...armTris[0].hand, ...armTris[1].hand]), gloveMat('Gold gloves'));
+  const feet = new THREE.Box3().setFromObject(model).min.y;
+  for (const name of ['Crown', 'Skull mask']) { const item = hatMesh(name); item.position.set(0, 0.17, 0.02); model.add(item); }
+  model.scale.setScalar(1.2);
+  model.position.set(x, 0.3 - feet * 1.2, z);   // feet on the pedestal
+  // it turns a little from side to side so you can see the outfit
+  lobbyAnim.push((dt, t) => { model.rotation.y = -Math.PI / 2 + Math.sin(t * 0.6) * 0.8; });
+  const board = canvasPlane(1.3, 0.55, x, 2.5, z, (g, w, h) => {
+    g.fillStyle = '#1b1433'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.fillStyle = '#ffcf3c'; g.font = `bold ${h * 0.34}px system-ui`;
+    g.fillText(`${save.name} in the OG BUNDLE`, w / 2, h * 0.38, w - 10); g.fillStyle = '#f3ecff'; g.font = `bold ${h * 0.2}px system-ui`;
+    g.fillText(`Crown + Skull + Gold gloves`, w / 2, h * 0.65, w - 10); g.fillText(ogCost() ? `${ogCost()} coins` : 'OWNED - touch to wear', w / 2, h * 0.9, w - 10);
+  });
+  board.mesh.rotation.y = Math.PI / 2;
+  const sparkle = ring(12, 0.75, 0xffe45c, 0.06); level.add(sparkle);
+  lobbyAnim.push((dt, t) => { sparkle.position.set(x, 0.5 + (t * 0.35) % 1.4, z); sparkle.rotation.y = t * 1.2; });
+  stands.push({ pos: new THREE.Vector3(x + 0.25, 0.9, z), name: 'OG bundle', touching: false, redraw: () => board.redraw() });
+}
 function buy(name) {       // buys it if you need to, then puts it on
+  if (name === 'OG bundle') return buyBundle();
   const price = HATS.find(h => h[0] === name)[1], owned = save.hats.includes(name);
   if (!owned) {
     if (save.coins < price) return say(`Need ${price - save.coins} more coins`);
@@ -2301,14 +2389,15 @@ const HATS = [['Party hat', 30, 0xff5fa2], ['Horns', 60, 0xd9304f], ['Crown', 10
   ['Round specs', 50, 0x8b5a2b], ['3D glasses', 90, 0xffffff], ['Star shades', 150, 0xff3fa4], ['Cyber visor', 250, 0x19f0ff],
   ['Red gloves', 40, 0xd92b2b], ['Blue gloves', 40, 0x2463e0], ['Neon gloves', 120, 0x55ff33], ['Gold gloves', 300, 0xffcf3c], ['Galaxy gloves', 400, 0x6a2cd8],
   ['Skull mask', 120, 0xe8e2cc], ['Pumpkin mask', 150, 0xff7a10], ['Porcelain mask', 200, 0xf4f1ee], ['Stitched mask', 220, 0x9a7b4f],
-  ['Plague mask', 300, 0x2a2622], ['Demon mask', 350, 0xa3101c], ['Void mask', 500, 0x050308], ['Santa hat', 100, 0xd9202f], ['Reindeer antlers', 120, 0x8a5a2b]];
+  ['Plague mask', 300, 0x2a2622], ['Demon mask', 350, 0xa3101c], ['Void mask', 500, 0x050308], ['Top hat', 130, 0x15121c], ['Witch hat', 180, 0x3b1d5e], ['Pirate hat', 240, 0x221a16], ['Heart glasses', 100, 0xff2f6d], ['Laser glasses', 350, 0xff1010],
+  ['Zombie mask', 180, 0x6f8f52], ['Alien mask', 260, 0x7dffb0], ['Ghost gloves', 180, 0xdfeaff], ['Lava gloves', 350, 0xff4a0a], ['Santa hat', 100, 0xd9202f], ['Reindeer antlers', 120, 0x8a5a2b]];
 // which slot each thing is worn in: one hat, one pair of glasses and one pair of gloves at a time
 const slotOf = name => /specs|glasses|shades|visor|mask/i.test(name) ? 'glasses' : name.endsWith('gloves') ? 'gloves' : 'hat';
 const TABS = [['hat', 'Hats'], ['glasses', 'Face'], ['gloves', 'Gloves']];
 const WARDROBE_SET = HATS.slice(0, 10).map(h => h[0]);   // the lobby stands and wardrobe keep the first ten
 const gloveMats = {};
 function gloveMat(name) {
-  const c = HATS.find(h => h[0] === name)[2], shine = name === 'Gold gloves', glow = name === 'Neon gloves' || name === 'Galaxy gloves';
+  const c = HATS.find(h => h[0] === name)[2], shine = name === 'Gold gloves', glow = name === 'Neon gloves' || name === 'Lava gloves' || name === 'Ghost gloves' || name === 'Galaxy gloves';
   return gloveMats[name] ||= new THREE.MeshStandardMaterial({ color: c, metalness: shine ? 0.7 : 0.1, roughness: shine ? 0.25 : 0.55,
     emissive: c, emissiveIntensity: glow ? 0.55 : 0.08 });
 }
@@ -2348,6 +2437,22 @@ function hatMesh(name) {
   const rim = (x, colour, sides) => bit(new THREE.TorusGeometry(0.045, 0.009, 6, sides), colour, x, -0.15, -0.21);
   const bridge = colour => bit(new THREE.BoxGeometry(0.035, 0.01, 0.01), colour, 0, -0.14, -0.21);
   if (name.endsWith('mask')) return scaryMask(g, name, c);
+  if (name === 'Top hat' || name === 'Witch hat' || name === 'Pirate hat') {
+    bit(new THREE.CylinderGeometry(name === 'Top hat' ? 0.16 : 0.21, name === 'Top hat' ? 0.16 : 0.21, 0.015, 20), c, 0, -0.02, 0);
+    if (name === 'Top hat') { bit(new THREE.CylinderGeometry(0.11, 0.1, 0.2, 20), c, 0, 0.09, 0); bit(new THREE.CylinderGeometry(0.105, 0.105, 0.035, 20), 0xb3202e, 0, 0.015, 0); }
+    else if (name === 'Witch hat') { bit(new THREE.ConeGeometry(0.12, 0.34, 16), c, 0, 0.15, 0).rotation.z = -0.15; bit(new THREE.CylinderGeometry(0.108, 0.118, 0.035, 16), 0x57d93a, 0, 0.015, 0); }
+    else { bit(new THREE.SphereGeometry(0.13, 16, 10), c, 0, 0.03, 0).scale.set(1.3, 0.8, 0.8); bit(new THREE.SphereGeometry(0.03, 10, 8), 0xfff6dc, 0, 0.05, -0.11); }
+    return g;
+  }
+  if (name === 'Heart glasses') {
+    for (const x of [-0.055, 0.055]) { for (const d of [-0.016, 0.016]) bit(new THREE.SphereGeometry(0.022, 10, 8), c, x + d, -0.14, -0.21); bit(new THREE.ConeGeometry(0.036, 0.05, 12), c, x, -0.17, -0.21).rotation.x = Math.PI; }
+    bridge(c); return g;
+  }
+  if (name === 'Laser glasses') {
+    bit(new THREE.BoxGeometry(0.22, 0.045, 0.02), 0x111111, 0, -0.14, -0.21);
+    for (const x of [-0.055, 0.055]) { const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.5, 6), new THREE.MeshBasicMaterial({ color: c })); beam.position.set(x, -0.14, -0.47); beam.rotation.x = Math.PI / 2; g.add(beam); }
+    return g;
+  }
   if (slotOf(name) === 'gloves') {   // the picture of a glove, for the shop
     const m = gloveMat(name), add = (geo, x, y, turn = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, 0); o.rotation.z = turn; g.add(o); };
     add(new THREE.BoxGeometry(0.14, 0.12, 0.06), 0, 0);
@@ -2416,6 +2521,13 @@ function scaryMask(g, name, colour) {
       add(cone(0.012, 0.055), lit(0xfff6dc), s * 0.035, Y - 0.07, -0.268).rotation.x = Math.PI;
     }
     bar(0.1, 0.03, dark, 0, Y - 0.09);
+  } else if (name === 'Zombie mask') {
+    eyes(0xd8ff3a, 0.032); bar(0.09, 0.03, dark, 0.01, Y - 0.08).rotation.z = 0.15;
+    for (const x of [-0.02, 0.025]) bar(0.014, 0.02, lit(0xd9d2a0), x, Y - 0.072, -0.27);
+    bar(0.05, 0.012, lit(0x7a0a10), -0.04, Y + 0.085).rotation.z = 0.5;
+  } else if (name === 'Alien mask') {
+    for (const s of [-1, 1]) { const e = add(ball(0.045), dark, s * 0.055, Y + 0.02, -0.25); e.scale.set(1, 0.55, 0.35); e.rotation.z = s * 0.5; }
+    bar(0.04, 0.006, dark, 0, Y - 0.095);
   } else {   // Void mask: nothing there but too many eyes
     [[-0.05, 0.03], [0.05, 0.03], [0, 0.085], [-0.07, -0.045], [0.065, -0.06], [0, -0.02]].forEach(([x, y], i) => add(ball(i < 2 ? 0.018 : 0.01), lit(0xb06cff), x, Y + y, -0.264));
   }
@@ -2613,7 +2725,7 @@ nameBox.value = save.name;
 nameBox.oninput = () => {
   const typed = clean(nameBox.value);
   if (!isOwner && reserved(typed)) { nameBox.value = ''; save.name = 'Monkey'; say('That name is locked'); }
-  else save.name = typed; applySave(); dress(); };
+  else save.name = typed; applySave(); dress(); stands.forEach(s => s.redraw()); };
 nameBox.onkeydown = nameBox.onkeyup = e => e.stopPropagation();
 
 // owner unlock: open the game once with #owner=YOURCODE on the end of the address
@@ -2648,6 +2760,79 @@ async function checkOwner(typed, wanted) {
   return ok;
 }
 
+// ---------- STUN GUN: hidden in one random horror map ----------
+const HORROR_PICK = ['classic', 'school'], STUN_SHOTS = 3, STUN_TIME = 4;   // change these to tune it
+let stunMap = HORROR_PICK[Math.random() * 2 | 0], stunFound = null, stunShots = 0, stunWait = 0;
+function stunModel() {
+  const g = new THREE.Group();
+  const add = (w, h, d, color, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color })); m.position.set(x, y, z); g.add(m); };
+  add(0.08, 0.09, 0.26, 0xffd21f, 0, 0.04, -0.06);      // body
+  add(0.06, 0.14, 0.07, 0x3a3a46, 0, -0.06, 0.04);      // handle
+  for (const x of [-0.025, 0.025]) add(0.012, 0.012, 0.07, 0x5ae8ff, x, 0.05, -0.22);   // prongs
+  return g;
+}
+const heldStun = stunModel(); heldStun.visible = false; scene.add(heldStun);
+const charges = Array.from({ length: STUN_SHOTS }, (_, i) => {   // one green light for each shot left
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), new THREE.MeshBasicMaterial({ color: 0x41ff7a }));
+  m.position.set(0, 0.095, 0.02 - i * 0.045); heldStun.add(m); return m;
+});
+// a ring of little points, used for dizzy stars and sparkles
+function ring(count, radius, color, size) {
+  const points = Array.from({ length: count }, (_, i) => { const a = i / count * Math.PI * 2; return V().set(Math.cos(a) * radius, Math.sin(a * 2) * 0.08, Math.sin(a) * radius); });
+  return new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), new THREE.PointsMaterial({ color, size }));
+}
+function placeStun() {   // called every time an area loads
+  stunFound = null; stunShots = 0; heldStun.visible = false;
+  if (area === 'horrorroom') stunMap = HORROR_PICK[Math.random() * 2 | 0];   // pick again each visit
+  if (area !== 'horror' || horrorMap !== stunMap) return;
+  const pick = list => list[Math.random() * list.length | 0];
+  const spot = V().set(pick([-12, -4, 4, 12]), 1, pick([-10.5, -3.5, 10.5]));
+  collide(spot, 0.4);   // nudge it out of anything solid
+  stunFound = stunModel(); stunFound.scale.setScalar(2); stunFound.position.copy(spot); level.add(stunFound);
+  halo(0, 0, 0, 0.7, 0x5ae8ff, stunFound);
+  say('A stun gun is hidden in here...');
+}
+function updateStun(dt, touch) {
+  stunWait -= dt;
+  if (stunFound) {
+    stunFound.rotation.y += 2 * dt;
+    if (touch.some(t => t.distanceTo(stunFound.position) < 0.55)) {
+      level.remove(stunFound); stunFound = null; stunShots = STUN_SHOTS; buzz(0.8, 150);
+      say(renderer.xr.isPresenting ? 'Stun gun! Pull the right trigger' : 'Stun gun! Press R to fire');
+    }
+  }
+  heldStun.visible = stunShots > 0;
+  if (!heldStun.visible) return;
+  charges.forEach((c, i) => c.visible = i < stunShots);
+  if (renderer.xr.isPresenting) {
+    const hand = bySide()[1];
+    heldStun.position.copy(hand.pos);
+    if (laser.parent) laser.parent.getWorldQuaternion(heldStun.quaternion);
+  } else {
+    camera.getWorldQuaternion(heldStun.quaternion);
+    heldStun.position.copy(headPos()).add(V().set(0.22, -0.18, -0.45).applyQuaternion(heldStun.quaternion));
+    if (keys.KeyR) fireStun();
+  }
+}
+function fireStun() {
+  if (stunShots <= 0 || stunWait > 0 || scare > 0 || menu.visible) return;
+  stunShots--; stunWait = 1.2;
+  const from = heldStun.position.clone(), aim = V().set(0, 0, -1).applyQuaternion(heldStun.quaternion);
+  const flat = aim.clone().setY(0).normalize(), head = headPos();
+  let end = from.clone().addScaledVector(aim, 9), hitOne = false;
+  for (const m of monsters) {
+    const chest = m.g.position.clone().setY(1), to = chest.clone().sub(from).setY(0);
+    if (to.length() > 9 || to.normalize().dot(flat) < 0.9 || !sees(head, chest)) continue;
+    m.stun = STUN_TIME; m.search = 0; end = chest; hitOne = true;
+    effect(ring(5, 0.4, 0xffe45c, 0.14), STUN_TIME, (o, age) => {
+      o.position.copy(m.g.position).setY(m.type === 'crawler' ? 1.4 : 2.5); o.rotation.y = age * 5; o.visible = !!m.g.parent;
+    });
+  }
+  effect(new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, end]), new THREE.LineBasicMaterial({ color: 0x5ae8ff, transparent: true })), 0.25, () => {});
+  tone(1400, 200, 0.3, 0.3, 'square'); buzz(1, 120);
+  say((hitOne ? 'Stunned! ' : 'Missed. ') + (stunShots ? `${stunShots} shots left` : 'Stun gun empty'));
+}
+
 function updateGame(dt, time) {
   const head = headPos(), touch = [head, head.clone().setY(head.y - 0.5), ...hands.filter(h => h.mesh.visible).map(h => h.pos)];
   safe -= dt;
@@ -2659,6 +2844,7 @@ function updateGame(dt, time) {
     return;
   }
   moveMonsters(dt, time);
+  updateStun(dt, touch);
   for (const p of pickups) {
     p.rotation.y += 2 * dt;
     if (p.visible && touch.some(t => t.distanceTo(p.position) < 0.45)) { p.visible = false; progress(); }
@@ -3357,7 +3543,7 @@ function updateMini(dt) {
 
 // ---------- OWNER EXCLUSIVES AND RARITY ----------
 const BADGES = ['👑 Founder', '🛠️ Developer', '🔥 Owner', '💎 Legendary', '🐵 Creator'];
-const RARITY = { 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
+const RARITY = { 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Alien mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
   'Purple hat': 'Uncommon', 'Cyan hat': 'Uncommon', 'Football cap': 'Rare', 'Basketball cap': 'Rare', 'Disco ball cap': 'Legendary',
   'Round specs': 'Common', '3D glasses': 'Uncommon', 'Star shades': 'Rare', 'Cyber visor': 'Epic',
   'Red gloves': 'Common', 'Blue gloves': 'Common', 'Neon gloves': 'Rare', 'Gold gloves': 'Epic', 'Galaxy gloves': 'Legendary', 'Santa hat': 'Rare', 'Reindeer antlers': 'Rare' };
@@ -3494,12 +3680,14 @@ function load(name) {
   colliders = []; doors = []; balls = []; swatches = []; flicker = null; sun = null;
   closeMenu();
   areas[name]();
+  if (BIG.includes(name) || name === 'crypt') batchBoxes();
   furnish(name);
   secrets();
   decorate(name);
   scenery(name);
   drawHud();
   arriveIn(name);
+  placeStun();
   if (!['lobby', 'footyroom', 'horrorroom'].includes(name)) door(0, -(areaSize[name] / 2 - 0.1), 0, 'BACK TO LOBBY', 'lobby', 0xb48cff);
   const head = headPos();
   rig.position.x -= head.x;
@@ -3902,7 +4090,8 @@ const pointers = [0, 1].map(i => {
   const c = renderer.xr.getController(i); rig.add(c);
   c.addEventListener('connected', e => { if (e.data.handedness === 'right') c.add(laser); });
   c.addEventListener('selectstart', () => {
-    if (!menu.visible || laser.parent !== c) return;
+    if (laser.parent !== c) return;
+    if (!menu.visible) return fireStun();
     choose(pointed());
   });
   return c;
