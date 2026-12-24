@@ -60,7 +60,7 @@
   <p><small>Contains jump scares, flashing lights, blood and monsters. Choose mild scares if you would rather.<br>In VR, clear some space around you, then press Enter VR.</small></p>
 </div>
 <div id="help">
-  <header><h1>APEFULL</h1><small>v1.0</small><button id="hide">Hide (H)</button></header>
+  <header><h1>APEFULL</h1><small>v1.1</small><button id="hide">Hide (H)</button></header>
   <p>Monkey name <input id="name" maxlength="16"></p>
   <details open><summary>How to play</summary>
     <p><b>VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. To climb, touch a surface, hold grip and pull.</p>
@@ -1574,7 +1574,7 @@ const areas = {
   },
   // ---------- THE BIG WORLDS ----------
   bloodtemple() {
-    nightJungle(0x0c0203, 0x1a0f0c, 0x2a1210, 0xff2020);
+    nightJungle(0x1c0608, 0x5a3426, 0x6a2a24, 0xff2020);
     for (let i = 0; i < 4; i++) box(0, 0.5 + i, -20, 14 - i * 3, 1, 10 - i * 2, i % 2 ? 0x4a3b36 : 0x3a2c28);
     for (const x of [-9, 9]) for (const z of [-12, -28, 8]) { box(x, 1.5, z, 1, 3, 1, 0x4a3b36); flame(x, 3.4, z, 2); }
     bloodSign('THE KING IS HUNGRY', 0, 3, -13, 0);
@@ -1582,7 +1582,7 @@ const areas = {
     jungleHunters();
   },
   rootswamp() {
-    nightJungle(0x010a06, 0x0b1a10, 0x0f3320, 0x7dff3a);
+    nightJungle(0x06190f, 0x2c5a30, 0x25703c, 0x7dff3a);
     for (const [x, z, r] of [[-16, -12, 6], [15, 6, 5], [-14, 18, 4], [10, -24, 7]]) piece(new THREE.CircleGeometry(r, 24), unlit(0x06231a), x, 0.03, z).rotation.x = -Math.PI / 2;
     const vines = new THREE.Group(); level.add(vines);
     for (let i = 0; i < 40; i++) piece(new THREE.CylinderGeometry(0.04, 0.04, 3 + i % 3, 5), mat(0x2f5a28), (i * 29 % 60) - 30, 7, (i * 17 % 60) - 30, vines);
@@ -5055,14 +5055,14 @@ function monkeyBeast(g, legs) {
 }
 // the two nightmare jungles
 function nightJungle(sky, ground, leaf, glow) {
-  atmosphere(sky, 34, 0.42);
+  atmosphere(sky, 60, 1.6);
   room(70, 9, ground, sky);
   jungleBits(i => [i * 29 % 64 - 32 + 0.5, i * 41 % 62 - 31], 50, 0);
   const greens = new THREE.Group(); level.add(greens);
   for (let i = 0; i < 70; i++) {
     const x = (i * 37 % 64) - 32, z = (i * 23 % 62) - 31;
     if (Math.abs(x) < 5 && z > -4) continue;
-    box(x, 4, z, 0.9 + i % 3 * 0.3, 8, 0.9, 0x1d120c);
+    box(x, 4, z, 0.9 + i % 3 * 0.3, 8, 0.9, 0x5a3a24);
     piece(new THREE.DodecahedronGeometry(2.4), mat(leaf), x, 8, z, greens).scale.y = 0.6;
     if (i % 4 === 0) for (const k of [-0.15, 0.15]) piece(new THREE.SphereGeometry(0.07, 6, 6), unlit(glow), x + k, 2.6 + i % 5 * 0.6, z + 0.9, greens);
   }
