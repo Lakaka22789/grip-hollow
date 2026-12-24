@@ -934,7 +934,7 @@ const { add, sub, mul, dot, len, norm, dist, qmul, qinv, qrot, qfromTo, qaxis, m
 
 const SCALE = 0.25, EYES = [0, -0.05, 0.75]; // eye position in model units
 
-function createAvatar(renderer, glb, keepHead = false) {
+function createAvatar(renderer, glb, keepHead = false, handsOnly = false) {
   const find = prefix => glb.nodes.findIndex(n => n.name.startsWith(prefix));
   const fingers = {}; // finger bones of each hand, with their relaxed pose
   const arm = side => {
@@ -953,7 +953,21 @@ function createAvatar(renderer, glb, keepHead = false) {
   const head = find('Bone.003_0');
   if (head >= 0 && !keepHead) glb.nodes[head].s = [0.05, 0.05, 0.05]; // keep your own head out of your eyes
 
-  const meshes = glb.parts.map(part => ({
+  const under = (i, top) => { for (; i >= 0 && i !== undefined; i = glb.nodes[i].parent) if (i === top) return true; return false; };
+  const handOf = glb.nodes.map((n, i) => under(i, arms.R.hand) ? 1 : under(i, arms.L.hand) ? 2 : 0);
+  const sides = part => Array.from({ length: part.count }, (_, v) => {
+    const w = [0, 0, 0];
+    for (let k = 0; k < 4; k++) if (part.weights[v * 4 + k]) w[handOf[glb.skins[0].joints[part.joints[v * 4 + k]]]] += part.weights[v * 4 + k];
+    return w[1] > 0.5 ? 1 : w[2] > 0.5 ? 2 : 0;
+  });
+  const trim = part => { // keep only the triangles of the two hands
+    if (!handsOnly) return part;
+    const side = sides(part), idx = [];
+    for (let i = 0; i < part.idx.length; i += 3) { const t = [part.idx[i], part.idx[i + 1], part.idx[i + 2]]; if (t.every(v => side[v])) idx.push(...t); }
+    return { ...part, idx, side };
+  };
+
+  const meshes = glb.parts.map(trim).map(part => ({
     part, pos: new Float32Array(part.count * 3), nor: new Float32Array(part.count * 3),
     mesh: renderer.mesh(part, part.image ? renderer.texture(part.image) : null, true)
   }));
@@ -984,8 +998,14 @@ function createAvatar(renderer, glb, keepHead = false) {
     for (const f of bones) glb.nodes[f.i].r = [...f.rest];
     glb.update();
     // Fingers curl closed when you grip, and flex gently when your hand is open.
-    const axis = qrot(handQ, [1, 0, 0]), curl = handQ.curl ?? 0.08 + 0.07 * Math.sin(performance.now() / 600 + side);
-    for (const f of bones) setGlobal(f.i, qaxis(axis, curl * 0.75));
+    const axis = qrot(handQ, [1, 0, 0]);
+    const t = performance.now() / 260;
+    for (const f of bones) {
+      let root = f.i; while (glb.nodes[root].parent !== a.hand && glb.nodes[root].parent >= 0) root = glb.nodes[root].parent;
+      const name = glb.nodes[root].name, k = name.startsWith('Bone.007') ? 0 : name.startsWith('Bone.011') ? 1 : 2; // thumb, index, last finger
+      const curl = handQ.curl ? handQ.curl[k] : 0.12 + 0.22 * Math.sin(t + root * 1.7 + side); // no controller: idle wiggle
+      setGlobal(f.i, qaxis(axis, curl * 0.75));
+    }
   }
 
   function skin() {
@@ -1025,10 +1045,25 @@ function createAvatar(renderer, glb, keepHead = false) {
       model = compose(origin, q, [SCALE, SCALE, SCALE]);
       const local = p => mul(qrot(qinv(q), sub(p, origin)), 1 / SCALE);
       // Controllers look along -Z, so turn them half a circle to match the model.
-      const handQ = h => qmul(qmul(qinv(q), h.quat), qaxis([0, 1, 0], Math.PI));
+      const handQ = h => { const r = qmul(qmul(qinv(q), h.quat), qaxis([0, 1, 0], Math.PI)); r.curl = h.quat.curl; return r; };
       reach(arms.R, local(right.pos), handQ(right), -1);
       reach(arms.L, local(left.pos), handQ(left), 1);
       skin();
+      if (!handsOnly) return;
+      [[arms.R, right, 1], [arms.L, left, 2]].forEach(([a, h, n]) => {
+        const move = sub(local(h.pos), glb.nodes[a.hand].world.slice(12, 15));
+        const up = h.normal && qrot(qinv(q), h.normal);
+        if (up) { // lift or lower so the lowest point of the hand sits on the surface
+          let low = Infinity;
+          const at = local(h.pos);
+          for (const m of meshes) for (let v = 0; v < m.part.count; v++) if (m.part.side[v] === n)
+            low = Math.min(low, dot(sub(add([m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]], move), at), up));
+          if (low < Infinity) for (let k = 0; k < 3; k++) move[k] += up[k] * (-0.07 / SCALE - low);
+        }
+        for (const m of meshes) for (let v = 0; v < m.part.count; v++) if (m.part.side[v] === n)
+          for (let k = 0; k < 3; k++) m.pos[v * 3 + k] += move[k];
+      });
+      for (const m of meshes) renderer.update(m.mesh, 0, m.pos);
     },
     draw() { for (const m of meshes) renderer.draw(m.mesh, model); },
     wristWorld: side => mpoint(model, glb.nodes[arms[side].hand].world.slice(12, 15))
@@ -1199,12 +1234,12 @@ function createCosmetics(renderer) {
         }
         if (hands === 'claws') renderer.draw(meshes.claw, compose(h.pos, h.quat));
       }
-      if (equipped.back === 'wings') {
+      if (equipped.back === 'wings' && !own) {
         const flap = Math.sin(time * 4) * 0.35 + 0.35;
         for (const side of [-1, 1])
           renderer.draw(meshes.wing, compose(at([side * 0.1, -0.12, 0.2]), qmul(q, qeuler(0, side > 0 ? -flap : Math.PI + flap, 0)), [1.5, 1.5, 1.5]));
       }
-      if (equipped.tail === 'tail') {
+      if (equipped.tail === 'tail' && !own) {
         let p = [0, -0.55, 0.14], bend = 0;
         for (let i = 0; i < 4; i++) {
           bend += Math.sin(time * 3 - i * 0.7) * 0.2;
@@ -1951,7 +1986,7 @@ function createNet(renderer, say, game) {
         for (const k of ['h', 'l', 'r']) o.at = { ...o.at, [k]: add(o.at[k], mul(sub(o.to[k], o.at[k]), 0.25)) };
         const { h, l, r } = o.at;
         renderer.draw(face, compose(h, [0, 0, 0, 1], [0.22, 0.2, 0.22]));
-        renderer.draw(fur, compose(add(h, [0, -0.35, 0]), [0, 0, 0, 1], [0.4, 0.45, 0.28]));
+        renderer.draw(fur, compose(add(h, [0, -0.48, 0]), [0, 0, 0, 1], [0.4, 0.72, 0.28]));
         for (const p of [l, r]) renderer.draw(fur, compose(p, [0, 0, 0, 1], [0.12, 0.12, 0.12]));
         if (o.to.n === 'Renny' || o.to.n === 'Solar') game.crown(o.to.n, add(h, [0, 0.19, 0]));
         if (o.to.v) game.showParty(o.to.v, h);
@@ -2051,7 +2086,7 @@ async function start() {
     band: cube([1, 0.82, 0.2]), vine: cube([0.22, 0.48, 0.14]), rock: cube([1, 0.45, 0.05])
   };
   const SIZE = { Egg: [0.35, 0.5, 0.35], Chest: [0.8, 0.45, 0.5], Fossil: [0.45, 0.14, 0.35], Key: [0.1, 0.4, 0.1] };
-  const dinos = spawnDinos(renderer, await loadGLB(GLB.raptor), await loadGLB(GLB.trike)), avatar = createAvatar(renderer, gorillaGlb);
+  const dinos = spawnDinos(renderer, await loadGLB(GLB.raptor), await loadGLB(GLB.trike)), avatar = createAvatar(renderer, gorillaGlb, false, true);
 
   // ---------- state ----------
   const save = {
@@ -3003,7 +3038,7 @@ async function start() {
     if (speed > MAX_SPEED) player.vel = mul(player.vel, MAX_SPEED / speed);
 
     // Body collision: one sphere below the head.
-    const drop = Math.max(0.2, input.head.pos[1] * 0.55);
+    const drop = Math.max(0.2, input.head.pos[1] * 0.4);
     const from = [head[0], head[1] - drop, head[2]];
     const want = add(from, mul(player.vel, dt));
     let at = from, normal = null;
@@ -3117,10 +3152,9 @@ async function start() {
     owner.draw(hands);
     net.draw();
     comfort.draw(headWorld(), player.inVR ? qmul(rigQ(), input.head.quat) : null);
-    renderer.tint(COLOURS[look.colour][1]); avatar.draw(); renderer.tint();
+    renderer.tint(COLOURS[look.colour][1]); avatar.draw(); renderer.tint(); // only your hands: your body is hidden from you
     const q = qmul(rigQ(), input.head.quat), f = qrot(q, [0, 0, -1]);
     cosmetics.draw(equipped, { head: headWorld(), yaw: Math.atan2(-f[0], -f[2]), hands: [0, 1].map(i => ({ pos: hands[i].shown, quat: hands[i].quat })) }, time, true);
-    dress({ head: headWorld(), yaw: Math.atan2(-f[0], -f[2]), hands: [0, 1].map(i => ({ pos: hands[i].shown, quat: hands[i].quat })) }, true);
     mannequin.draw();
     if (time < partyUntil) showParty(partyStyle(), headWorld());
     showBundles();
@@ -3161,9 +3195,14 @@ async function start() {
   function prepare() {
     const head = headWorld(), q = qmul(rigQ(), input.head.quat), f = qrot(q, [0, 0, -1]);
     ears = { pos: head, quat: q };
-    const held = i => { const q = [...hands[i].quat]; if (input.hands[i].grip || (!player.inVR && keys.has('KeyF'))) q.curl = 1; return q; };
-    avatar.pose(head, Math.atan2(-f[0], -f[2]), { pos: hands[0].shown, quat: held(0) }, { pos: hands[1].shown, quat: held(1) });
-    if (nearMirror(head)) reflection.pose(head, Math.atan2(-f[0], -f[2]), { pos: hands[0].shown, quat: hands[0].quat }, { pos: hands[1].shown, quat: hands[1].quat });
+    const held = i => {
+      const q = [...hands[i].quat];
+      if (player.inVR) q.curl = input.hands[i].fingers; else if (keys.has('KeyF')) q.curl = [1, 1, 1];
+      return q;
+    };
+    const floor = i => hands[i].anchor ? hands[i].normal : null;
+    avatar.pose(head, Math.atan2(-f[0], -f[2]), { pos: hands[0].shown, quat: held(0), normal: floor(0) }, { pos: hands[1].shown, quat: held(1), normal: floor(1) });
+    if (nearMirror(head)) reflection.pose(head, Math.atan2(-f[0], -f[2]), { pos: hands[0].shown, quat: held(0) }, { pos: hands[1].shown, quat: held(1) });
     wristSign.write(summary().split('\n'));
   }
 
@@ -3187,7 +3226,7 @@ async function start() {
     input.head.quat = qeuler(lookPitch, lookYaw, 0);
     const turn = qaxis([0, 1, 0], lookYaw);
     input.hands.forEach((h, i) => {
-      h.pos = add([0, 1.5, 0], qrot(input.head.quat, [i ? 0.32 : -0.32, -0.35, -0.5]));
+      h.pos = add([0, keys.has('KeyR') ? 0.95 : 1.5, 0], qrot(input.head.quat, [i ? 0.32 : -0.32, -0.35, -0.5]));
       h.quat = input.head.quat;
     });
     desktopMove = () => {
@@ -3265,6 +3304,9 @@ async function start() {
         if (ray) { const r = ray.transform.orientation; h.quat = [r.x, r.y, r.z, r.w]; }
         const pad = source.gamepad;
         h.grip = !!pad?.buttons[1]?.pressed;
+        // Fingers: thumb rests on a button or stick, index follows the trigger, last finger follows the grip.
+        const thumb = [3, 4, 5, 6].some(n => pad?.buttons[n]?.touched) ? 1 : 0, was = h.fingers?.[0] ?? 0;
+        h.fingers = [was + (thumb - was) * 0.35, pad?.buttons[0]?.value ?? 0, pad?.buttons[1]?.value ?? 0];
         h.stick = pad?.axes[2] || 0;
         h.menu = !!(pad?.buttons[4]?.pressed || pad?.buttons[5]?.pressed);
         if (hands[i].pulse && comfort.set.buzz) pad?.hapticActuators?.[0]?.pulse(hands[i].pulse, 40);
