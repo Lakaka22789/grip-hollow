@@ -932,6 +932,7 @@ M.avatar = (() => {
 // Puts the rigged gorilla on the player and bends its arms to reach the controllers.
 const { add, sub, mul, dot, len, norm, dist, qmul, qinv, qrot, qfromTo, qaxis, mpoint, mmul, mquat, compose } = M.math;
 
+const ARM_STRETCH = 1.35; // longer gorilla arms
 const SCALE = 0.25, EYES = [0, -0.05, 0.75]; // eye position in model units
 
 function createAvatar(renderer, glb, keepHead = false, handsOnly = false) {
@@ -946,6 +947,13 @@ function createAvatar(renderer, glb, keepHead = false, handsOnly = false) {
     a.rest = [a.upper, a.fore, a.hand].map(i => [...glb.nodes[i].r]);
     return a;
   };
+  if (!glb.longArms) { // stretch the forearm and hand joints once per model
+    for (const side of ['R', 'L']) for (const bone of ['Bone.005.', 'Bone.006.']) {
+      const n = glb.nodes[find(bone + side)];
+      if (n) n.t = n.t.map(v => v * ARM_STRETCH);
+    }
+    glb.longArms = true; glb.update();
+  }
   const arms = { R: arm('R'), L: arm('L') };
   for (const side of ['R', 'L']) fingers[side] = glb.nodes.map((n, i) => ({ n, i }))
     .filter(({ n }) => /^Bone\.0(0[7-9]|1[0-6])\./.test(n.name) && n.name.includes('.' + side) && !n.name.includes('end'))
@@ -2021,7 +2029,8 @@ const { createOwner } = M.owner;
 const { createNet } = M.net;
 const { createComfort } = M.comfort;
 
-const HAND = 0.07, BODY = 0.22, REACH = 1.5, MAX_SPEED = 9;
+const HAND = 0.07, BODY = 0.22, REACH = 1.9, MAX_SPEED = 9;
+const ARM = 1.35, BODY_DROP = 0.4; // hand reach multiplier; head to body-collision centre
 const canvas = document.getElementById('c'), button = document.getElementById('vr'), hud = document.getElementById('hud');
 const fail = e => { hud.textContent = 'ERROR: ' + (e.message || e); console.error(e); };
 
@@ -2104,7 +2113,7 @@ async function start() {
   const wristSign = createSign(renderer, 256, 256), boardSign = createSign(renderer, 512, 512);
   const standSigns = ITEMS.map(() => createSign(renderer, 256, 80));
   const mannequin = createAvatar(renderer, await loadGLB(GLB.gorilla), true);
-  const model = { head: add(world.display, [0, 1.05, 0]), yaw: -Math.PI * 0.7 };
+  const model = { head: add(world.display, [0, 0.62, 0]), yaw: -Math.PI * 0.7 };
   model.hands = [-1, 1].map(s => ({ pos: add(model.head, qrot(qaxis([0, 1, 0], model.yaw), [s * 0.42, -0.45, -0.15])), quat: qaxis([0, 1, 0], model.yaw) }));
   mannequin.pose(model.head, model.yaw, model.hands[0], model.hands[1]);
   const reflection = createAvatar(renderer, await loadGLB(GLB.gorilla), true);
@@ -2112,7 +2121,7 @@ async function start() {
   const showOffs = [];
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1, yaw = Math.PI + side * 0.45; // turned a little, so backs and tails show
-    const head = ground(side * 1.8, 32, 1.05);
+    const head = ground(side * 1.8, 32, 0.62);
     const look = { head, yaw, hands: [-1, 1].map(s => ({ pos: add(head, qrot(qaxis([0, 1, 0], yaw), [s * 0.42, -0.45, -0.15])), quat: qaxis([0, 1, 0], yaw) })) };
     const avatar = createAvatar(renderer, await loadGLB(GLB.gorilla), true);
     avatar.pose(head, yaw, look.hands[0], look.hands[1]);
@@ -2933,9 +2942,12 @@ async function start() {
 
   const vinePoint = (v, k) => add(v.top, qrot(qeuler(v.angle[0], 0, v.angle[1]), [0, -k, 0]));
 
+  // Push each hand further out from your shoulders, so your arms are longer.
+  const longArm = (p, head) => { const s = [head[0], head[1] - 0.2, head[2]]; return add(s, mul(sub(p, s), ARM)); };
+
   function updateHand(h, i, dt) {
     const src = input.hands[i], head = headWorld();
-    let target = toWorld(src.pos);
+    let target = longArm(toWorld(src.pos), head);
     const off = sub(target, head);
     if (len(off) > REACH) target = add(head, mul(off, REACH / len(off)));
     h.quat = qmul(rigQ(), src.quat);
@@ -3012,7 +3024,7 @@ async function start() {
     let push = [0, 0, 0], count = 0;
     if (player.inVR)
       hands.forEach((h, i) => { const c = updateHand(h, i, dt); if (c) { push = add(push, c); count++; } });
-    else hands.forEach((h, i) => { h.pos = h.shown = toWorld(input.hands[i].pos); h.quat = qmul(rigQ(), input.hands[i].quat); });
+    else hands.forEach((h, i) => { h.pos = h.shown = longArm(toWorld(input.hands[i].pos), headWorld()); h.quat = qmul(rigQ(), input.hands[i].quat); });
 
     if (count) player.vel = mul(push, 1 / count / dt);
     else player.vel[1] -= 9.81 * dt;
@@ -3038,7 +3050,7 @@ async function start() {
     if (speed > MAX_SPEED) player.vel = mul(player.vel, MAX_SPEED / speed);
 
     // Body collision: one sphere below the head.
-    const drop = Math.max(0.2, input.head.pos[1] * 0.4);
+    const drop = BODY_DROP; // matches the gorilla model, so its bottom rests on the floor
     const from = [head[0], head[1] - drop, head[2]];
     const want = add(from, mul(player.vel, dt));
     let at = from, normal = null;
