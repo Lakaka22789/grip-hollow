@@ -25,14 +25,6 @@
   #start p{font-size:15px;max-width:460px}
   #start button{font-size:16px;padding:9px 22px} #start #play{font-size:24px;padding:14px 56px;border-radius:12px}
   #play:disabled{opacity:.5;cursor:wait}
-  /* v2.0 look */
-  body{background:#04060d;color:#dffaff}
-  #help{background:#080d1af0;border-color:#35e8ff55;border-top-color:#35e8ff}
-  h1{color:#35e8ff} button{background:#35e8ff;color:#04060d} input,select{background:#04060d;border-color:#35e8ff66}
-  #start{background:repeating-linear-gradient(0deg,#35e8ff0d 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 60%,#2a0614ee,#02030a 75%)}
-  #start h2{font-family:ui-monospace,monospace;color:#eaffff;text-shadow:-4px 0 #ff2a55,4px 0 #35e8ff,0 0 40px #ff103088;animation:glitch 4s steps(1) infinite}
-  @keyframes glitch{92%{transform:translateX(-6px) skewX(8deg)}94%{transform:translateX(5px)}96%{transform:none}}
-  @media (prefers-reduced-motion:reduce){#start h2{animation:none}}
 </style>
 <script>
 // shows any uncaught error on screen, so it can be copied and fixed
@@ -62,13 +54,13 @@
 <body>
 <div id="start">
   <h2>APEFULL</h2>
-  <p>Year 2187. The jungle is a machine now, and something inside it is still hungry.<br>Stay out of the drone’s red light.</p>
+  <p>Swing through the jungle. Finish the missions. Escape.</p>
   <button id="play" disabled>Loading…</button>
   <button id="scares">Jump scares: full</button>
   <p><small>Contains jump scares, flashing lights, blood and monsters. Choose mild scares if you would rather.<br>In VR, clear some space around you, then press Enter VR.</small></p>
 </div>
 <div id="help">
-  <header><h1>APEFULL</h1><small>v2.0</small><button id="hide">Hide (H)</button></header>
+  <header><h1>APEFULL</h1><small>v1.0</small><button id="hide">Hide (H)</button></header>
   <p>Monkey name <input id="name" maxlength="16"></p>
   <details open><summary>How to play</summary>
     <p><b>VR:</b> push your hands against floors and walls to move. Swing and let go to leap. Right stick turns. To climb, touch a surface, hold grip and pull.</p>
@@ -172,6 +164,51 @@ const grain = (() => {
 
 // ---------- BUILDING BLOCKS ----------
 let colliders = [], doors = [], balls = [], flicker = null;
+// hand-painted surfaces drawn once in code; they are pale so each object's own colour shows through
+function paintTex(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, 256, 256);
+  const r = n => Math.random() * n, grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+  draw(g, r, grey);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = grey(Math.random() < 0.5 ? 60 : 255, 0.18); g.fillRect(r(256), r(256), 2, 2); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+const woodTex = paintTex((g, r, grey) => {   // planks with wavy grain and knots
+  for (let x = 0; x < 256; x += 64) {
+    g.fillStyle = grey(200 + r(55)); g.fillRect(x, 0, 64, 256);
+    g.strokeStyle = grey(110, 0.5); g.lineWidth = 2;
+    for (let i = 8; i < 60; i += 9) { g.beginPath(); g.moveTo(x + i, 0); g.bezierCurveTo(x + i + r(10) - 5, 80, x + i + r(10) - 5, 170, x + i, 256); g.stroke(); }
+    g.fillStyle = grey(90, 0.7); g.beginPath(); g.ellipse(x + 15 + r(34), r(256), 5, 11, 0, 0, 7); g.fill();
+    g.fillStyle = grey(60); g.fillRect(x, 0, 4, 256);
+  }
+});
+const stoneTex = paintTex((g, r, grey) => {   // blocks with dark gaps and cracks
+  for (let row = 0; row < 4; row++) for (let i = -1; i < 3; i++) {
+    const x = i * 128 + (row % 2) * 64, y = row * 64;
+    g.fillStyle = grey(185 + r(70)); g.fillRect(x + 3, y + 3, 122, 58);
+    g.fillStyle = grey(255, 0.5); g.fillRect(x + 3, y + 3, 122, 4);
+    g.strokeStyle = grey(80, 0.6); g.lineWidth = 2; g.beginPath(); g.moveTo(x + r(120), y); g.lineTo(x + r(120), y + 30); g.lineTo(x + r(120), y + 45); g.stroke();
+    g.fillStyle = grey(70); g.fillRect(x, y, 128, 3); g.fillRect(x, y, 3, 64);
+  }
+});
+const leafTex = paintTex((g, r, grey) => {   // layers of leaves, also used as grass
+  for (let i = 0; i < 650; i++) {
+    const x = r(256), y = r(256), a = r(6.3), v = 140 + r(115);
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+      g.fillStyle = grey(v); g.beginPath(); g.ellipse(x + dx, y + dy, 13, 5, a, 0, 7); g.fill();
+    }
+  }
+});
+// picks a surface from the colour: green is leafy, brown is wood, dull grey is stone
+function surfaceFor(color) {
+  const { h, s, l } = new THREE.Color(color).getHSL({}, THREE.SRGBColorSpace);
+  if (h > 0.2 && h < 0.45 && s > 0.2) return leafTex;
+  if (h > 0.02 && h < 0.13 && s > 0.2 && l < 0.55) return woodTex;
+  if (s < 0.22 && l > 0.2 && l < 0.65) return stoneTex;
+  return grain;
+}
 const mat = (color, glow = 0) => new THREE.MeshStandardMaterial(
   { color, roughness: 0.8, emissive: color, emissiveIntensity: glow });
 
@@ -182,8 +219,8 @@ function box(x, y, z, w, h, d, color, solid = true, glow = 0) {
     const uv = m.geometry.attributes.uv, size = [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
     for (let i = 0; i < uv.count; i++)
       uv.setXY(i, uv.getX(i) * size[i / 4 | 0][0] / 2, uv.getY(i) * size[i / 4 | 0][1] / 2);
-    m.material.map = grain;
-    if (!anyQuest) { m.material.bumpMap = grain; m.material.bumpScale = 1.5; }   // surfaces catch the light
+    m.material.map = surfaceFor(color);
+    if (!anyQuest) { m.material.bumpMap = m.material.map; m.material.bumpScale = 1.5; }   // surfaces catch the light
   }
   m.receiveShadow = true;
   m.userData.still = solid;
@@ -193,11 +230,11 @@ function box(x, y, z, w, h, d, color, solid = true, glow = 0) {
   return m;
 }
 
-function sign(lines, x, y, z, w, h, turn = 0, accent = '#35e8ff') {
+function sign(lines, x, y, z, w, h, turn = 0, accent = '#ffb547') {
   const c = document.createElement('canvas');
   c.width = 512; c.height = Math.round(512 * h / w);
   const g = c.getContext('2d');
-  g.fillStyle = '#070b16'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#1b1433'; g.fillRect(0, 0, c.width, c.height);
   g.strokeStyle = accent; g.lineWidth = 12; g.strokeRect(6, 6, c.width - 12, c.height - 12);
   g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((text, i) => {
@@ -359,7 +396,7 @@ function scenery(name) {
   // forest beyond the walls
   const spots = Array.from({ length: headset ? 60 : 130 }, () => { const a = Math.random() * 6.283, r = half * 1.45 + Math.random() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r;
     return [x, name === 'lobby' && z > 0 ? z + LOBBY_BACK - half : z, 1 + Math.random()]; });
-  if (!['bunker', 'football', 'footyroom', 'horrorroom', 'graveyard', 'volcano', 'sky', 'crypt', 'arctic', 'mall', 'store', 'alien', 'lobby', 'city'].includes(name)) {
+  if (!['bunker', 'football', 'footyroom', 'horrorroom', 'graveyard', 'volcano', 'sky', 'crypt', 'arctic', 'mall', 'store', 'alien', 'asylum', 'lobby', 'city'].includes(name)) {
     many(new THREE.CylinderGeometry(0.25, 0.45, 6, 5), 0x4a3424, spots.length, (o, i) => { const [x, z, k] = spots[i]; o.position.set(x, 3 * k, z); o.scale.setScalar(k); });
     for (const [y, w, c] of [[6, 2.6, 0x1f4a2a], [8, 2, 0x285c33], [9.8, 1.3, 0x32703c]])
       many(new THREE.ConeGeometry(w, 3.2, 7), c, spots.length, (o, i) => { const [x, z, k] = spots[i]; o.position.set(x, y * k, z); o.scale.setScalar(k); });
@@ -442,7 +479,7 @@ function extras(dt, head) {
   vignette.visible = vignette.material.opacity > 0.01;
 }
 // ---------- HORROR DIRECTOR ----------
-const DREAD = ['nest', 'alien', 'store', 'crypt', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'arctic', 'jungle'];
+const DREAD = ['bloodtemple', 'rootswamp', 'asylum', 'nest', 'alien', 'store', 'crypt', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'arctic', 'jungle'];
 let beat = 0, creak = 8, drone = 0, stepWait = 0, apparitionWait = 14, apparition = null;
 function dread(dt, time, head) {
   if (!DREAD.includes(area) || scare > 0) return;
@@ -494,57 +531,6 @@ function dread(dt, time, head) {
     apparition = { g, seen: 0, life: 9 };
   }
 }
-// ---------- FUTURE HORROR: hunter drone, glitching holograms, scan pulse ----------
-const HOLO = { lobby: ['ONE MONKEY IS MISSING', 'DO NOT TRUST THE MIRROR'], horror: ['SPECIMEN LOOSE', 'IT LEARNED YOUR NAME'], bunker: ['POWER FAILING', 'SEAL BROKEN'],
-  survival: ['NO RESCUE COMING', 'STAY IN THE LIGHT'], escape: ['EXIT DENIED', 'THEY ARE WATCHING'], other: ['SIGNAL LOST', 'DO NOT LOOK BACK'] };
-let future = null;
-function buildFuture(name) {
-  future = null;
-  const hunted = DREAD.includes(name);
-  if (!hunted && name !== 'lobby') return;
-  const high = Math.min(3, (ceiling[name] || 6) - 0.8), r = Math.min(14, areaSize[name] * 0.25);
-  const holos = (HOLO[name] || HOLO.other).map((text, i) => {
-    const c = Object.assign(document.createElement('canvas'), { width: 512, height: 96 }), g = c.getContext('2d');
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 38px monospace';
-    for (const [dx, col] of [[-4, '#ff2a55'], [4, '#35e8ff'], [0, '#eaffff']]) { g.fillStyle = col; g.fillText(text, 256 + dx, 48, 490); }
-    g.fillStyle = '#35e8ff55'; for (let y = 0; y < 96; y += 6) g.fillRect(0, y, 512, 2);
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.6), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    m.position.set(i ? r * 0.7 : -r * 0.7, high, i ? r * 0.4 : -r * 0.6); level.add(m); return m;
-  });
-  future = { holos, drone: null, seen: 0, cool: 0 };
-  if (!hunted) return;
-  const drone = new THREE.Group(), red = o => new THREE.MeshBasicMaterial({ color: 0xff1030, ...o });
-  drone.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ color: 0x15151c, metalness: 0.7, roughness: 0.3 })));
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), red({ fog: false })); eye.position.y = -0.24;
-  const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, high, 16, 1, true), red({ transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = -high / 2;
-  const spot = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.4, 32), red({ transparent: true, opacity: 0.8, side: THREE.DoubleSide })); spot.rotation.x = Math.PI / 2; spot.position.y = 0.04 - high;
-  drone.add(eye, beam, spot); drone.position.set(r, high, -r); level.add(drone);
-  Object.assign(future, { drone, beam, spot, r });
-}
-function updateFuture(dt, time, head) {
-  if (!future) return;
-  const t = time / 1000, calm = save.mild;
-  future.holos.forEach((m, i) => {
-    m.lookAt(head.x, m.position.y, head.z);
-    const glitch = !calm && Math.sin(t * 3.1 + i * 4) * Math.sin(t * 7.3) > 0.8;
-    m.scale.x = glitch ? 1.15 : 1; m.material.opacity = glitch ? 0.35 : 0.85;
-  });
-  const d = future.drone;
-  if (!d || scare > 0) return;
-  // it patrols in a slow loop, and drifts towards you
-  const goalX = Math.sin(t * 0.23) * future.r + head.x * 0.4, goalZ = Math.cos(t * 0.31) * future.r + head.z * 0.4;
-  const dx = goalX - d.position.x, dz = goalZ - d.position.z, step = Math.min(1, (calm ? 1.2 : 2) * dt / (Math.hypot(dx, dz) || 1));
-  d.position.x += dx * step; d.position.z += dz * step; d.children[0].rotation.y += dt * 2;
-  const lit = safe <= 0 && head.y < d.position.y && Math.hypot(head.x - d.position.x, head.z - d.position.z) < 1.4;
-  future.seen = lit ? future.seen + dt : 0;
-  future.beam.material.opacity = lit ? 0.32 : 0.13;
-  future.spot.scale.setScalar(lit ? 1 : 0.85 + Math.sin(t * 4) * 0.15);
-  if ((future.cool -= dt) <= 0 && lit) {
-    future.cool = 0.35; if (audio) tone(1400, 700, 0.15, calm ? 0.04 : 0.12, 'square');
-    if (future.seen > 1.5 && monsters.length) { hurt(calm ? 10 : 20, monsters[0]); future.seen = 0; say('The drone found you! Move!'); }
-  }
-}
 const to0 = (from, head) => new THREE.Vector3(head.x - from.x, 0, head.z - from.z).normalize();
 function updateScenery(dt, time) {
   if (!fx) return;
@@ -553,7 +539,6 @@ function updateScenery(dt, time) {
   footfalls(head);
   extras(dt, head);
   dread(dt, time, head);
-  updateFuture(dt, time, head);
   fx.sky.position.set(head.x, 0, head.z); fx.sky.material.map.offset.x += dt * 0.004;
   if (fx.day) {
     const t = (dayClock += dt) / 300 % 1, i = DAYSKY.findIndex(k => k[0] > t), a = DAYSKY[i - 1], b = DAYSKY[i], f = (t - a[0]) / (b[0] - a[0]);
@@ -588,9 +573,9 @@ function updateScenery(dt, time) {
 function atmosphere(sky, far, brightness) {
   scene.background = new THREE.Color(sky);
   scene.fog = new THREE.Fog(sky, 4, far);
-  hemi = new THREE.HemisphereLight(0xffffff, 0x443366, brightness); level.add(hemi);
+  hemi = new THREE.HemisphereLight(0xdfefff, 0x4a4030, brightness); level.add(hemi);
   base = { light: brightness, far };
-  sun = new THREE.DirectionalLight(0xfff0dd, brightness * 0.7);
+  sun = new THREE.DirectionalLight(0xffe2b0, brightness * 0.95);
   sun.position.set(3, 12, 5); level.add(sun);
   sun.castShadow = save.shadows;
   sun.shadow.mapSize.set(1024, 1024);
@@ -617,13 +602,75 @@ function ball(x, z, r, color) {
 
 // ---------- AREAS ----------
 const areas = {
+  flood() {
+    atmosphere(0x0b1a24, 55, 0.8);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshLambertMaterial({ color: 0x0d4a5c, transparent: true, opacity: 0.82 }));
+    sea.rotation.x = -Math.PI / 2; sea.position.y = -0.55; level.add(sea);
+    box(0, -0.25, 0, 18, 0.5, 18, 0x5a4030);
+    for (const x of [-8.6, 8.6]) for (const z of [-8.6, 0, 8.6]) box(x, 0.45, z, 0.35, 0.9, 0.35, 0x3a2a1e);
+    for (const [x, z, h] of [[-16, -12, 5], [15, -15, 7], [18, 9, 3], [-13, 17, 4], [2, -22, 6]]) box(x, h / 2 - 2, z, 4, h, 4, 0x2c3a40);
+    sign(['THE FLOODED DOCK', 'Do not fall in', 'Sharks bite'], 8, 2, -4, 3.2, 1.8, -Math.PI / 2);
+    door(0, -8.6, 0, 'MAP HALL', 'lobby', 0x2fb8c8);
+    Object.keys(BUNDLES).filter(id => BUNDLES[id].flood).forEach(bundleStand);
+    const grey = mat(0x5c6b76, 0.05);
+    const sharks = [[11.5, 0.55, 0], [13, -0.4, 2], [16, 0.3, 4], [20, -0.25, 1], [14.5, 0.45, 5]].map(([r, speed, start]) => {
+      const g = new THREE.Group(), add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, grey); m.position.set(x, y, z); g.add(m); return m; };
+      add(new THREE.SphereGeometry(0.5, 12, 8), 0, -0.2, 0).scale.set(0.8, 0.7, 2.8);
+      add(new THREE.ConeGeometry(0.35, 0.9, 4), 0, 0.4, 0).scale.x = 0.2;
+      const tail = add(new THREE.ConeGeometry(0.4, 0.9, 4), 0, 0, -1.55); tail.scale.x = 0.2; tail.rotation.x = -0.6;
+      level.add(g); return { g, r, speed, start, tail };
+    });
+    // ----- little details -----
+    const thing = (geo, color, x, y, z, glow = 0) => { const m = new THREE.Mesh(geo, mat(color, glow)); m.position.set(x, y, z); level.add(m); return m; };
+    for (const x of [-8.6, 8.6]) for (const z of [-8.6, 8.6]) {   // lanterns on the corner posts
+      thing(new THREE.SphereGeometry(0.16, 10, 8), 0xffc45a, x, 1.08, z, 1); halo(x, 1.08, z, 1.6, 0xffa632);
+    }
+    const floating = [[-11, 3], [10.5, -6], [-10, -10], [6, 11], [-4, 12], [12, 4]].map(([x, z], i) => {   // barrels and crates
+      const m = thing(i % 2 ? new THREE.BoxGeometry(0.8, 0.8, 0.8) : new THREE.CylinderGeometry(0.4, 0.4, 1, 12), i % 2 ? 0x8a6238 : 0x6b3b22, x, -0.45, z);
+      m.rotation.set(0.3 * i, i, i % 2 ? 0.2 : 1.4); return m;
+    });
+    const ducks = [[-9.8, 6], [-10.6, 7], [-9.9, 8]].map(([x, z]) => thing(new THREE.SphereGeometry(0.18, 10, 8), 0xffd21f, x, -0.45, z, 0.3));
+    thing(new THREE.CylinderGeometry(0.14, 0.18, 6, 8), 0x3a2a1e, 12, 1, 12).rotation.z = 0.25;   // sunken ship mast
+    thing(new THREE.BoxGeometry(2.4, 1.5, 0.05), 0x9a9484, 11.6, 2.4, 12).rotation.z = 0.25;      // torn sail
+    sign(['BANANA SHOP', 'closed: underwater'], -12, 0.1, -6, 3, 1, 0.9);
+    const bananas = [[-3, -11], [4, 10.5], [10, 1]].map(([x, z]) => { const m = thing(new THREE.TorusGeometry(0.22, 0.07, 6, 12, 2), 0xffe135, x, -0.45, z, 0.3); m.rotation.x = Math.PI / 2; return m; });
+    const jumper = new THREE.Group(); level.add(jumper);   // now and then one leaps out
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), mat(0x5c6b76, 0.05)); body.scale.set(0.8, 0.7, 2.8);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 4), body.material); fin.position.y = 0.4; fin.scale.x = 0.2;
+    jumper.add(body, fin);
+    const giant = thing(new THREE.CircleGeometry(1, 24), 0x02080c, 0, -0.5, 0);   // something huge under the water
+    giant.rotation.x = -Math.PI / 2; giant.scale.set(3, 9, 1);
+    lobbyAnim.push((dt, t) => {
+      [...floating, ...ducks, ...bananas].forEach((m, i) => { m.position.y = -0.45 + Math.sin(t * 1.4 + i) * 0.08; });
+      const leap = (t % 11) / 1.8, side = Math.floor(t / 11) * 2.4;
+      jumper.visible = leap < 1;
+      jumper.position.set(Math.cos(side) * 14 + (leap - 0.5) * 4, -0.8 + Math.sin(leap * Math.PI) * 3, Math.sin(side) * 14);
+      jumper.rotation.set((leap - 0.5) * 2, Math.PI / 2, 0, 'YXZ');
+      const a = t * 0.09;
+      giant.position.set(Math.cos(a) * 17, -0.45, Math.sin(a) * 17); giant.rotation.z = -a;
+    });
+    lobbyAnim.push((dt, t) => {
+      sea.position.y = -0.55 + Math.sin(t) * 0.05;
+      for (const k of sharks) {
+        const a = k.start + t * k.speed, way = Math.sign(k.speed);
+        k.g.position.set(Math.cos(a) * k.r, -0.55, Math.sin(a) * k.r);
+        k.g.rotation.y = way > 0 ? -a : Math.PI - a; k.tail.rotation.y = Math.sin(t * 6 + k.start) * 0.5;
+      }
+      const head = headPos();
+      if (head.y < 0.15) {   // fell in the water
+        rig.position.x -= head.x; rig.position.z += 4 - head.z; rig.position.y += 1.6 - head.y; velocity.set(0, 0, 0); walk.set(0, 0, 0);
+        tone(160, 45, 0.6, 0.35); say('A shark got you!');
+      }
+    });
+  },
   lobby() {
-    atmosphere(0x070d22, 80, 1.7);
-    room(44, 8, 0x26314d, 0x3a466a, LOBBY_BACK);
+    atmosphere(0x0b2a1e, 75, 1.5);
+    room(44, 8, 0x34521f, 0x1d3f24, LOBBY_BACK);
+    jungleCamp();
     [['TAG','tag',-9,0x2fa8ff],['HORROR','horror',-3,0xd9304f],['SURVIVAL','survival',3,0xff8a2a],['FOOTBALL','football',9,0x35c46a]]
       .forEach(([l,t,x,c]) => door(x, -21.9, 0, l, t, c));
     sign(['MISSIONS', 'Tag: play it, find 6 bananas', 'Horror: find 5 runes', 'Survival: floor is lava, 3 gems', 'Football: score 3 goals', 'Graveyard: save 5 lost souls'], 0, 4.9, -21.9, 6, 2.2);
-    for (let i = 0; i < 6; i++) box(4 + i * 1.4, 0.25 * (i + 1), 11, 1.3, 0.5 * (i + 1), 2, 0xffb547);
+    for (let i = 0; i < 6; i++) box(4 + i * 1.4, 0.25 * (i + 1), 11, 1.3, 0.5 * (i + 1), 2, 0x7d8a74);
     ball(2, 0, 0.25, 0xff5fa2);
     sign(['HAND COLOURS', 'Touch a ball'], -21.9, 2.2, -5, 3, 1, Math.PI / 2);
     COLOURS.forEach(([, colour], i) => {
@@ -667,10 +714,9 @@ const areas = {
     toggle.mesh.rotation.y = Math.PI / 2;
     stands.push({ pos: new THREE.Vector3(-21.75, 1.45, -3.35), touching: false, redraw: () => toggle.redraw(),
       press: () => { save.mirrorOff = !save.mirrorOff; applySave(); toggle.redraw(); tone(500, 900, 0.15, 0.2, 'sine'); say(save.mirrorOff ? 'Mirror off' : 'Mirror on'); } });
-    sign(['MONKEY SHOP', 'Touch an item'], 21.9, 3, 0, 4, 1.3, -Math.PI / 2);
-    sign(['NIGHTMARE MASKS', 'Touch one... if you dare'], 21.9, 3, 10.9, 4, 1.3, -Math.PI / 2, '#d9304f');
-    [...HATS.slice(0, 10), ...HATS.filter(h => h[0].endsWith('mask'))].forEach(([name, price], i) => {
-      const mask = i >= 10, z = mask ? 7 + (i - 10) * 1.3 : -5.85 + i * 1.3;
+    sign(['JUNGLE TRADING POST', 'Touch an item'], 21.9, 3, 0, 5, 1.3, -Math.PI / 2, '#d8ff4a');
+    JUNGLE_ITEMS.filter(h => slotOf(h[0]) !== 'back').forEach(([name, price], i) => {
+      const mask = name.endsWith('mask'), z = -5.6 + i * 1.6;
       box(20.5, 0.45, z, 0.55, 0.9, 0.55, 0x3b2f63);
       const m = hatMesh(name); m.position.set(20.5, HAT_MODELS[name] ? 1.1 : mask ? 1.3 : 1.15, z); level.add(m);
       if (HAT_MODELS[name]) m.scale.setScalar(1.3);
@@ -684,7 +730,7 @@ const areas = {
       const board = label(); board.mesh.position.set(20.8, 1.85, z); board.mesh.rotation.y = -Math.PI / 2;
       stands.push({ pos: m.position, name, price, touching: false, redraw: () => board.redraw() });
     });
-    box(-10, 2.5, 10, 1.5, 5, 1.5, 0x35c46a);
+    box(-10, 2.5, 10, 1.5, 5, 1.5, 0x6b4226); piece(new THREE.DodecahedronGeometry(2), mat(0x2c6b35), -10, 6, 10);
     door(-4, LOBBY_BACK - 0.1, Math.PI, 'BUNKER', 'bunker', 0x8a9a5a);
     door(2, LOBBY_BACK - 0.1, Math.PI, 'ESCAPE', 'escape', 0x55ff88);
     door(8, LOBBY_BACK - 0.1, Math.PI, 'GRAVEYARD', 'graveyard', 0x3f6b4a);
@@ -692,6 +738,8 @@ const areas = {
     door(-9.5, LOBBY_BACK - 0.1, Math.PI, 'ROBOT FACTORY', 'nest', 0xc0262f);
     door(-15, -21.9, 0, 'GIANT JUNGLE', 'jungle', 0x35c46a);
     door(15, -21.9, 0, 'VOLCANO', 'volcano', 0xff5a1a);
+    door(-20, LOBBY_BACK - 0.1, Math.PI, 'BLOOD TEMPLE', 'bloodtemple', 0xb0101c);
+    door(20, LOBBY_BACK - 0.1, Math.PI, 'ROOT SWAMP', 'rootswamp', 0x2f8f3a);
     door(15, LOBBY_BACK - 0.1, Math.PI, 'SKY ISLANDS', 'sky', 0x5fc8ff);
     door(-21.9, 5, Math.PI / 2, 'SHOPPING MALL', 'mall', 0xff5fa2);
     door(-21.9, 18, Math.PI / 2, 'TECH PARK', 'park', 0x46d05a);
@@ -711,9 +759,9 @@ const areas = {
     [['TOY STORE', 'store:TOYS', 0xff5fa2], ['SNACK STORE', 'store:SNACKS', 0xffcf3c], ['BANANA WORLD', 'store:BANANA WORLD', 0xffe135], ['ARCADE', 'store:ARCADE', 0x5fc8ff]]
       .forEach(([l, t, c], i) => door(21.9, 27 + i * 6, -Math.PI / 2, l, t, c));
     sign(['MAP HALL', 'A door to every map'], 0, 5.2, 20, 6, 1.8, Math.PI, '#55ff66');
-    sign(['TECH BACKBLINGS', 'Touch one to buy or wear'], 0, 3.5, 22, 3.6, 1.1, Math.PI, '#55ff66');
-    HATS.filter(h => slotOf(h[0]) === 'back').forEach(([name, price], i) => {
-      const x = [-10, -7.5, -5, 5, 7.5, 10][i], z = 22;
+    sign(['JUNGLE BACKBLINGS', 'Touch one to buy or wear'], 0, 3.5, 22, 3.6, 1.1, Math.PI, '#55ff66');
+    JUNGLE_ITEMS.filter(h => slotOf(h[0]) === 'back').forEach(([name, price], i) => {
+      const x = [-6, 6][i], z = 22;
       box(x, 0.45, z, 0.55, 0.9, 0.55, 0x3b2f63);
       const m = hatMesh(name); m.position.set(x, 1.3, z); m.rotation.y = Math.PI; level.add(m);
       const board = canvasPlane(1.6, 0.8, x, 2.15, z, (g, w, h) => {
@@ -728,8 +776,11 @@ const areas = {
     lobbyDetails();
     addWardrobe();
     lobbySecrets();
+    door(0, 36, Math.PI, 'THE ASYLUM', 'asylum', 0x8a0010);
+    bloodSign('DO NOT GO IN', 0, 4.1, 35.4, Math.PI);
+    waterFun();
     solarSystem(0, 12.5, -5);
-    Object.keys(BUNDLES).forEach(bundleStand);
+    Object.keys(BUNDLES).filter(id => !BUNDLES[id].flood).forEach(bundleStand);
     bats(6, 9, 7);
     fireflies(anyQuest ? 60 : 140);
   },
@@ -1317,6 +1368,60 @@ const areas = {
       if (boss && !stunShots && !rayGuns.length) stunShots = RAY_SHOTS;
     });
   },
+  asylum() {   // THE ASYLUM: a huge dark maze of wards
+    atmosphere(0x030305, 26, 0.55);
+    const N = 11, C = 11, H = 5, half = N * C / 2;
+    room(N * C, H, 0x2a2826, 0x3c403c);
+    box(0, H + 0.25, 0, N * C, 0.5, N * C, 0x121212, false);
+    let seed = 1347;   // the same maze for everyone in the room
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const at = i => (i - (N - 1) / 2) * C, open = new Set(), seen = new Set([0]), stack = [[0, 0]];
+    while (stack.length) {   // carve a path to every ward
+      const [x, z] = stack[stack.length - 1];
+      const next = [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !seen.has(a + b * N));
+      if (!next.length) { stack.pop(); continue; }
+      const [a, b] = next[rnd() * next.length | 0];
+      seen.add(a + b * N); stack.push([a, b]); open.add(`${Math.min(x, a)},${Math.min(z, b)},${x === a ? 'z' : 'x'}`);
+    }
+    const wall = (x, z, along) => {   // a wall with a doorway if the path goes through it, or now and then anyway
+      const through = open.has(`${x},${z},${along}`) || rnd() < 0.28;
+      for (const [off, len] of through ? [[-3.75, 3.5], [3.75, 3.5]] : [[0, C]]) {
+        if (along === 'x') box(at(x) + C / 2, H / 2, at(z) + off, 0.5, H, len, 0x4a524a);
+        else box(at(x) + off, H / 2, at(z) + C / 2, len, H, 0.5, 0x50493f);
+      }
+    };
+    for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
+      if (x < N - 1) wall(x, z, 'x');
+      if (z < N - 1) wall(x, z, 'z');
+      if (x === 5 && z === 5) continue;   // you wake up here
+      const cx = at(x) + 3, cz = at(z) - 3, r = rnd();
+      if (r < 0.3) {   // a rusty bed with a stain
+        box(cx, 0.45, cz, 1.1, 0.2, 2.2, 0x8a8578); box(cx, 0.2, cz, 1, 0.3, 2.1, 0x2b2420, false); box(cx, 0.57, cz + 0.3, 0.6, 0.03, 0.8, 0x4a0508, false);
+      } else if (r < 0.45) {   // red warning lamp
+        box(cx, 3.6, cz, 0.3, 0.3, 0.3, 0xff1010, false, 1); halo(cx, 3.6, cz, 3, 0xff1010);
+      } else if (r < 0.6) box(at(x), 0.012, at(z), 2 + rnd() * 2, 0.02, 1.5 + rnd(), 0x3a0306, false);
+    }
+    bloodSign('WAKE UP', 0, 2.6, -5.1, 0);
+    bloodSign('HE HEARS YOU', at(2), 2.6, at(3) - 5.1, 0);
+    bloodSign('DO NOT LOOK BACK', at(8), 2.6, at(7) - 5.1, 0);
+    bloodSign('NOBODY LEFT', at(3), 2.6, at(9) - 5.1, 0);
+    mission([[1, 1], [9, 1], [0, 6], [10, 7], [2, 10], [8, 9]].map(([x, z]) => [at(x), 1, at(z)]));
+    for (const [type, x, z] of [['stalker', 5, 1], ['stalker', 2, 8], ['crawler', 9, 4], ['crawler', 1, 4], ['brute', 8, 8]]) monster(type, at(x), at(z));
+    let dark = 25, out = 0, noise = 6, woke = false;
+    lobbyAnim.push(dt => {
+      if ((dark -= dt) <= 0) { dark = 25 + Math.random() * 25; out = 3.5; if (audio) tone(300, 30, 1, 0.3, 'square'); say('The lights went out...'); }
+      if (out > 0) { out -= dt; hemi.intensity *= 0.06; sun.intensity *= 0.06; }
+      if ((noise -= dt) <= 0 && audio) {
+        noise = 6 + Math.random() * 10; const quiet = save.mild ? 0.3 : 1, pick = Math.random();
+        if (pick < 0.34) tone(90, 30, 0.3, 0.5 * quiet, 'square');                 // a door slams
+        else if (pick < 0.67) [880, 990, 830].forEach((f, i) => setTimeout(() => tone(f, f * 0.9, 0.18, 0.08 * quiet, 'triangle'), i * 220));   // a giggle
+        else hiss(2.2, 0.14 * quiet, 3200);                                        // whispering
+      }
+      if (!woke && goal && got === goal) {
+        woke = true; safe = 4; monster('brute', 0, -50); monsters.at(-1).speed *= 1.6; say('IT IS AWAKE. Get back to the lobby door!');
+      }
+    });
+  },
   graveyard() {
     atmosphere(0x0b1226, 36, 1.1);
     room(40, 3.5, 0x26332a, 0x34343f);
@@ -1468,9 +1573,28 @@ const areas = {
     bats(5, 5, 3.6);
   },
   // ---------- THE BIG WORLDS ----------
+  bloodtemple() {
+    nightJungle(0x0c0203, 0x1a0f0c, 0x2a1210, 0xff2020);
+    for (let i = 0; i < 4; i++) box(0, 0.5 + i, -20, 14 - i * 3, 1, 10 - i * 2, i % 2 ? 0x4a3b36 : 0x3a2c28);
+    for (const x of [-9, 9]) for (const z of [-12, -28, 8]) { box(x, 1.5, z, 1, 3, 1, 0x4a3b36); flame(x, 3.4, z, 2); }
+    bloodSign('THE KING IS HUNGRY', 0, 3, -13, 0);
+    mission([[0, 4.8, -20], [-27, 1, -27], [27, 1, -27], [-27, 1, 26], [27, 1, 20]]);
+    jungleHunters();
+  },
+  rootswamp() {
+    nightJungle(0x010a06, 0x0b1a10, 0x0f3320, 0x7dff3a);
+    for (const [x, z, r] of [[-16, -12, 6], [15, 6, 5], [-14, 18, 4], [10, -24, 7]]) piece(new THREE.CircleGeometry(r, 24), unlit(0x06231a), x, 0.03, z).rotation.x = -Math.PI / 2;
+    const vines = new THREE.Group(); level.add(vines);
+    for (let i = 0; i < 40; i++) piece(new THREE.CylinderGeometry(0.04, 0.04, 3 + i % 3, 5), mat(0x2f5a28), (i * 29 % 60) - 30, 7, (i * 17 % 60) - 30, vines);
+    squash(vines);
+    bloodSign('DO NOT LOOK UP', 0, 3, -12, 0);
+    mission([[-16, 1, -12], [15, 1, 6], [10, 1, -24], [-28, 1, 28], [28, 1, -28]]);
+    jungleHunters();
+  },
   jungle() {
     atmosphere(0x040b09, 52, 0.6);   // deep night, thick mist
     room(130, 6, 0x1c2b18, 0x152218);
+    jungleBits(i => [i * 29 % 116 - 58, i * 41 % 118 - 59], 100, 0);
     const wood = 0x6b4226, trees = [];
     for (const x of [-46, -28, -10, 10, 28, 46]) for (const z of [-30, -10, 14, 32]) {
       trees.push([x, z]);
@@ -1736,6 +1860,45 @@ function updateCarts(dt) {
 }
 
 // ---------- PARTS FOR THE BIG WORLDS ----------
+// the jungle start room: trees, hanging vines, leaf canopy, campfire and fireflies
+// little jungle details: ferns, flowers, mushrooms, pebbles and butterflies (copies are cheap to draw)
+function jungleBits(spot, count, butterflies) {
+  const at = (o, i, y, size = 1) => { const [x, z] = spot(i); o.position.set(x, y, z); o.rotation.set(0, i * 2.4, 0); o.scale.setScalar(size * (0.8 + i % 3 * 0.2)); };
+  const n = headset ? Math.ceil(count / 2) : count;
+  const blade = new THREE.ConeGeometry(0.07, 0.6, 3).translate(0, 0.3, 0).rotateZ(0.8);
+  many(blade, 0x3f9a3a, n * 5, (o, i) => { at(o, i / 5 | 0, 0); o.rotation.y = i * 1.257; });   // ferns
+  [0xff5fa2, 0xffd23f, 0xff6a2a].forEach((colour, k) =>
+    many(new THREE.DodecahedronGeometry(0.09), colour, n, (o, i) => { at(o, i * 3 + k + 7, 0.14); o.position.x += 0.35; }));
+  many(new THREE.CylinderGeometry(0.035, 0.05, 0.18, 6), 0xf3ead2, n, (o, i) => at(o, i + 101, 0.09));
+  many(new THREE.SphereGeometry(0.13, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9362b, n, (o, i) => at(o, i + 101, 0.16));
+  many(new THREE.DodecahedronGeometry(0.16), 0x7d8a74, n, (o, i) => at(o, i + 211, 0.05));
+  for (let i = 0; i < butterflies; i++) {
+    const fly = new THREE.Group(); level.add(fly);
+    const wings = [-1, 1].map(k => piece(new THREE.CircleGeometry(0.09, 6).rotateX(-Math.PI / 2).translate(k * 0.09, 0, 0),
+      new THREE.MeshBasicMaterial({ color: [0x46e8ff, 0xffd23f, 0xff5fa2][i % 3], side: THREE.DoubleSide }), 0, 0, 0, fly));
+    const [x, z] = spot(i * 5 + 3);
+    lobbyAnim.push((dt, t) => {
+      fly.position.set(x + Math.sin(t * 0.7 + i) * 1.5, 1.3 + Math.sin(t * 2 + i) * 0.3, z + Math.cos(t * 0.5 + i) * 1.5);
+      wings.forEach((w, k) => { w.rotation.z = (k ? 1 : -1) * Math.sin(t * 14 + i) * 0.9; });
+    });
+  }
+}
+function jungleCamp() {
+  jungleBits(i => [(i % 2 ? 1 : -1) * (14 + i * 7 % 45 / 10), -20 + i * 13 % 66], 60, 8);
+  const leaf = [0x2c6b35, 0x3f8a3a, 0x1f5a2c];
+  const greens = new THREE.Group(); level.add(greens);
+  const clump = (x, y, z, r, i) => { const m = piece(new THREE.DodecahedronGeometry(r), mat(leaf[i % 3], 0.12), x, y, z, greens); m.scale.y = 0.55; };
+  [[-13, -13], [13, -13], [-13, 16], [13, 16], [-13, 36], [13, 36]].forEach(([x, z], i) => {
+    box(x, 3.5, z, 0.9, 7, 0.9, 0x6b4226); clump(x, 7, z, 2.6, i); clump(x + 1, 6.4, z + 0.8, 1.4, i + 1);
+  });
+  for (let i = 0; i < 70; i++) {   // round the edges, above the doors and signs
+    const side = i % 2 ? 1 : -1, z = -21 + i;
+    clump(side * 21.6, 7 + i % 3 * 0.3, z, 1.3, i);
+    if (i % 3 === 0) piece(new THREE.CylinderGeometry(0.04, 0.04, 2 + i % 4 * 0.5, 5), mat(0x3fae5a, 0.15), side * 21.3, 6 - i % 4 * 0.25, z, greens);
+  }
+  for (const [x, z] of [[-6, 2], [7, 14], [-7, 28], [6, 40]]) { box(x, 0.2, z, 1.4, 0.4, 0.5, 0x4a3226); flame(x, 0.8, z, 1.6); }
+  squash(greens);
+}
 // a little solar system floating over the lobby
 function solarSystem(x, y, z) {
   const system = new THREE.Group(); system.position.set(x, y, z); system.rotation.x = 0.25; level.add(system);
@@ -1870,6 +2033,57 @@ function treasure(id, label, x, y, z) {
   const m = piece(new THREE.IcosahedronGeometry(0.3), mat(0xffcf3c, 0.8), x, y, z); halo(0, 0, 0, 1.8, 0xffcf3c, m);
   lobbyAnim.push((dt, t) => { m.rotation.y = t * 2; if (m.visible && headPos().distanceTo(m.position) < 1) { m.visible = false; secret(id, label); } });
 }
+// ---------- WATER PARK in the Map Hall: boat ride, splash pool and water spout ----------
+function waterFun() {
+  const water = new THREE.MeshBasicMaterial({ color: 0x2fc4e8, transparent: true, opacity: 0.55, depthWrite: false });
+  const add = (geo, material, x, y, z, parent = level) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); parent.add(m); return m; };
+  const flat = (geo, x, y, z) => { const m = add(geo, water, x, y, z); m.rotation.x = -Math.PI / 2; return m; };
+  // boat ride: a round river with a boat to hop into
+  const RX = 10, RZ = 35, R = 5;
+  flat(new THREE.RingGeometry(R - 1.2, R + 1.2, 48), RX, 0.03, RZ);
+  const boat = new THREE.Group(); level.add(boat);
+  const wood = mat(0xd9772f, 0.2), white = mat(0xffffff, 0.3);
+  add(new THREE.BoxGeometry(1.3, 0.12, 2), wood, 0, 0.1, 0, boat);
+  for (const x of [-0.65, 0.65]) add(new THREE.BoxGeometry(0.1, 0.4, 2), wood, x, 0.3, 0, boat);
+  add(new THREE.ConeGeometry(0.65, 0.8, 4), wood, 0, 0.2, 1.35, boat).rotation.x = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), white, 0.55, 1.2, -0.8, boat);
+  add(new THREE.BoxGeometry(0.02, 0.45, 0.6), white, 0.55, 1.85, -0.5, boat);
+  sign(['BOAT RIDE', 'Walk into the boat'], RX, 3, RZ, 3, 1, Math.PI);
+  // splash pool with a water spout that throws you up
+  const PX = -10, PZ = 35;
+  flat(new THREE.CircleGeometry(6, 40), PX, 0.04, PZ);
+  add(new THREE.TorusGeometry(6, 0.18, 8, 48), white, PX, 0.12, PZ).rotation.x = Math.PI / 2;
+  const floats = [[-13, 33, 0xff5fa2], [-7.5, 37, 0xffd21f], [-12, 38.5, 0x55ff66]].map(([x, z, c]) => {
+    const m = add(new THREE.TorusGeometry(0.55, 0.2, 8, 20), mat(c, 0.3), x, 0.2, z); m.rotation.x = Math.PI / 2; return m;
+  });
+  jumpPad(PX, 0, PZ, 11);
+  const spout = add(new THREE.CylinderGeometry(0.25, 0.5, 3, 12, 1, true), water, PX, 1.5, PZ);
+  sign(['SPLASH POOL', 'Step on the spout'], PX, 3, PZ + 4, 3, 1, Math.PI);
+  let angle = Math.PI, riding = false, lap = 0, rest = 0, splash = 0;
+  lobbyAnim.push((dt, t) => {
+    const turn = dt * (riding ? 0.6 : 0.25);
+    angle += turn;
+    boat.position.set(RX + Math.cos(angle) * R, 0.02 + Math.sin(t * 2) * 0.03, RZ + Math.sin(angle) * R);
+    boat.rotation.y = -angle;
+    floats.forEach((m, i) => { m.position.y = 0.2 + Math.sin(t * 1.8 + i * 2) * 0.06; });
+    spout.scale.set(1, 0.85 + Math.sin(t * 7) * 0.15, 1);
+    const head = headPos(); rest -= dt;
+    if (!riding && rest <= 0 && head.y < 2.5 && Math.hypot(head.x - boat.position.x, head.z - boat.position.z) < 1.1) {
+      riding = true; lap = 0; say('All aboard! One lap'); tone(300, 600, 0.5, 0.2, 'square');
+    }
+    if (riding) {
+      lap += turn;
+      const off = lap >= Math.PI * 2, r = off ? R + 2.4 : R;   // step off outside the river
+      rig.position.x += RX + Math.cos(angle) * r - head.x; rig.position.z += RZ + Math.sin(angle) * r - head.z;
+      velocity.set(0, 0, 0); walk.set(0, 0, 0);
+      if (off) { riding = false; rest = 4; say('Ride over'); }
+    }
+    splash -= dt;
+    if (splash <= 0 && head.y < 2.2 && Math.hypot(head.x - PX, head.z - PZ) < 6 && Math.hypot(velocity.x + walk.x, velocity.z + walk.z) > 0.5) {
+      splash = 0.45; if (audio) hiss(0.25, 0.25, 1800);
+    }
+  });
+}
 function lobbySecrets() {
   sign([`Secrets ${save.secrets?.length || 0}/${SECRETS}`], -17.8, 2.3, LOBBY_BACK - 0.1, 2.4, 0.6, Math.PI, '#b06cff');
   // four stones: the order is written somewhere hidden
@@ -1933,7 +2147,9 @@ function canvasPlane(w, h, x, y, z, paint) {
 
 const unlit = color => new THREE.MeshBasicMaterial({ color });
 function piece(geo, material, x, y, z, parent = level) {
-  const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); parent.add(m); return m;
+  const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); parent.add(m);
+  if (geo.type === 'DodecahedronGeometry' && material.isMeshStandardMaterial) { material.map = leafTex; material.flatShading = true; }   // bushy tree tops
+  return m;
 }
 
 function batchBoxes() {
@@ -2044,7 +2260,7 @@ function invasion() {
     onBlast = on(-10, -4, 1.1) ? onBlast + dt : 0;
     if (onBlast > 3) { onBlast = -99; queueMicrotask(() => load('dino')); }
     // the first time you play, the ship blows up by itself
-    if (!save.boom && (renderer.xr.isPresenting || document.getElementById('start').classList.contains('gone')) && (first += dt) > 3) { first = -999; queueMicrotask(() => load('dino')); }
+    if (!save.boom && save.sawFlood && !flooding && (renderer.xr.isPresenting || document.getElementById('start').classList.contains('gone')) && (first += dt) > 3) { first = -999; queueMicrotask(() => load('dino')); }
     under = on(0, 0, 2.3) ? under + dt : 0;
     const left = Math.ceil(5 - under);
     if (under > 0 && left > 0 && left !== shown) { say(`Portal opening... ${left}`); tone(200 + (5 - left) * 120, 900, 0.3, 0.08, 'sine'); }
@@ -2084,7 +2300,6 @@ function crystalHunt() {
 }
 
 function lobbyDetails() {
-  invasion();
   // giant title above the mission doors
   canvasPlane(10, 1.9, 0, 6.95, -21.85, (g, w, h) => {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -2092,7 +2307,7 @@ function lobbyDetails() {
     const fill = g.createLinearGradient(0, 0, 0, h * 0.75);
     fill.addColorStop(0, '#fff3a0'); fill.addColorStop(1, '#ff8a2a');
     g.strokeText('APEFULL', w / 2, h * 0.42, w - 40); g.fillStyle = fill; g.fillText('APEFULL', w / 2, h * 0.42, w - 40);
-    g.font = '700 36px system-ui'; g.fillStyle = '#f3ecff'; g.fillText('FUTURE BASE', w / 2, h * 0.86);
+    g.font = '700 36px system-ui'; g.fillStyle = '#f3ecff'; g.fillText('JUNGLE CAMP', w / 2, h * 0.86);
   });
 
   // stepping stones from spawn to each mission door
@@ -2100,7 +2315,7 @@ function lobbyDetails() {
   for (let z = 3; z > -14; z -= 1.1) stones.push([0, z]);
   for (let z = 6; z < LOBBY_BACK - 2; z += 1.1) stones.push([0, z]);   // the path to the Map Hall
   for (const x of [-9, -3, 3, 9]) for (let i = 1; i <= 8; i++) stones.push([x * i / 8, -14 - 6.6 * i / 8]);
-  many(new THREE.CylinderGeometry(0.42, 0.46, 0.04, 7), 0x9a93b8, stones.length, (o, i) => {
+  many(new THREE.CylinderGeometry(0.42, 0.46, 0.04, 7), 0x7d8a74, stones.length, (o, i) => {
     const [x, z] = stones[i];
     o.position.set(x + Math.sin(i * 7) * 0.12, 0.02, z); o.rotation.y = i; o.scale.setScalar(0.85 + (i % 3) * 0.12);
   });
@@ -2670,7 +2885,7 @@ hud.position.set(0, -0.3, -0.8); hud.renderOrder = 9; camera.add(hud);
 let hudShown = '';
 function drawHud() {
   const g = hudCanvas.getContext('2d');
-  const task = { owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Walk into a door to vote for a map', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
+  const task = { bloodtemple: `Steal the idols ${got}/5`, rootswamp: `Find the lost totems ${got}/5`, owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Walk into a door to vote for a map', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
     mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', jurassic: `Find data chips ${got}/6`, city: 'Neon City: follow the signs', park: 'Tech Park: follow the signs', nest: got < 4 ? `Free the aliens ${got}/4` : 'All aliens free!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
   let goalCost = 0;
   try { goalCost = ogCost(); } catch {}   // prices not loaded yet
@@ -2681,7 +2896,7 @@ function drawHud() {
   g.textAlign = 'center'; g.fillStyle = '#ffb547'; g.font = 'bold 30px system-ui';
   g.fillText(noteTime > 0 ? note : task, 256, 40, 490);
   g.fillStyle = '#f3ecff'; g.font = '26px system-ui'; g.fillText(`Monkey coins: ${save.coins}`, 256, 70);
-  try {   // thin bar: how close you are to the OG bundle
+  try {   // thin bar: how close you are to the Jaguar bundle
     const cost = ogCost();
     if (cost) { g.fillStyle = '#ffffff33'; g.fillRect(106, 82, 300, 7); g.fillStyle = '#ffcf3c'; g.fillRect(106, 82, 300 * Math.min(1, save.coins / cost), 7); }
   } catch {}   // prices not loaded yet
@@ -3034,6 +3249,10 @@ function monsterVoice(m, dt, gap, hunting) {
   const spotted = hunting && !m.wasHunting; m.wasHunting = hunting;
   if (!audio || save.mild || gap > 18) return;
   const near = 1 - gap / 18;
+  if (m.robot) {
+    if ((m.growlIn = (m.growlIn ?? 0) - dt) <= 0) { m.growlIn = 0.25 + gap / 30; tone(1500, 1500, 0.08, 0.14 * near, 'square'); hiss(0.1, 0.2 * near, 500); }
+    return;
+  }
   if (spotted && (m.shriekAt || 0) < clockT) {
     m.shriekAt = clockT + 6;
     tone(1100, 260, 0.7, 0.16 * near, 'sawtooth'); tone(1190, 230, 0.8, 0.12 * near, 'square'); hiss(0.6, 0.25 * near, 3200);
@@ -3288,7 +3507,23 @@ function creepyAlien(g, legs) {
   piece(new THREE.SphereGeometry(0.11, 10, 8), black, 0, 1.63, 0.31, g).scale.set(1.3, 0.8, 0.4);
   for (let i = -2; i <= 2; i++) piece(new THREE.ConeGeometry(0.016, 0.08, 4), bone, i * 0.05, 1.67, 0.36, g).rotation.x = Math.PI;
 }
+const ROBOT_MAPS = ['city', 'park', 'nest', 'jurassic', 'alien'];
+function robot(g, legs) {
+  const steel = mat(0x8c97a8, 0.05), dark = mat(0x222733), red = new THREE.MeshBasicMaterial({ color: 0xff1020, fog: false });
+  const add = (parent, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); parent.add(o); return o; };
+  add(g, 0.7, 0.8, 0.45, steel, 0, 1.35, 0); add(g, 0.22, 0.22, 0.05, red, 0, 1.45, 0.24); add(g, 0.45, 0.2, 0.35, dark, 0, 0.88, 0);
+  add(g, 0.5, 0.36, 0.42, steel, 0, 2, 0); add(g, 0.4, 0.09, 0.05, red, 0, 2.02, 0.22); add(g, 0.04, 0.3, 0.04, dark, 0.18, 2.3, 0);
+  for (const [s, y, len] of [[-0.18, 0.85, 0.85], [0.18, 0.85, 0.85], [0.47, 1.65, 0.8], [-0.47, 1.65, 0.8]]) {   // legs, then arms
+    const limb = new THREE.Group(); limb.position.set(s, y, 0); g.add(limb); legs.push(limb);
+    add(limb, 0.17, len, 0.19, dark, 0, -len / 2, 0); add(limb, 0.21, 0.14, 0.3, steel, 0, -len + 0.07, 0.05);
+  }
+}
 function monster(type, x, z, place = area) {
+  if (ROBOT_MAPS.includes(area) && place === area && (x || z)) {   // one fast robot, instead of the monsters
+    if (monsters.some(m => m.robot) && !mini) return;
+    const g = new THREE.Group(), legs = []; robot(g, legs); g.position.set(x, 0, z); level.add(g);
+    return void monsters.push({ g, legs, robot: true, type: 'robot', kind: { weak: 'light', smart: true }, speed: 6, scare: 'robot', home: V().set(x, 0, z), goal: V().set(x, 0, z), wait: 0 });
+  }
   const kind = VARIANTS[place] || VARIANTS.horror;
   const g = new THREE.Group(), legs = [];
   const [skin, h, speed] = { stalker: [0x0b0b0f, 2.1, 2.3], crawler: [0x3d1414, 0.6, 2.8], brute: [0x2c3a24, 1.6, 1.7] }[type];
@@ -3317,6 +3552,12 @@ function monster(type, x, z, place = area) {
     g.scale.setScalar(area === 'lobby' ? 0.5 : 1); g.position.set(x, 0, z); level.add(g);
     return void monsters.push({ g, legs, type, kind, speed: speed * kind.fast * MONSTER_SPEED, scare: 'gravekeeper', home: V().set(x, 0, z), goal: V().set(x, 0, z), wait: 0 });
   }
+  if ((place === 'bloodtemple' || place === 'rootswamp') && type === 'brute') {
+    monkeyBeast(g, legs);
+    squash(g).traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.scale.setScalar(1.6); g.position.set(x, 0, z); level.add(g);
+    return void monsters.push({ g, legs, type, kind, speed: speed * kind.fast * MONSTER_SPEED, scare: 'brute', home: V().set(x, 0, z), goal: V().set(x, 0, z), wait: 0 });
+  }
   const pale = place === 'escape' && type === 'brute';
   if (pale) reacher(g, legs); else if (look) gorilla(g, legs, look); else if (type === 'stalker') (place === 'bunker' ? hooded : slasher)(g, legs); else creature(g, legs, type, kind, tint);
   squash(g).traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -3333,12 +3574,12 @@ function moveMonsters(dt, time) {
   const head = headPos(), look = camera.getWorldDirection(V());
   for (const m of monsters) {
     const p = m.g.position, flies = area === 'survival', eye = p.clone().setY((m.fly || 0) + 1), gap = eye.distanceTo(head), view = safe <= 0 && sees(eye, head);
-    const chase = area === 'lobby' ? m.speed : renderer.xr.isPresenting ? VR_CHASE : WALK_SPEED * 0.9;
+    const chase = area === 'lobby' ? m.speed : m.robot ? (renderer.xr.isPresenting ? VR_CHASE * 1.25 : WALK_SPEED * 1.2) : renderer.xr.isPresenting ? VR_CHASE : WALK_SPEED * 0.9;
     let speed = (area === 'lobby' ? m.speed : WALK_SPEED * 0.3);
     // stunned: it shakes on the spot and cannot catch you
     if (m.stun > 0) { m.stun -= dt; m.g.rotation.z = m.stun > 0 ? Math.sin(time / 30) * 0.08 : 0; continue; }
     // brute hunts by noise, the others by sight
-    const hunting = safe <= 0 && (flies || area === 'store' || (m.type === 'brute' ? velocity.length() > 2 && gap < 20 || view && gap < (m.kind.sight || 5) : view && gap < 14));
+    const hunting = safe <= 0 && (m.robot || flies || area === 'store' || (m.type === 'brute' ? velocity.length() > 2 && gap < 20 || view && gap < (m.kind.sight || 5) : view && gap < 14));
     if (hunting) { m.goal.copy(head); if (m.kind.smart) m.goal.addScaledVector(velocity, 0.8); m.wait = 3; speed = chase; m.last = head.clone(); m.search = 3; m.lost = 0; }
     else if (m.search > 0 && ((m.wait -= dt) < 0 || Math.hypot(p.x - m.goal.x, p.z - m.goal.z) < 0.5)) {
       m.search--; m.wait = 3; m.goal.set(m.last.x + (Math.random() - 0.5) * 7, 0, m.last.z + (Math.random() - 0.5) * 7);   // search nearby
@@ -3362,6 +3603,8 @@ function moveMonsters(dt, time) {
     if (m.kind.weak === 'light' && torch.intensity > 5 && gap < 9 && look.dot(eye.clone().sub(head).normalize()) > 0.85) speed *= 0.35;
     if (m.kind.weak === 'still' && velocity.length() < 0.3 && gap > 5 && m.search <= 0) speed *= 0.3;
     speed = Math.min(speed, chase);   // never faster than you, even when lunging
+    if (m.dodge > 0) { m.dodge -= dt; dir.applyAxisAngle(THREE.Object3D.DEFAULT_UP, m.side); }
+    const from = p.clone();
     // small steps, so a fast monster can't skip through walls
     const steps = Math.ceil(speed * dt / 0.2) || 1;
     for (let i = 0; i < steps; i++) {
@@ -3369,6 +3612,7 @@ function moveMonsters(dt, time) {
       if (flies) continue;
       const body = p.clone().setY(1); collide(body, 0.6); p.x = body.x; p.z = body.z;
     }
+    if (m.robot && hunting && !(m.dodge > 0) && p.distanceTo(from) < speed * dt * 0.5) { m.dodge = 0.7; m.side = m.side > 0 ? -1.5 : 1.5; }
     const want = Math.atan2(dir.x, dir.z);
     m.yaw ??= want;
     m.yaw += Math.atan2(Math.sin(want - m.yaw), Math.cos(want - m.yaw)) * Math.min(1, 9 * dt);
@@ -3420,6 +3664,8 @@ let audio;
 addEventListener('pointerdown', () => { audio ||= new AudioContext(); audio.resume(); });
 // ---------- ONE JUMPSCARE PER MONSTER ----------
 const SCARES = {
+  robot: { sounds: [[1800, 1800, 0.3, 0.3, 'square'], [200, 40, 1.2, 0.6, 'sawtooth']],
+    move: t => [Math.sin(t * 80) * 0.04, 0, -2 * Math.max(0, 1 - t * 4), 0] },
   gravekeeper: { sounds: [[110, 22, 1.4, 0.7, 'sawtooth'], [55, 18, 1.4, 0.6, 'square'], [900, 120, 0.8, 0.25, 'sawtooth']],
     move: t => [Math.sin(t * 60) * 0.04, 0.5 * Math.max(0, 1 - t * 3), -1.5 * Math.max(0, 1 - t * 4), Math.sin(t * 25) * 0.1] },   // looms down over you
   // sounds are [from Hz, to Hz, seconds, volume, wave]; move gets t from 0 to 1 and returns [x, y, z, roll]
@@ -3473,16 +3719,16 @@ function caught(m) {
 }
 
 const BUNDLES = {
-  'Space bundle': { items: ['Space helmet', 'Laser visor', 'Plasma gloves', 'Rocket pack backbling'], price: 850, z: 6, text: 'Helmet + Visor + Gloves + Rocket pack' },
-  'OG bundle': { items: ['Crown', 'Skull mask', 'Gold gloves'], price: 1000, z: 0.25, text: 'Crown + Skull + Gold gloves' },
-  'Renny bundle': { items: ['Crown', 'Pink gloves', 'Disco glasses'], price: 1000, z: -8, text: 'Crown + Pink gloves + Disco glasses' },
-  // the crest is last of the two hats, so it is the one you wear; the T-rex hat is yours to swap to
-  'Future bundle': { items: ['Drone hat', 'Antenna crest', 'Cyber gloves', 'Holo glasses', 'Circuit tee', 'Jet thruster backbling'], price: 750, z: -12, text: 'Hats + Gloves + Glasses + Tee + Tail' },
-  'Solar bundle': { items: ['Moon hat', 'Star glasses', 'Galaxy gloves'], price: 700, z: 10, text: 'Moon hat + Star glasses + Galaxy gloves' },
+  'Diver bundle': { items: ['Diver mask', 'Flipper gloves', 'Life ring backbling'], price: 350, x: -7, z: -2, flood: true, text: 'Mask + Flippers + Life ring' },
+  'Shark bundle': { items: ['Shark fin hat', 'Flipper gloves', 'Shark tail backbling'], price: 550, x: -7, z: 3, flood: true, text: 'Fin + Flippers + Shark tail' },
+  'Jaguar bundle': { items: ['Jaguar mask', 'Vine gloves', 'Monkey tail backbling'], price: 550, z: -12, text: 'Jaguar + Vines + Tail' },
+  'Parrot bundle': { items: ['Toucan hat', 'Frog shades', 'Parrot wings backbling'], price: 650, z: -7, text: 'Toucan + Frog + Wings' },
+  'Tiki bundle': { items: ['Leaf crown', 'Tiki mask', 'Firefly gloves'], price: 600, z: 6, text: 'Crown + Tiki + Fireflies' },
+  'Tiger bundle': { items: ['Tiger hat', 'Vine gloves'], price: 350, z: 10.5, text: 'Tiger hat + Vine gloves' },
 };
 // you only pay for what you don't own yet, up to the bundle price
 const bundleCost = id => Math.min(BUNDLES[id].price, BUNDLES[id].items.filter(n => !save.hats.includes(n)).reduce((sum, n) => sum + HATS.find(h => h[0] === n)[1], 0));
-const ogCost = () => bundleCost('OG bundle');
+const ogCost = () => bundleCost('Jaguar bundle');
 function buyBundle(id) {
   const cost = bundleCost(id);
   if (save.coins < cost) return say(`Need ${cost - save.coins} more coins`);
@@ -3493,7 +3739,7 @@ function buyBundle(id) {
   stands.forEach(s => s.redraw());
 }
 function bundleStand(id) {
-  const { items, z, text } = BUNDLES[id], x = -20.5;
+  const { items, z, text, x = -20.5 } = BUNDLES[id];
   const gloves = items.find(n => slotOf(n) === 'gloves');
   box(x, 0.15, z, 0.9, 0.3, 0.9, 0x3a2a55);
   halo(x - 0.6, 1.2, z, 2.4, 0xffcf3c);   // behind the model, so it doesn't wash it out
@@ -3503,7 +3749,9 @@ function bundleStand(id) {
   for (const [name, geo] of Object.entries(shapes)) if (name !== 'Body') part3d(geo.clone(), partMat(name));
   const skinOf = tris => { const g = bodyGeo.clone(); g.setIndex(tris); return g; };
   part3d(skinOf([...bodyGeo.index.array, ...armTris[0].upper, ...armTris[1].upper]), bodyFur);
-  part3d(skinOf([...armTris[0].hand, ...armTris[1].hand]), gloves ? gloveMat(gloves) : skinMat);
+  const handGeo = skinOf([...armTris[0].hand, ...armTris[1].hand]);
+  handGeo.deleteAttribute('color');   // the other skin parts have none, and merged parts must match
+  part3d(handGeo, gloves ? gloveMat(gloves) : skinMat);
   const feet = new THREE.Box3().setFromObject(model).min.y;
   for (const name of items.filter(n => n !== gloves && n !== 'Drone hat' && n !== 'Orange crown')) { const item = hatMesh(name); if (slotOf(name) !== 'shirt') item.position.set(...mountAt(name)); model.add(item); }
   squash(model).scale.setScalar(1.2);
@@ -3528,7 +3776,7 @@ function buy(name) {       // buys it if you need to, then puts it on
     save.coins -= price; save.hats.push(name); buzz(0.8, 150); tone(700, 1400, 0.3, 0.2, 'square');
   }
   save[slotOf(name)] = name; applySave(); dress(); say(owned ? `Wearing ${name}` : `Bought ${name}!`);
-  if (area === 'lobby') stands.find(s => s.name === name)?.redraw();
+  if (area === 'lobby' || area === 'flood') stands.find(s => s.name === name)?.redraw();
 }
 const HATS = [['Party hat', 30, 0xff5fa2], ['Horns', 60, 0xd9304f], ['Crown', 400, 0xffcf3c], ['Halo', 150, 0xfff3a0], ['Shades', 80, 0x111111],
   ['Purple hat', 80, 0x8a3fd1], ['Cyan hat', 80, 0x00c8e0], ['Football cap', 150, 0xffffff], ['Basketball cap', 150, 0xe8761a], ['Disco ball cap', 400, 0xc8d0ff],
@@ -3549,6 +3797,11 @@ const HATS = [['Party hat', 30, 0xff5fa2], ['Horns', 60, 0xd9304f], ['Crown', 40
 const mountAt = name => slotOf(name) === 'back' ? [0, -0.45, 0.37] : slotOf(name) === 'glasses' ? [0, 0.115, -0.015] : [0, 0.17, 0.02];
 const slotOf = name => name.endsWith(' backbling') ? 'back' : /specs|glasses|shades|visor|mask/i.test(name) ? 'glasses' : name.endsWith('gloves') ? 'gloves' : name.endsWith(' tee') ? 'shirt' : 'hat';
 // things bought for earlier seasons become the tech ones, so nobody loses coins
+HATS.push(['Shark fin hat', 200, 0x6d7f8c], ['Diver mask', 150, 0xffd21f], ['Flipper gloves', 120, 0x12b5a5], ['Life ring backbling', 180, 0xff5a36], ['Shark tail backbling', 350, 0x6d7f8c]);
+const JUNGLE_ITEMS = [['Leaf crown', 150, 0x3fae4a], ['Toucan hat', 220, 0x15121c], ['Tiger hat', 250, 0xff8c1a], ['Jaguar mask', 300, 0xe0a83a],
+  ['Tiki mask', 260, 0x8a5a2b], ['Frog shades', 180, 0x6fdc3a], ['Vine gloves', 200, 0x2f7a2f], ['Firefly gloves', 350, 0xd8ff4a],
+  ['Parrot wings backbling', 400, 0xe0262f], ['Monkey tail backbling', 200, 0x7a4a2a]];
+HATS.push(...JUNGLE_ITEMS);
 const SWAPPED = {
   'Raptor mask': 'Robot mask',
   'Dino crest': 'Antenna crest',
@@ -3584,7 +3837,7 @@ const TABS = [['hat', 'Hats'], ['glasses', 'Face'], ['gloves', 'Gloves'], ['shir
 const WARDROBE_SET = HATS.slice(0, 10).map(h => h[0]);   // the lobby stands and wardrobe keep the first ten
 const gloveMats = {};
 function gloveMat(name) {
-  const c = HATS.find(h => h[0] === name)[2], shine = name === 'Gold gloves', glow = name === 'Neon gloves' || name === 'Lava gloves' || name === 'Ghost gloves' || name === 'Galaxy gloves';
+  const c = HATS.find(h => h[0] === name)[2], shine = name === 'Gold gloves', glow = name === 'Neon gloves' || name === 'Lava gloves' || name === 'Ghost gloves' || name === 'Firefly gloves' || name === 'Galaxy gloves';
   return gloveMats[name] ||= new THREE.MeshStandardMaterial({ color: c, metalness: shine ? 0.7 : 0.1, roughness: shine ? 0.25 : 0.55,
     emissive: c, emissiveIntensity: glow ? 0.55 : 0.08 });
 }
@@ -3718,7 +3971,42 @@ function buildHat(name) {
   const bit = (geo, colour, x, y, z) => part(g, geo, colour, x, y, z);
   const rim = (x, colour, sides) => bit(new THREE.TorusGeometry(0.045, 0.009, 6, sides), colour, x, -0.15, -0.21);
   const bridge = colour => bit(new THREE.BoxGeometry(0.035, 0.01, 0.01), colour, 0, -0.14, -0.21);
+  if (name === 'Parrot wings backbling') {
+    for (const k of [-1, 1]) [c, 0xffcf3c, 0x1f6fe0].forEach((col, i) => { bit(new THREE.BoxGeometry(0.3 - i * 0.05, 0.07, 0.02), col, k * (0.19 - i * 0.02), 0.1 - i * 0.075, 0.02).rotation.z = k * (0.5 - i * 0.15); });
+    return g;
+  }
+  if (name === 'Monkey tail backbling') { bit(new THREE.TorusGeometry(0.14, 0.035, 8, 20, 4.6), c, 0, -0.1, 0.08).rotation.y = Math.PI / 2; return g; }
   if (slotOf(name) === 'back') return backModel(g, name, c, bit);
+  if (name === 'Leaf crown') {
+    bit(new THREE.TorusGeometry(0.13, 0.018, 6, 20), 0x6b4226, 0, 0.02, 0).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 9; i++) bit(new THREE.ConeGeometry(0.035, 0.12, 4), i % 3 ? c : 0xff5fa2, Math.cos(i * 0.7) * 0.13, 0.08, Math.sin(i * 0.7) * 0.13);
+    return g;
+  }
+  if (name === 'Toucan hat' || name === 'Tiger hat') {
+    bit(new THREE.SphereGeometry(0.14, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0, 0);
+    for (const x of [-0.06, 0.06]) bit(new THREE.SphereGeometry(0.025, 8, 6), 0xffffff, x, 0.08, -0.11);
+    if (name === 'Toucan hat') bit(new THREE.ConeGeometry(0.05, 0.22, 10), 0xffa51a, 0, 0.04, -0.21).rotation.x = -Math.PI / 2;
+    else { for (const x of [-0.09, 0.09]) bit(new THREE.ConeGeometry(0.045, 0.08, 4), c, x, 0.14, 0);
+      for (const x of [-0.05, 0, 0.05]) bit(new THREE.BoxGeometry(0.015, 0.012, 0.2), 0x15121c, x, 0.135, 0); }
+    return g;
+  }
+  if (name === 'Jaguar mask' || name === 'Tiki mask') {
+    const tiki = name === 'Tiki mask';
+    bit(tiki ? new THREE.BoxGeometry(0.2, 0.27, 0.03) : new THREE.SphereGeometry(0.13, 16, 12), c, 0, -0.16, -0.2).scale.z = tiki ? 1 : 0.3;
+    for (const x of [-0.045, 0.045]) bit(new THREE.SphereGeometry(0.022, 8, 6), tiki ? 0xff3a1a : 0x7dff3a, x, -0.13, -0.245);
+    bit(new THREE.BoxGeometry(0.09, 0.025, 0.02), 0x15121c, 0, -0.23, -0.24);
+    for (const x of [-0.08, 0, 0.08]) bit(new THREE.ConeGeometry(0.025, 0.09, 4), tiki ? 0x2f8f4e : 0x15121c, x, -0.02, -0.2);
+    return g;
+  }
+  if (name === 'Frog shades') {
+    for (const x of [-0.058, 0.058]) { rim(x, c, 14); bit(new THREE.SphereGeometry(0.022, 8, 6), c, x, -0.095, -0.21); bit(new THREE.SphereGeometry(0.01, 6, 4), 0x111111, x, -0.095, -0.232); }
+    bridge(c); return g;
+  }
+  if (name === 'Shark fin hat') { bit(new THREE.ConeGeometry(0.12, 0.26, 4), c, 0, 0.1, 0.02).scale.x = 0.25; return g; }
+  if (name === 'Diver mask') {
+    for (const s of [-1, 1]) bit(new THREE.TorusGeometry(0.05, 0.012, 8, 20), c, s * 0.058, -0.14, -0.22);
+    bit(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 8), c, 0.17, -0.1, -0.15); return g;
+  }
   if (name.endsWith('mask')) return scaryMask(g, name, c);
   if (name === 'Top hat' || name === 'Witch hat' || name === 'Pirate hat') {
     bit(new THREE.CylinderGeometry(name === 'Top hat' ? 0.16 : 0.21, name === 'Top hat' ? 0.16 : 0.21, 0.015, 20), c, 0, -0.02, 0);
@@ -3825,7 +4113,13 @@ function buildHat(name) {
 function backModel(g, name, c, bit) {
   const ball = (r, colour, x, y, z) => bit(new THREE.SphereGeometry(r, 12, 8), colour, x, y, z);
   const box3 = (w, h, d, colour, x, y, z) => bit(new THREE.BoxGeometry(w, h, d), colour, x, y, z);
-  if (name === 'Rocket pack backbling') {
+  if (name === 'Life ring backbling') {
+    bit(new THREE.TorusGeometry(0.15, 0.05, 10, 24), c, 0, 0, 0.07);
+    for (const s of [-1, 1]) box3(0.06, 0.11, 0.11, 0xffffff, s * 0.15, 0, 0.07);
+  } else if (name === 'Shark tail backbling') {
+    bit(new THREE.ConeGeometry(0.09, 0.4, 10), c, 0, -0.18, 0.14).rotation.x = 2.4;
+    bit(new THREE.ConeGeometry(0.14, 0.26, 4), c, 0, -0.3, 0.3).scale.z = 0.2;
+  } else if (name === 'Rocket pack backbling') {
     bit(new THREE.CylinderGeometry(0.09, 0.09, 0.32, 14), c, 0, 0, 0.08); bit(new THREE.ConeGeometry(0.09, 0.12, 14), 0xff4a4a, 0, 0.22, 0.08);
     for (const s of [-1, 1]) box3(0.09, 0.1, 0.02, 0xff4a4a, s * 0.12, -0.13, 0.08);
     bit(new THREE.ConeGeometry(0.06, 0.18, 10), 0xffa020, 0, -0.25, 0.08).rotation.x = Math.PI;
@@ -4565,7 +4859,7 @@ function vault(x, z, key, reward, label = 'LOCKED') {
   button(x, z - 0.6, reward);
 }
 function furnish(name) {
-  if (name === 'crypt' || name === 'survival' || name === 'mall' || name === 'store') return;   // nothing sits in the lava
+  if (name === 'crypt' || name === 'survival' || name === 'mall' || name === 'store' || name === 'flood') return;   // nothing sits in the lava
   if (BIG.includes(name)) return;
   const half = (areaSize[name] || 28) / 2;
   if (!['lobby', 'football', 'footyroom', 'horrorroom', 'owner', 'devroom', 'dino'].includes(name)) {
@@ -4685,6 +4979,9 @@ function updatePlus(dt) {
 
 // ---------- MONSTER TYPES, CUTSCENES, SECRETS ----------
 const VARIANTS = {
+  bloodtemple: { base: 'brute', color: 0x241009, fast: 1.2, weak: 'light', smart: true, sight: 16 },
+  rootswamp: { base: 'brute', color: 0x241009, fast: 1.15, weak: 'light', smart: true, sight: 16 },
+  asylum:   { base: 'stalker', color: 0x14100f, fast: 1.1, weak: 'light', extra: 'eyes', smart: true, sight: 16 },
   jurassic: { base: 'stalker', color: 0x6a7a2a, fast: 1.1, weak: 'light', smart: true, sight: 16 },
   nest:     { base: 'stalker', color: 0x3a4a1a, fast: 1.05, weak: 'light', smart: true, sight: 14 },
   alien:    { base: 'stalker', color: 0x8fa89a, fast: 1.15, weak: 'light', smart: true, sight: 16 },
@@ -4697,12 +4994,81 @@ const VARIANTS = {
   escape:   { base: 'stalker', color: 0x500808, fast: 1.25, weak: 'light', extra: 'horns', smart: true },
   football: { base: 'crawler', color: 0x1d4a20, fast: 1.1, weak: 'still', extra: 'eyes' }
 };
-let cine = 0, cards = [];
+let cine = 0, cards = [], flooding = false;
+// the flood story: water rises over the lobby while it is told, then you wake up on the dock
+function startFlood() {
+  load('lobby'); flooding = true; screen.position.y = 0.24;
+  cut('The night the banana dam broke...', 'Something huge hit it from the other side.', 'The water swallowed the jungle.', 'And it did not come alone.', 'Fins. Everywhere.');
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshBasicMaterial({ color: 0x0d5a70, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+  water.rotation.x = -Math.PI / 2; water.position.y = -0.1; level.add(water);
+  let t = 0, rumble = 0;
+  lobbyAnim.push(dt => {
+    t += dt; water.position.y = -0.1 + Math.max(0, t - 3) * 0.3;
+    if ((rumble -= dt) <= 0) { rumble = 1.4; hiss(1.6, 0.25, 300 + t * 60); }
+    if (t > 15.5) { save.sawFlood = true; applySave(); queueMicrotask(() => load('flood')); t = -99; }
+  });
+}
 const cineCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 256 });
 const cineTex = new THREE.CanvasTexture(cineCanvas);
 const screen = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: cineTex, transparent: true, depthTest: false, fog: false }));
 screen.position.z = -1.1; screen.renderOrder = 40; screen.visible = false; camera.add(screen);
 const cut = (...lines) => { cards = lines; cine = 0; };
+// the jungle takes over: vines climb the lobby, leaves close in, eyes open
+function jungleTakeover() {
+  save.sawTakeover = true; applySave();
+  cut('Night falls. The jungle is too quiet...', 'The vines begin to crawl.', 'The roots swallow every door.', 'Red eyes open in the leaves.', 'The Monkey King is awake. RUN.');
+  const grow = new THREE.Group(); level.add(grow);
+  const vines = Array.from({ length: 48 }, (_, i) => {
+    const a = i / 48 * 6.283, r = 7 + i % 4 * 2;
+    const v = piece(new THREE.CylinderGeometry(0.07, 0.3, 8, 6).translate(0, 4, 0), mat(i % 2 ? 0x1f5a24 : 0x123d18, 0.25), Math.cos(a) * r, 0, Math.sin(a) * r, grow);
+    v.rotation.set((i % 5 - 2) * 0.12, 0, (i % 3 - 1) * 0.18); v.scale.y = 0.01;
+    piece(new THREE.DodecahedronGeometry(0.8), mat(0x17461f, 0.15), 0, 8, 0, v);
+    return v;
+  });
+  const eyes = new THREE.Group(); eyes.visible = false; grow.add(eyes);
+  for (let i = 0; i < 9; i++) for (const k of [-0.18, 0.18]) { const a = i * 0.7; piece(new THREE.SphereGeometry(0.1, 8, 6), unlit(0xff1a1a), Math.cos(a) * 6.5 + Math.sin(a) * k, 1.2 + i % 3, Math.sin(a) * 6.5 - Math.cos(a) * k, eyes); }
+  let t = 0, roared = false;
+  lobbyAnim.push(dt => {
+    if (!grow.parent) return;
+    t += dt;
+    vines.forEach((v, i) => { v.scale.y = THREE.MathUtils.clamp((t - 2 - i % 8 * 0.4) / 4, 0.01, 1); });
+    eyes.visible = t > 9;
+    if (!roared && t > 12) { roared = true; tone(220, 40, 1.6, 0.4, 'sawtooth'); buzz(1, 600); }
+    if (t > 17) level.remove(grow);
+  });
+}
+// a huge angry monkey, facing +Z
+function monkeyBeast(g, legs) {
+  const fur = mat(0x241009, 0.12), face = mat(0x6e4a38, 0.15), fang = mat(0xf2e8c9, 0.35);
+  const ball = (r, m, x, y, z, p = g) => piece(new THREE.SphereGeometry(r, 14, 10), m, x, y, z, p);
+  ball(0.55, fur, 0, 1.15, 0).scale.set(1.2, 1, 0.85);
+  ball(0.36, fur, 0, 1.82, 0.18); ball(0.24, face, 0, 1.76, 0.42); ball(0.17, unlit(0x140303), 0, 1.66, 0.6).scale.set(1.2, 0.8, 0.4);
+  for (const k of [-1, 1]) {
+    ball(0.065, unlit(0xff1010), k * 0.12, 1.9, 0.62);
+    ball(0.15, face, k * 0.4, 1.9, 0.15);
+    piece(new THREE.ConeGeometry(0.035, 0.16, 6), fang, k * 0.09, 1.69, 0.66, g).rotation.x = Math.PI;
+    piece(new THREE.CylinderGeometry(0.17, 0.11, 1.4, 8), fur, k * 0.76, 0.8, 0.1, g).rotation.z = k * 0.25;
+    ball(0.2, face, k * 0.94, 0.12, 0.15);
+    const leg = new THREE.Group(); leg.position.set(k * 0.28, 0.75, 0); g.add(leg); legs.push(leg);
+    piece(new THREE.CylinderGeometry(0.17, 0.12, 0.75, 8), fur, 0, -0.37, 0, leg);
+  }
+}
+// the two nightmare jungles
+function nightJungle(sky, ground, leaf, glow) {
+  atmosphere(sky, 34, 0.42);
+  room(70, 9, ground, sky);
+  jungleBits(i => [i * 29 % 64 - 32 + 0.5, i * 41 % 62 - 31], 50, 0);
+  const greens = new THREE.Group(); level.add(greens);
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 37 % 64) - 32, z = (i * 23 % 62) - 31;
+    if (Math.abs(x) < 5 && z > -4) continue;
+    box(x, 4, z, 0.9 + i % 3 * 0.3, 8, 0.9, 0x1d120c);
+    piece(new THREE.DodecahedronGeometry(2.4), mat(leaf), x, 8, z, greens).scale.y = 0.6;
+    if (i % 4 === 0) for (const k of [-0.15, 0.15]) piece(new THREE.SphereGeometry(0.07, 6, 6), unlit(glow), x + k, 2.6 + i % 5 * 0.6, z + 0.9, greens);
+  }
+  squash(greens);
+}
+function jungleHunters() { monster('brute', 0, -24); monster('brute', -26, 8); monster('stalker', 24, -14); monster('crawler', 20, 24); }
 function playCut(dt) {
   if ((cine -= dt) <= 0) {
     const text = cards.shift(); screen.visible = !!text;
@@ -5215,7 +5581,7 @@ function updateMini(dt) {
 
 // ---------- OWNER EXCLUSIVES AND RARITY ----------
 const BADGES = ['👑 Founder', '🛠️ Developer', '🔥 Owner', '💎 Legendary', '🐵 Creator'];
-const RARITY = { 'Space helmet': 'Epic', 'Laser visor': 'Rare', 'Plasma gloves': 'Legendary', 'Rocket pack backbling': 'Legendary', 'Power core backbling': 'Common', 'Jet thruster backbling': 'Uncommon', 'Data crystal backbling': 'Rare', 'Mini bot backbling': 'Epic', 'Hover wings backbling': 'Legendary', 'Orange crown': 'Epic', 'Jaffa cake hat': 'Legendary', 'Orange slice glasses': 'Rare', 'Jaffa gloves': 'Epic', 'Jaffa tee': 'Rare', 'Moon hat': 'Legendary', 'Star glasses': 'Epic', 'Snowflake tee': 'Common', 'Snowman tee': 'Uncommon', 'Circuit tee': 'Uncommon', 'Nordic stripes tee': 'Rare', 'Northern lights tee': 'Epic', 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Robot mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
+const RARITY = { 'Leaf crown': 'Rare', 'Toucan hat': 'Epic', 'Tiger hat': 'Epic', 'Jaguar mask': 'Legendary', 'Tiki mask': 'Epic', 'Frog shades': 'Rare', 'Vine gloves': 'Rare', 'Firefly gloves': 'Legendary', 'Parrot wings backbling': 'Legendary', 'Monkey tail backbling': 'Rare', 'Shark fin hat': 'Epic', 'Diver mask': 'Rare', 'Flipper gloves': 'Rare', 'Life ring backbling': 'Uncommon', 'Shark tail backbling': 'Legendary', 'Space helmet': 'Epic', 'Laser visor': 'Rare', 'Plasma gloves': 'Legendary', 'Rocket pack backbling': 'Legendary', 'Power core backbling': 'Common', 'Jet thruster backbling': 'Uncommon', 'Data crystal backbling': 'Rare', 'Mini bot backbling': 'Epic', 'Hover wings backbling': 'Legendary', 'Orange crown': 'Epic', 'Jaffa cake hat': 'Legendary', 'Orange slice glasses': 'Rare', 'Jaffa gloves': 'Epic', 'Jaffa tee': 'Rare', 'Moon hat': 'Legendary', 'Star glasses': 'Epic', 'Snowflake tee': 'Common', 'Snowman tee': 'Uncommon', 'Circuit tee': 'Uncommon', 'Nordic stripes tee': 'Rare', 'Northern lights tee': 'Epic', 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Robot mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
   'Purple hat': 'Uncommon', 'Cyan hat': 'Uncommon', 'Football cap': 'Rare', 'Basketball cap': 'Rare', 'Disco ball cap': 'Legendary',
   'Round specs': 'Common', '3D glasses': 'Uncommon', 'Star shades': 'Rare', 'Cyber visor': 'Epic',
   'Red gloves': 'Common', 'Blue gloves': 'Common', 'Neon gloves': 'Rare', 'Gold gloves': 'Epic', 'Galaxy gloves': 'Legendary', 'Antenna crest': 'Rare', 'Drone hat': 'Rare', 'Pink gloves': 'Epic', 'Disco glasses': 'Epic', 'Cyber gloves': 'Rare', 'Holo glasses': 'Epic' };
@@ -5445,6 +5811,7 @@ const enter = name => load({ football: 'footyroom', horror: 'horrorroom' }[name]
 const place = () => area === 'store' ? `store:${storeName}` : area === 'football' ? `football:${footyMap}` : area === 'horror' ? `horror:${horrorMap}` : area;
 
 function load(name) {
+  flooding = false; screen.position.y = 0;
   if (name.startsWith('football:')) { footyMap = name.slice(9); name = 'football'; }
   if (name.startsWith('store:')) { storeName = name.slice(6); name = 'store'; }
   if (name.startsWith('horror:')) { horrorMap = name.slice(7); name = 'horror'; }
@@ -5459,14 +5826,15 @@ function load(name) {
   closeMenu();
   areas[name]();
   addVoteBoard(name);
-  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic', 'nest', 'park', 'city'].includes(name)) batchBoxes();
+  if (BIG.includes(name) || ['asylum', 'lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien', 'jurassic', 'nest', 'park', 'city', 'bloodtemple', 'rootswamp'].includes(name)) batchBoxes();
   furnish(name);
   secrets();
   decorate(name);
   scenery(name);
-  buildFuture(name);
+  if (ROBOT_MAPS.includes(name) && !monsters.some(m => m.robot)) monster('stalker', 0.1, 8 - areaSize[name] / 2);
   drawHud();
   arriveIn(name);
+  if (name === 'lobby') queueMicrotask(() => { if (area === 'lobby' && !flooding && save.sawFlood && save.boom && !save.sawTakeover) jungleTakeover(); });
   placeStun();
   face.rotation.z = 0; face.position.set(0, 0, -0.6);
   if (name === 'bunker') {
@@ -5474,7 +5842,7 @@ function load(name) {
     face.traverse(o => { if (o.material?.map) renderer.initTexture(o.material.map); });   // send the picture to the graphics chip now, not mid-scare
     renderer.compile(scene, camera);
   }
-  if (!['lobby', 'footyroom', 'horrorroom', 'store'].includes(name)) door(0, -(areaSize[name] / 2 - 0.1), 0, 'BACK TO LOBBY', 'lobby', 0xb48cff);
+  if (!['lobby', 'flood', 'footyroom', 'horrorroom', 'store'].includes(name)) door(0, -(areaSize[name] / 2 - 0.1), 0, 'BACK TO LOBBY', 'lobby', 0xb48cff);
   const head = headPos();
   rig.position.x -= head.x;
   rig.position.z += 4 - head.z;
@@ -5483,10 +5851,10 @@ function load(name) {
   recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
-const areaSize = { city: 80, park: 80, nest: 90, jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
+const areaSize = { bloodtemple: 70, rootswamp: 70, asylum: 121, flood: 40, city: 80, park: 80, nest: 90, jurassic: 100, dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
 
 // highest your head can go on each map, so nobody can jump or climb out of the top
-const ceiling = { city: 22, park: 15, nest: 9, jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
+const ceiling = { bloodtemple: 9, rootswamp: 9, asylum: 5, flood: 9, city: 22, park: 15, nest: 9, jurassic: 9, dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
 const MAX_FALL = 15;       // stops long falls passing through thin platforms
 
 const recent = [];   // last few pushes, averaged so leaps feel smooth
@@ -5946,7 +6314,7 @@ function items() {
     [`Stadium crowd: ${save.crowd === false ? 'off' : 'on'}`, set(() => { save.crowd = save.crowd === false; if (pitch) pitch.crowd.visible = save.crowd; })],
     back];
   return [['Shop', go('shop')], [`Selfie screen: ${selfOn ? 'on' : 'off'}`, () => { toggleSelfie(); closeMenu(); }], ['Game modes', go('modes')], ['Cosmetics', go('cosmetics')], ['Settings', go('settings')], ['Collection', go('collection')],
-    ['Return to lobby', () => load('lobby')], ['Multiplayer', go('room')], ['Friends', () => { page = 'friends'; queueMicrotask(checkFriends); }],
+    ['Return to lobby', () => load('lobby')], ['Flooded dock', () => load('flood')], ['Replay flood story', () => { closeMenu(); startFlood(); }], ['Jungle takeover', () => { load('lobby'); jungleTakeover(); }], ['Multiplayer', go('room')], ['Friends', () => { page = 'friends'; queueMicrotask(checkFriends); }],
     ['My profile', go('profile')], ['Emotes', go('emotes')], ...(isOwner ? [['Owner menu', go('owner')]] : [])];
 }
 const rowHeight = () => Math.min(75, 530 / items().length);
@@ -6667,14 +7035,14 @@ const scareText = () => scareButton.textContent = `Jump scares: ${save.mild ? 'm
 function leaveStart() {
   if (start.classList.contains('gone') === true) return;
   start.classList.add('gone'); playButton.blur();
-  if (!save.intro) { save.intro = true; applySave(); cut('Welcome to APEFULL', 'The monsters took the jungle.', 'Finish every mission. Then escape.'); }
+  if (!save.sawFlood) startFlood();
 }
 playButton.onclick = leaveStart;
 scareButton.onclick = () => { save.mild = !save.mild; applySave(); scareText(); };
 renderer.xr.addEventListener('sessionstart', leaveStart);
 
 // ----- fade in with the area name whenever you arrive somewhere -----
-const AREA_TITLES = { city: 'NEON CITY', park: 'TECH PARK', nest: 'ROBOT FACTORY', jurassic: 'BOT YARD', dino: 'THE BLAST', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'FUTURE BASE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
+const AREA_TITLES = { bloodtemple: 'BLOOD TEMPLE', rootswamp: 'ROOT SWAMP', asylum: 'THE ASYLUM', flood: 'THE FLOODED DOCK', city: 'NEON CITY', park: 'TECH PARK', nest: 'ROBOT FACTORY', jurassic: 'BOT YARD', dino: 'THE BLAST', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'JUNGLE CAMP', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, fog: false }));
 veil.position.z = -0.4; veil.renderOrder = 36; camera.add(veil);
 const titleCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 96 });
@@ -6685,7 +7053,7 @@ let fade = 0;
 function arriveIn(name) {
   const g = titleCanvas.getContext('2d');
   g.clearRect(0, 0, 512, 96); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 52px system-ui';
-  g.shadowColor = '#ff2a55'; g.shadowOffsetX = 5; g.fillStyle = '#35e8ff'; g.fillText((name === 'football' && { day: 'BEACH DAY', dark: 'BEACH DARK' }[footyMap]) || (name === 'footyroom' && 'PICK A PITCH') || (name === 'horrorroom' && 'CHOOSE') || (name === 'horror' && horrorMap === 'school' && 'PLAYGROUND') || AREA_TITLES[name] || name.toUpperCase(), 256, 48, 490);
+  g.fillStyle = '#ffb547'; g.fillText((name === 'football' && { day: 'BEACH DAY', dark: 'BEACH DARK' }[footyMap]) || (name === 'footyroom' && 'PICK A PITCH') || (name === 'horrorroom' && 'CHOOSE') || (name === 'horror' && horrorMap === 'school' && 'PLAYGROUND') || AREA_TITLES[name] || name.toUpperCase(), 256, 48, 490);
   titleTex.needsUpdate = true; fade = 2;
 }
 function updateFade(dt) {
@@ -6724,9 +7092,9 @@ setInterval(() => {
 
 // ---------- GAME LOOP ----------
 const clock = new THREE.Clock();
-load('lobby');
+load(save.sawFlood ? 'flood' : 'lobby');
 scareText(); playButton.disabled = false; playButton.textContent = 'Play';
-renderer.xr.addEventListener('sessionstart', () => setTimeout(() => load('lobby'), 300));
+renderer.xr.addEventListener('sessionstart', () => setTimeout(() => save.sawFlood ? load('flood') : startFlood(), 300));
 renderer.xr.addEventListener('sessionend', () => {
   camera.position.set(0, 1.6, 0); camera.rotation.set(0, 0, 0);
   rig.rotation.y = 0; load('lobby');
@@ -6764,7 +7132,7 @@ renderer.setAnimationLoop(time => {
     const dist = Math.hypot(head.x - d.pos.x, head.z - d.pos.z);
     const open = dist < 2.5 && doorOpen(d) ? -1.8 : 0;
     d.hinge.rotation.y += (open - d.hinge.rotation.y) * Math.min(1, 5 * dt);
-    if (dist < 0.7 && head.y < 2.6) {
+    if (!flooding && dist < 0.7 && head.y < 2.6) {
       if (doorOpen(d)) enter(d.target); else voteFor(area, d.target);
       break;
     }
