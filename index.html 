@@ -340,7 +340,7 @@ function treeMonkeys(spots) {
   move(0); lobbyAnim.push((dt, t) => move(t));
 }
 function scenery(name) {
-  const half = areaSize[name] / 2, onBeach = name === 'football' && footyMap !== 'stadium', day = !onBeach && ['lobby', 'tag', 'football', 'survival', 'sky', 'mall'].includes(name), dark = ['horror', 'escape', 'bunker', 'survival', 'graveyard', 'store'].includes(name);
+  const half = areaSize[name] / 2, onBeach = name === 'football' && footyMap !== 'stadium', day = !onBeach && ['lobby', 'tag', 'football', 'survival', 'sky', 'mall'].includes(name), dark = ['horror', 'escape', 'bunker', 'survival', 'graveyard', 'store', 'alien'].includes(name);
   fx = { day, flames: [], puffs: [], beams: [] };
   apparition = null; apparitionWait = 14;
   if (DREAD.includes(name)) base.far *= 0.85;   // thicker fog
@@ -351,7 +351,7 @@ function scenery(name) {
   // forest beyond the walls
   const spots = Array.from({ length: headset ? 60 : 130 }, () => { const a = Math.random() * 6.283, r = half * 1.45 + Math.random() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r;
     return [x, name === 'lobby' && z > 0 ? z + LOBBY_BACK - half : z, 1 + Math.random()]; });
-  if (!['bunker', 'football', 'footyroom', 'horrorroom', 'graveyard', 'volcano', 'sky', 'crypt', 'arctic', 'mall', 'store'].includes(name)) {
+  if (!['bunker', 'football', 'footyroom', 'horrorroom', 'graveyard', 'volcano', 'sky', 'crypt', 'arctic', 'mall', 'store', 'alien'].includes(name)) {
     many(new THREE.CylinderGeometry(0.25, 0.45, 6, 5), 0x4a3424, spots.length, (o, i) => { const [x, z, k] = spots[i]; o.position.set(x, 3 * k, z); o.scale.setScalar(k); });
     for (const [y, w, c] of [[6, 2.6, 0x1f4a2a], [8, 2, 0x285c33], [9.8, 1.3, 0x32703c]])
       many(new THREE.ConeGeometry(w, 3.2, 7), c, spots.length, (o, i) => { const [x, z, k] = spots[i]; o.position.set(x, y * k, z); o.scale.setScalar(k); });
@@ -375,7 +375,7 @@ function scenery(name) {
     const stripe = new THREE.Mesh(new THREE.PlaneGeometry(3, 36), new THREE.MeshStandardMaterial({ color: 0x3fb35c, transparent: true, opacity: 0.35 }));
     stripe.rotation.x = -Math.PI / 2; stripe.position.set(-15 + i * 6, 0.006, 0); level.add(stripe);
   }
-  if (!onBeach && !['bunker', 'devroom', 'volcano', 'arctic'].includes(name)) fx.leaves = scatter(headset ? 80 : 200, half * 2, 8, 0xc98a35, 0.09);
+  if (!onBeach && !['bunker', 'devroom', 'volcano', 'arctic', 'alien'].includes(name)) fx.leaves = scatter(headset ? 80 : 200, half * 2, 8, 0xc98a35, 0.09);
   fx.snow = scatter(headset ? 300 : 800, 30, 12, 0xffffff, 0.06); fx.snow.visible = false;
   if (dark) for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const fire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.MeshBasicMaterial({ color: 0xff8a1e, transparent: true, opacity: 0.9 }));
@@ -434,7 +434,7 @@ function extras(dt, head) {
   vignette.visible = vignette.material.opacity > 0.01;
 }
 // ---------- HORROR DIRECTOR ----------
-const DREAD = ['store', 'crypt', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'arctic', 'jungle'];
+const DREAD = ['alien', 'store', 'crypt', 'horror', 'escape', 'bunker', 'survival', 'graveyard', 'arctic', 'jungle'];
 let beat = 0, creak = 8, drone = 0, stepWait = 0, apparitionWait = 14, apparition = null;
 function dread(dt, time, head) {
   if (!DREAD.includes(area) || scare > 0) return;
@@ -559,7 +559,7 @@ function ball(x, z, r, color) {
 const areas = {
   lobby() {
     atmosphere(0x2a2050, 70, 1.6);
-    room(44, 8, 0x4d4273, 0x6c5a9e, LOBBY_BACK);
+    room(44, 8, 0x5c7a3a, 0x8a6a48, LOBBY_BACK);
     [['TAG','tag',-9,0x2fa8ff],['HORROR','horror',-3,0xd9304f],['SURVIVAL','survival',3,0xff8a2a],['FOOTBALL','football',9,0x35c46a]]
       .forEach(([l,t,x,c]) => door(x, -21.9, 0, l, t, c));
     sign(['MISSIONS', 'Tag: play it, find 6 bananas', 'Horror: find 5 runes', 'Survival: floor is lava, 3 gems', 'Football: score 3 goals', 'Graveyard: save 5 lost souls'], 0, 4.9, -21.9, 6, 2.2);
@@ -641,20 +641,14 @@ const areas = {
       cut('KING OF THE JUNGLE', 'You beat all three worlds', '+150 coins and the Crown');
     }
     if (save.endings.length) sign(['ENDINGS FOUND', ...save.endings], -9, 3.5, LOBBY_BACK - 0.1, 4, 2.4, Math.PI);
-    for (const d of [...doors]) {
-      const a = d.target, south = d.pos.z > 0;
-      if (a === 'tag') continue;
-      monster(VARIANTS[a]?.base || 'brute', d.pos.x + 2.4, d.pos.z + (south ? -0.5 : 0.5), a);
-      const { g } = monsters.pop(); g.scale.setScalar(1.2); g.rotation.y = south ? Math.PI : 0;
-    }
-    // the Map Hall: a direct door to every other map (added after the monster statues, so they don't block the way)
+    // the Map Hall: a direct door to every other map
     [['FOOTBALL STADIUM', 'football:stadium', 0x35c46a], ['BEACH DAY', 'football:day', 0xffc93c], ['BEACH DARK', 'football:dark', 0x3b4fd9],
       ['HORROR CLASSIC', 'horror:classic', 0x7a1020], ['HORROR PLAYGROUND', 'horror:school', 0x1d6b4a]]
       .forEach(([l, t, c], i) => door(-21.9, 26 + i * 4.5, Math.PI / 2, l, t, c));
     [['TOY STORE', 'store:TOYS', 0xff5fa2], ['SNACK STORE', 'store:SNACKS', 0xffcf3c], ['BANANA WORLD', 'store:BANANA WORLD', 0xffe135], ['ARCADE', 'store:ARCADE', 0x5fc8ff]]
       .forEach(([l, t, c], i) => door(21.9, 27 + i * 6, -Math.PI / 2, l, t, c));
-    sign(['MAP HALL', 'A door to every map'], 0, 5.2, 20, 6, 1.8, Math.PI, '#ff8fc4');
-    sign(['EASTER BACKBLINGS', 'Touch one to buy or wear'], 0, 3.5, 22, 3.6, 1.1, Math.PI, '#ff8fc4');
+    sign(['MAP HALL', 'A door to every map'], 0, 5.2, 20, 6, 1.8, Math.PI, '#55ff66');
+    sign(['ALIEN BACKBLINGS', 'Touch one to buy or wear'], 0, 3.5, 22, 3.6, 1.1, Math.PI, '#55ff66');
     HATS.filter(h => slotOf(h[0]) === 'back').forEach(([name, price], i) => {
       const x = [-10, -7.5, -5, 5, 7.5][i], z = 22;
       box(x, 0.45, z, 0.55, 0.9, 0.55, 0x3b2f63);
@@ -737,6 +731,171 @@ const areas = {
     bloodSign('IT IS HUNGRY', 23.7, 2.5, 0, -Math.PI / 2);
     mission([[-20, 1, -20], [19, 1, -19], [-19, 1, 11], [11, 1, 11.6], [20, 1, 17]]);
     monster('brute', 0, -19);
+  },
+  alien() {
+    atmosphere(0x1a0526, 62, 0.75);
+    room(110, 5, 0x241033, 0x14081f);
+    const glow = c => mat(c, 0.9);
+    // jagged rock spires to hide behind, with glowing tips
+    const cones = [], tips = [[], []], pools = [];
+    for (let i = 0; i < (headset ? 70 : 100); i++) {
+      const a = i * 2.4, r = 9 + (i * 7.3) % 44, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 3) continue;   // keep a path to the door
+      const h = 3 + i % 5;
+      box(x, h / 2, z, 1.3, h, 1.3, i % 2 ? 0x3a1d4f : 0x2b1640);
+      cones.push([x, h + 1.2, z]);
+      tips[i % 3 ? 0 : 1].push([x, h + 2.6, z]);
+    }
+    many(new THREE.ConeGeometry(0.9, 2.4, 5), 0x4a2563, cones.length, (o, i) => o.position.set(...cones[i]));
+    tips.forEach((list, k) => { many(new THREE.OctahedronGeometry(0.22), 0, list.length, (o, i) => o.position.set(...list[i])).material = unlit(k ? 0xff2a6d : 0x55ff66); });
+    // slime pools and pulsing eggs
+    const eggs = [];
+    for (let i = 0; i < (headset ? 14 : 26); i++) {
+      const x = Math.cos(i * 1.9) * (6 + i * 7 % 45), z = Math.sin(i * 1.9) * (6 + i * 7 % 45);
+      pools.push([x, 0.03 + i * 0.001, z]);
+      for (let j = 0; j < 3; j++) {
+        const e = piece(new THREE.SphereGeometry(0.35, 12, 10), mat(0x9dff6a, 0.45), x + j * 0.6 - 0.6, 0.45, z + (j % 2) * 0.6);
+        e.scale.y = 1.45; eggs.push(e);
+      }
+    }
+    many(new THREE.CircleGeometry(1.6, 20).rotateX(-Math.PI / 2), 0, pools.length, (o, i) => o.position.set(...pools[i])).material = unlit(0x2f9e1f);
+    // a gigantic mothership filling the sky, with one huge red eye underneath
+    const ship = new THREE.Group(); ship.position.y = 13; level.add(ship);
+    piece(new THREE.SphereGeometry(17, 40, 16), mat(0x3c4052, 0.2), 0, 0, 0, ship).scale.y = 0.14;
+    const eye = piece(new THREE.SphereGeometry(2.6, 24, 16), unlit(0xff1438), 0, -2, 0, ship);
+    for (let i = 0; i < 20; i++) piece(new THREE.SphereGeometry(0.4, 8, 6), unlit(i % 2 ? 0x55ff66 : 0xff2a6d), Math.cos(i * 0.314) * 16, -0.4, Math.sin(i * 0.314) * 16, ship);
+    const beam = piece(new THREE.CylinderGeometry(1, 6, 11, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2a4d, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }), 0, 5.5, -14);
+    lobbyAnim.push((dt, t) => {
+      ship.rotation.y = t * 0.08; eye.scale.setScalar(1 + Math.sin(t * 2) * 0.15);
+      beam.position.x = Math.sin(t * 0.4) * 32; beam.position.z = Math.cos(t * 0.31) * 32;
+      eggs.forEach((e, i) => { e.scale.x = e.scale.z = 1 + Math.max(0, Math.sin(t * 3 + i)) * 0.2; });
+    });
+    // eggs hatch if you creep too close, the red beam lifts you up, and the queen wakes when you have every cell
+    const hatched = new Set();
+    let queenHere = false, after = 0;
+    piece(new THREE.CylinderGeometry(1, 1, 0.08, 24), unlit(0xd34bff), 6, 0.05, 2);
+    sign(['TIME PAD', 'Stand here to watch the crash'], 6, 2, 0.6, 2.4, 0.8, 0, '#d34bff');
+    lobbyAnim.push(dt => {
+      const head = headPos();
+      if (queenHere && !monsters.some(m => m.queen)) after += dt;
+      if (Math.hypot(head.x - 6, head.z - 2) < 1 || after > 6) { after = -999; queueMicrotask(() => load('dino')); }
+    });
+    lobbyAnim.push(() => {
+      const head = headPos();
+      for (let i = 1; i < eggs.length; i += 3) {
+        const at = eggs[i].position;
+        if (hatched.has(i) || safe > 0 || monsters.filter(m => m.until).length >= 3 || Math.hypot(head.x - at.x, head.z - at.z) > 2.5) continue;
+        hatched.add(i);
+        for (let j = -1; j < 2; j++) eggs[i + j].visible = false;
+        monster('crawler', at.x, at.z);
+        const baby = monsters.at(-1); baby.g.scale.setScalar(0.4); baby.until = 20;
+        tone(900, 200, 0.5, 0.2); say('An egg hatched!');
+      }
+      if (Math.hypot(head.x - beam.position.x, head.z - beam.position.z) < 4) {
+        velocity.y = Math.max(velocity.y, renderer.xr.isPresenting ? 3 : 5); say('The beam has got you!');
+      }
+      if (goal && got === goal && !queenHere) {
+        queenHere = true;
+        monster('brute', 0, -30);
+        const queen = monsters.at(-1); queen.queen = 5; queen.g.scale.setScalar(4);
+        for (let i = -2; i <= 2; i++) piece(new THREE.ConeGeometry(0.07, 0.45 - Math.abs(i) * 0.08, 6), unlit(0xffcf3c), i * 0.14, 2.35, 0, queen.g);
+        stunShots = RAY_SHOTS; tone(60, 30, 2.5, 0.4); say('THE ALIEN QUEEN IS AWAKE! Zap her 5 times');
+      }
+      if (queenHere && !stunShots && !rayGuns.length) stunShots = RAY_SHOTS;   // never stuck without ammo
+    });
+    // three monkeys the aliens have caged: walk up to a cage to free them
+    let freedCount = 0;
+    const cages = [[-33, -28], [36, 6], [6, 40]].map(([x, z]) => {
+      const spot = V().set(x, 1, z); collide(spot, 1); spot.y = 0;
+      const bars = new THREE.Group(), monkey = new THREE.Group(); bars.position.copy(spot); monkey.position.copy(spot); level.add(bars, monkey);
+      for (let i = 0; i < 10; i++) piece(new THREE.CylinderGeometry(0.04, 0.04, 2, 6), unlit(0x55ff66), Math.cos(i * 0.628) * 0.8, 1, Math.sin(i * 0.628) * 0.8, bars);
+      piece(new THREE.SphereGeometry(0.3, 12, 10), mat(0x7a4a2a, 0.3), 0, 0.4, 0, monkey);
+      piece(new THREE.SphereGeometry(0.24, 12, 10), mat(0x7a4a2a, 0.3), 0, 0.85, 0, monkey);
+      piece(new THREE.SphereGeometry(0.16, 10, 8), mat(0xd9ad7c, 0.3), 0, 0.82, 0.13, monkey);
+      for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.035, 6, 6), unlit(0x050505), k * 0.07, 0.9, 0.27, monkey);
+      halo(0, 2.6, 0, 1.2, 0x55ff66, bars);
+      return { bars, monkey, free: false };
+    });
+    // a meteor shower: get out of the red circle before the rock lands
+    const meteor = piece(new THREE.DodecahedronGeometry(0.8), unlit(0xff7a1e), 0, -9, 0);
+    const warn = piece(new THREE.TorusGeometry(2, 0.12, 6, 32), unlit(0xff2020), 0, -9, 0); warn.rotation.x = Math.PI / 2;
+    let wait = 10, fall = 0;
+    lobbyAnim.push((dt, t) => {
+      const head = headPos();
+      for (const c of cages) {
+        if (c.free) { c.monkey.position.y += dt * 4; c.monkey.visible = c.monkey.position.y < 9; continue; }
+        c.monkey.position.y = Math.max(0, Math.sin(t * 6)) * 0.2;
+        if (Math.hypot(head.x - c.bars.position.x, head.z - c.bars.position.z) > 1.8) continue;
+        c.free = true; c.bars.visible = false; freedCount++; save.coins += freedCount === 3 ? 40 : 10; applySave();
+        tone(500, 1200, 0.4, 0.2, 'sine'); say(freedCount === 3 ? 'All monkeys saved! +40 coins' : `Monkey saved ${freedCount}/3! +10 coins`);
+      }
+      if (fall <= 0) {
+        if ((wait -= dt) < 0) { wait = rand(8, 16); fall = 2.5; warn.position.set(head.x, 0.1, head.z); tone(900, 100, 2.4, 0.1); say('METEOR! Move!'); }
+      } else {
+        fall -= dt;
+        meteor.position.set(warn.position.x, Math.max(0, fall) * 12, warn.position.z); meteor.rotation.x = t * 4;
+        if (fall <= 0) {
+          puff(warn.position, 0xff7a1e, 60, 0.3); tone(90, 30, 0.8, 0.4);
+          if (Math.hypot(head.x - warn.position.x, head.z - warn.position.z) < 2) { velocity.y = 4; say('BOOM! The meteor got you'); }
+          meteor.position.y = warn.position.y = -9;
+        }
+      }
+    });
+    sign(['THEY SEE YOU', 'Find 6 power cells. Grab a ray gun and zap them!'], -4, 1.8, -1, 3.2, 1, 0.45, '#55ff66');
+    mission([[-42, 1, -38], [43, 1, -32], [-47, 1, 12], [45, 1, 22], [-19, 1, 46], [25, 1, -49]]);
+    monster('stalker', -18, -22); monster('stalker', 22, 24); monster('crawler', 26, -8);
+    monster('crawler', -26, 18); monster('brute', 0, -28); monster('brute', -8, 30);
+    monster('stalker', -38, -10); monster('crawler', 40, 4);
+  },
+  dino() {   // cutscene: the aliens go back in time and crash into the dinosaurs
+    atmosphere(0xf2a65a, 110, 1.5);
+    room(60, 1.5, 0x5f8a3a, 0x7a5c3a);
+    const ball = (to, c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = piece(new THREE.SphereGeometry(r, 14, 10), mat(c, 0.1), x, y, z, to); m.scale.set(sx, sy, sz); return m; };
+    const rex = dino(0x8a3b2a, -13, -17, false, 1.4), herd = [dino(0x4f7f4a, 2, -18, true, 1.3), dino(0x6a7f9a, 8, -14, true, 0.9)];
+    many(new THREE.ConeGeometry(4, 9, 7), 0x5a3a34, 3, (o, i) => o.position.set(-22 + i * 22, 4, -27));
+    const portal = piece(new THREE.TorusGeometry(4, 0.5, 10, 40), unlit(0xd34bff), -14, 15, -24); portal.visible = false;
+    const ship = new THREE.Group(); ship.visible = false; level.add(ship);
+    ball(ship, 0x9aa4b8, 2.6, 0, 0, 0, 1, 0.25, 1); ball(ship, 0x7fe8ff, 1, 0, 0.6, 0);
+    for (let i = 0; i < 10; i++) piece(new THREE.SphereGeometry(0.2, 8, 6), unlit(0x55ff66), Math.cos(i * 0.628) * 2.4, 0, Math.sin(i * 0.628) * 2.4, ship);
+    const crew = [-3, 0, 3].map(x => { const a = new THREE.Group(); creepyAlien(a, []); a.position.set(x, 0, -11); a.visible = false; level.add(a); return a; });
+    // turn the player to face the action, whichever way they were looking when it started
+    let turned = false;
+    lobbyAnim.push(() => {
+      if (turned) return;
+      turned = true;
+      const before = headPos(), yaw = headYaw();
+      rig.rotation.y -= yaw;
+      const after = headPos();
+      rig.position.x += before.x - after.x; rig.position.z += before.z - after.z;
+    });
+    let time = 0, step = 0;
+    const at = (when, n) => time > when && step === n && ++step;
+    cut('65 MILLION YEARS AGO', 'Look up!');
+    lobbyAnim.push(dt => {
+      time += dt;
+      herd.forEach((d, i) => { if (time < 11) d.position.y = Math.abs(Math.sin(time * 2 + i)) * 0.15; });
+      if (at(3, 0)) { portal.visible = ship.visible = true; tone(80, 600, 3, 0.3); say('Something is coming...'); }
+      portal.rotation.z = time * 3;
+      if (time > 3 && time < 7) { const k = (time - 3) / 4; ship.position.set(-14 + k * 10, 15 - k * 3, -24 + k * 6); ship.scale.setScalar(Math.min(1, k * 2)); }
+      if (at(7, 1)) { portal.visible = false; tone(900, 90, 4, 0.3); say('The aliens are losing control!'); }
+      if (time > 7 && time < 11) {
+        const k = ((time - 7) / 4) ** 2;
+        ship.position.set(-4 + k * 7 + Math.sin(time * 9) * (1 - k), 12 - k * 11, -18 + k * 2); ship.rotation.set(Math.sin(time * 7) * 0.4, time * 5, k * 0.5);
+      }
+      if (at(11, 2)) {
+        puff(ship.position, 0xff7a1e, 200, 0.5); puff(ship.position, 0x555555, 150, 0.8); tone(100, 25, 2, 0.5); say('CRASH!');
+        for (const k of [-1, 0, 1]) flame(3 + k * 1.6, 1.6, -15.5, 5);
+      }
+      if (time > 11 && time < 13) herd.forEach((d, i) => { const k = (time - 11) / 2; d.position.x += dt * (i ? 4 : -4); d.position.y = Math.sin(k * Math.PI) * 4; d.rotation.z = (i ? -1 : 1) * k * 1.4; });
+      if (at(13, 3)) { crew.forEach(a => a.visible = true); tone(300, 900, 0.6, 0.2); say('The aliens climb out...'); }
+      if (at(15, 4)) { tone(120, 40, 2, 0.5); say('ROAR! The T-rex is not happy'); }
+      if (time > 15) {
+        rex.position.x += dt * 4; rex.position.z = -13; rex.position.y = Math.abs(Math.sin(time * 9)) * 0.3;
+        crew.forEach((a, i) => { a.position.x += dt * (4.5 + i * 0.4); a.rotation.y = Math.PI / 2; a.position.y = Math.abs(Math.sin(time * 12 + i)) * 0.3; });
+      }
+      if (at(19, 5)) cut('THE END', 'Back to the jungle...');
+      if (at(23, 6)) queueMicrotask(() => load('lobby'));
+    });
   },
   graveyard() {
     atmosphere(0x0b1226, 36, 1.1);
@@ -1399,107 +1558,103 @@ function flame(x, y, z, size) {
   });
 }
 
-// ---------- EASTER: a giant painted egg in the lobby ----------
-function easter() {
-  // cheaper shading than mat(): the egg fills a lot of the screen up close
-  const matte = (color, glow = 0) => new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: glow });
-  // grass on the ground, a basket and a stand you can climb on
-  const grass = piece(new THREE.CircleGeometry(3, 32), matte(0x5fbf4a, 0.2), 0, 0.05, 0); grass.rotation.x = -Math.PI / 2;
-  box(0, 0.3, 0, 0.9, 0.6, 0.9, 0xb9844a); box(0, 1, 0, 0.4, 0.8, 0.4, 0xb9844a);
-  piece(new THREE.CylinderGeometry(1.5, 1.15, 0.9, 24, 1, true), new THREE.MeshLambertMaterial({ color: 0xb9844a, side: THREE.DoubleSide }), 0, 0.5, 0);
-  for (const [y, r] of [[0.2, 1.21], [0.55, 1.34], [0.95, 1.5]]) piece(new THREE.TorusGeometry(r, 0.07, 6, 32), matte(0x8a5a2b, 0.2), 0, y, 0).rotation.x = Math.PI / 2;
-  // the egg: narrower at the top than the bottom, painted with stripes, zigzags and dots
-  const c = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }), g = c.getContext('2d');
-  g.fillStyle = '#ffb6d5'; g.fillRect(0, 0, 512, 512);
-  for (const [y, h, col] of [[70, 46, '#8fd8ff'], [220, 70, '#fff3a0'], [390, 50, '#b9a2ff']]) { g.fillStyle = col; g.fillRect(0, y, 512, h); }
-  g.strokeStyle = '#3fbf7f'; g.lineWidth = 14;
-  for (const y of [160, 340]) { g.beginPath(); for (let x = 0; x <= 512; x += 32) g.lineTo(x, y + (x / 32 % 2 ? 22 : -22)); g.stroke(); }
-  g.fillStyle = '#ffffff';
-  for (let x = 32; x < 512; x += 64) for (const y of [93, 255, 455]) { g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); }
-  const paint = new THREE.CanvasTexture(c); paint.colorSpace = THREE.SRGBColorSpace; paint.wrapS = THREE.RepeatWrapping;
-  const eggGeo = new THREE.SphereGeometry(1, 40, 28), p = eggGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 - 0.16 * y; p.setXYZ(i, p.getX(i) * k * 1.65, y * 2.25, p.getZ(i) * k * 1.65); }
-  eggGeo.computeVertexNormals();
-  const egg = piece(eggGeo, new THREE.MeshLambertMaterial({ map: paint, emissive: 0xffffff, emissiveMap: paint, emissiveIntensity: 0.3 }), 0, 3.1, 0);
-  // a bow on top
-  const bow = new THREE.Group(); bow.position.set(0, 5.45, 0); level.add(bow);
-  for (const x of [-1, 1]) piece(new THREE.TorusGeometry(0.28, 0.09, 8, 20), matte(0xff3f8e, 0.3), x * 0.3, 0.05, 0, bow).rotation.z = x * 0.35;
-  piece(new THREE.SphereGeometry(0.14, 12, 8), matte(0xff3f8e, 0.3), 0, 0, 0, bow);
-  // little painted eggs round the basket
-  [[1.9, 0.6, 0xff6f91], [-1.8, 0.9, 0x5fc8ff], [-1.9, -0.8, 0xb06cff], [1.7, -1.3, 0x55e08a], [0.3, 2.1, 0xffc93c], [-0.7, 1.9, 0xff9a3c]].forEach(([x, z, colour], i) => {
-    const small = piece(new THREE.SphereGeometry(0.22, 16, 12), matte(colour, 0.3), x, 0.3, z); small.scale.y = 1.35; small.rotation.z = Math.sin(i * 2.3) * 0.25;
-    piece(new THREE.TorusGeometry(0.22, 0.025, 6, 20), matte(0xffffff, 0.3), 0, 0, 0, small).rotation.x = Math.PI / 2;
+// a dinosaur facing +x, used by the cutscene and the lobby
+function dino(colour, x, z, longNeck, size) {
+  const ball = (to, c, r, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = piece(new THREE.SphereGeometry(r, 14, 10), mat(c, 0.1), x, y, z, to); m.scale.set(sx, sy, sz); return m; };
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(size); level.add(g);
+      ball(g, colour, 1, 0, 1.9, 0, 1.7, 1, 0.9);
+      for (const lx of [-0.8, 0.8]) for (const lz of [-0.5, 0.5]) if (longNeck || lx < 0) ball(g, colour, 0.3, lx, 0.8, lz, 1, 2.8, 1);
+      const tail = piece(new THREE.ConeGeometry(0.55, 3, 8), mat(colour, 0.1), -2.8, 1.9, 0, g); tail.rotation.z = Math.PI / 2;
+      const hx = longNeck ? 2.7 : 2, hy = longNeck ? 4.6 : 3.2;
+      ball(g, colour, 0.4, (1.3 + hx) / 2, (2.2 + hy) / 2, 0, 1, longNeck ? 3.6 : 2, 1).rotation.z = -Math.atan2(hx - 1.3, hy - 2.2);
+      ball(g, colour, 0.55, hx + 0.2, hy, 0, longNeck ? 1.1 : 1.6, 0.8, 0.8);
+      for (const k of [-1, 1]) piece(new THREE.SphereGeometry(0.09, 8, 6), unlit(0x120500), hx + 0.45, hy + 0.2, k * 0.38, g);
+      if (!longNeck) for (let i = 0; i < 6; i++) piece(new THREE.ConeGeometry(0.07, 0.3, 5), unlit(0xfff6dc), hx + 0.2 + i * 0.16, hy - 0.45, 0.25, g).rotation.x = Math.PI;
+      squash(g);   // fewer things to draw
+      return g;
+}
+// ---------- DINOSAUR LOBBY: the alien ship has crashed in the middle ----------
+function invasion() {
+  // scorched earth round the crash
+  piece(new THREE.CircleGeometry(3, 32), mat(0x2b1d12), 0, 0.05, 0).rotation.x = -Math.PI / 2;
+  box(0, 0.3, 0, 0.9, 0.6, 0.9, 0x6b6258); box(0, 1, 0, 0.4, 0.8, 0.4, 0x6b6258);
+  const ship = new THREE.Group(); ship.position.set(0, 2.7, 0); ship.rotation.set(0.25, 0, 0.2); level.add(ship);
+  piece(new THREE.SphereGeometry(2.3, 32, 16), mat(0x9aa4b8, 0.2), 0, 0, 0, ship).scale.y = 0.22;
+  piece(new THREE.SphereGeometry(0.9, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7fe8ff, 0.4), 0, 0.4, 0, ship);
+  for (let i = 0; i < 8; i++) piece(new THREE.SphereGeometry(0.11, 8, 6), unlit(i % 2 ? 0x55ff66 : 0xffa020), Math.cos(i * 0.785) * 2.25, 0, Math.sin(i * 0.785) * 2.25, ship);
+  flame(1.7, 2.9, -0.6, 2); flame(-1.5, 2.1, 1, 1.4);
+  sign(['CRASHED SHIP', 'Stand under it for 5 seconds'], 2.9, 1.4, 2.2, 2, 0.7, -0.4, '#55ff66');
+  // giants peering over the walls
+  const giants = [dino(0x4f7f4a, -29, -6, true, 3), dino(0x6a7f9a, 29, 10, true, 3.2), dino(0x8a3b2a, -28, 26, false, 3.4), dino(0x9a7a3a, 4, -31, true, 3)];
+  [0, Math.PI, 0, -Math.PI / 2].forEach((turn, i) => giants[i].rotation.y = turn);
+  // friendly baby dinosaurs hopping round the plaza
+  const babies = [[4, 3, 0x6fbf4a], [-3.5, 3, 0xe08a3a], [-4, -4, 0x8a6fd0], [4.5, -3.5, 0x4ab0c0]].map(([x, z, c], i) => { const d = dino(c, x, z, i % 2 === 0, 0.3); d.rotation.y = Math.atan2(z, -x); return d; });
+  // a nest of eggs
+  piece(new THREE.TorusGeometry(1, 0.25, 8, 20), mat(0x6b4a26), 8, 0.2, 6).rotation.x = Math.PI / 2;
+  for (const [x, z] of [[-0.35, 0], [0.35, 0.2], [0, -0.35]]) piece(new THREE.SphereGeometry(0.3, 12, 10), mat(0xf1e6c8, 0.15), 8 + x, 0.45, 6 + z).scale.y = 1.35;
+  // ferns, a smoking volcano and flying pterodactyls
+  for (const [x, z] of [[-8, -12], [9, -13], [-13, 6], [13, 3], [-9, 18], [10, 24], [-12, 36], [12, 40]])
+    for (let i = 0; i < 6; i++) { const leaf = piece(new THREE.ConeGeometry(0.22, 1.6, 4), mat(0x2f8f3e, 0.1), x + Math.cos(i * 1.047) * 0.5, 0.45, z + Math.sin(i * 1.047) * 0.5); leaf.rotation.set(Math.sin(i * 1.047), 0, -Math.cos(i * 1.047)); }
+  piece(new THREE.ConeGeometry(16, 22, 10, 1, true), mat(0x4a3430), 18, 9, -52);
+  flame(18, 21, -52, 14);
+  const wing = new THREE.ConeGeometry(0.35, 1.8, 3).rotateX(Math.PI / 2);
+  const flyers = [0, 1, 2].map(() => {
+    const f = new THREE.Group(); level.add(f);
+    piece(new THREE.ConeGeometry(0.22, 1.3, 6).rotateZ(-Math.PI / 2), mat(0x8a5a40, 0.2), 0, 0, 0, f);
+    const wings = [-1, 1].map(k => piece(wing.clone().translate(0, 0, k * 0.9), mat(0xb07a50, 0.2), 0, 0, 0, f));
+    return { f, wings };
   });
-  // two bunnies that hop
-  const bunnies = [[2.4, -0.2], [-2.3, 0.3]].map(([x, z]) => {
-    const bunny = new THREE.Group(); bunny.position.set(x, 0, z); bunny.rotation.y = Math.atan2(x, z); level.add(bunny);
-    const fur = matte(0xf4f1ee, 0.2), pink = matte(0xff9ac0, 0.3), dark = unlit(0x221a16);
-    const ball = (r, m, bx, by, bz) => piece(new THREE.SphereGeometry(r, 14, 10), m, bx, by, bz, bunny);
-    ball(0.32, fur, 0, 0.35, 0); ball(0.22, fur, 0, 0.75, 0.12); ball(0.1, fur, 0, 0.35, -0.32);
-    for (const s of [-1, 1]) {
-      ball(0.08, fur, s * 0.1, 1.08, 0.08).scale.set(1, 3, 0.7); ball(0.045, pink, s * 0.1, 1.08, 0.13).scale.set(1, 3.6, 0.5);
-      ball(0.03, dark, s * 0.08, 0.8, 0.32); ball(0.11, fur, s * 0.18, 0.09, 0.2).scale.set(0.8, 0.7, 1.4);
-    }
-    ball(0.035, pink, 0, 0.73, 0.34);
-    return bunny;
-  });
-  // spring flowers in the grass
-  const flower = i => { const a = i * 2.4, r = 2 + (i % 5) * 0.2; return [Math.cos(a) * r, Math.sin(a) * r]; };
-  [0xff6ad5, 0xffd23f, 0xffffff, 0xb06cff].forEach((colour, k) => {
-    const heads = many(new THREE.SphereGeometry(0.08, 8, 6), colour, 8, (o, i) => { const [x, z] = flower(i * 4 + k); o.position.set(x, 0.22, z); o.scale.y = 0.5; });
-    heads.material.dispose(); heads.material = matte(colour, 0.35);
-  });
-  many(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 5), 0x2f8f4e, 32, (o, i) => { const [x, z] = flower(i); o.position.set(x, 0.13, z); });
-  // blossom petals drifting over the whole plaza
-  const petals = headset ? 150 : 300, home = Array.from({ length: petals }, () => [rand(-18, 18), rand(0, 7), rand(-18, 44), rand(0.2, 0.45)]);
-  const fall = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(petals * 3), 3)),
-    new THREE.PointsMaterial({ color: 0xffb7d9, size: 0.07, transparent: true, opacity: 0.9, depthWrite: false }));
-  fall.frustumCulled = false; level.add(fall);
-  const drift = t => {
-    const a = fall.geometry.attributes.position;
-    home.forEach(([x, y, z, v], i) => a.setXYZ(i, x + Math.sin(t * 0.9 + i) * 0.5, ((y - t * v) % 7 + 7) % 7, z));
-    a.needsUpdate = true;
-  };
-  drift(0);
-  eggHunt();
+  crystalHunt();
+  let under = 0, shown = 0;
   lobbyAnim.push((dt, t) => {
-    drift(t); egg.rotation.y = t * 0.15;
-    bunnies.forEach((bunny, i) => { bunny.position.y = Math.max(0, Math.sin(t * 3 + i * 2)) * 0.35; });
+    const head = headPos();
+    under = Math.hypot(head.x, head.z) < 2.3 ? under + dt : 0;
+    const left = Math.ceil(5 - under);
+    if (under > 0 && left > 0 && left !== shown) { say(`The ship is taking you... ${left}`); tone(200 + (5 - left) * 120, 900, 0.3, 0.08, 'sine'); }
+    shown = under > 0 ? left : 0;
+    if (under >= 5) { under = -99; queueMicrotask(() => load('alien')); }
+    babies.forEach((d, i) => { d.position.y = Math.max(0, Math.sin(t * 3 + i * 1.7)) * 0.2; });
+    giants.forEach((d, i) => { d.rotation.z = Math.sin(t * 0.7 + i) * 0.03; });
+    flyers.forEach(({ f, wings }, i) => {
+      const a = t * 0.3 + i * 2.1, r = 9 + i * 3;
+      f.position.set(Math.cos(a) * r, 6 + Math.sin(t + i) * 0.4, Math.sin(a) * r); f.rotation.y = -a - Math.PI / 2;
+      wings.forEach((w, k) => { w.rotation.x = Math.sin(t * 6 + i) * (k ? -0.4 : 0.4); });
+    });
   });
 }
 
-// 20 Easter eggs round the plaza and Map Hall: 5 coins each, 100 more for the full set, back again every day
-const EGG_SPOTS = [[-8, 0.3, 7], [11, 3.3, 11], [-17, 0.3, -18], [17, 0.3, 10], [-2, 0.3, 17], [6, 0.3, -10], [-13, 0.3, -9], [13, 0.3, -17],
-  [-10, 5.3, 10], [0, 1.35, -7], [18, 0.3, -10], [-18, 0.3, 8], [8, 0.3, 2], [2, 0.3, 24], [-12, 0.3, 29], [12, 0.3, 34], [-6, 0.3, 39],
-  [16, 0.3, 44], [-13, 0.3, 45], [4, 0.3, 33]];
-function eggHunt() {
+// 20 alien crystals round the plaza and Map Hall: 5 coins each, 100 more for the full set, back again every day
+const CRYSTAL_SPOTS = [[-8, 0.4, 7], [11, 3.4, 11], [-17, 0.4, -18], [17, 0.4, 10], [-2, 0.4, 17], [6, 0.4, -10], [-13, 0.4, -9], [13, 0.4, -17],
+  [-10, 5.4, 10], [0, 1.4, -7], [18, 0.4, -10], [-18, 0.4, 8], [8, 0.4, 2], [2, 0.4, 24], [-12, 0.4, 29], [12, 0.4, 34], [-6, 0.4, 39],
+  [16, 0.4, 44], [-13, 0.4, 45], [4, 0.4, 33]];
+function crystalHunt() {
   const today = new Date().toDateString();
   if (save.hunt?.day !== today) save.hunt = { day: today, found: [] };
   const counter = canvasPlane(2.6, 0.9, 6, 3, -4, (g, w, h) => {
-    g.fillStyle = '#1b1433'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#ff8fc4'; g.font = `bold ${h * 0.3}px system-ui`; g.fillText('EASTER EGGS', w / 2, h * 0.3, w - 12);
-    g.fillStyle = '#f3ecff'; g.font = `bold ${h * 0.36}px system-ui`; g.fillText(`${save.hunt.found.length} / ${EGG_SPOTS.length}`, w / 2, h * 0.72, w - 12);
+    g.fillStyle = '#0d1a14'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#55ff66'; g.font = `bold ${h * 0.3}px system-ui`; g.fillText('ALIEN CRYSTALS', w / 2, h * 0.3, w - 12);
+    g.fillStyle = '#f3ecff'; g.font = `bold ${h * 0.36}px system-ui`; g.fillText(`${save.hunt.found.length} / ${CRYSTAL_SPOTS.length}`, w / 2, h * 0.72, w - 12);
   });
-  const colours = [0xff6f91, 0x5fc8ff, 0xb06cff, 0x55e08a, 0xffc93c];
-  EGG_SPOTS.forEach(([x, y, z], i) => {
+  const colours = [0x55ff66, 0x46e8ff, 0xd34bff];
+  CRYSTAL_SPOTS.forEach(([x, y, z], i) => {
     if (save.hunt.found.includes(i)) return;
-    const egg = piece(new THREE.SphereGeometry(0.22, 16, 12), mat(colours[i % 5], 0.6), x, y, z); egg.scale.y = 1.35;
-    piece(new THREE.TorusGeometry(0.22, 0.03, 8, 24), mat(0xffffff, 0.4), 0, 0, 0, egg).rotation.x = Math.PI / 2;
+    const gem = piece(new THREE.OctahedronGeometry(0.23), mat(colours[i % 3], 0.8), x, y, z); gem.scale.y = 1.6;
+    piece(new THREE.TorusGeometry(0.28, 0.018, 8, 24), unlit(colours[(i + 1) % 3]), 0, 0, 0, gem).rotation.x = Math.PI / 2;
     lobbyAnim.push((dt, t) => {
-      if (!egg.visible) return;
-      egg.rotation.y = t + i; egg.position.y = y + Math.sin(t * 2 + i) * 0.06;
+      if (!gem.visible) return;
+      gem.rotation.y = t * 1.5 + i; gem.position.y = y + Math.sin(t * 2 + i) * 0.06;
       const head = headPos(), up = head.y - y;
       if (Math.hypot(head.x - x, head.z - z) > 1 || up < -0.5 || up > 2.2) return;
-      egg.visible = false; save.hunt.found.push(i);
-      const all = save.hunt.found.length === EGG_SPOTS.length;
+      gem.visible = false; save.hunt.found.push(i);
+      const all = save.hunt.found.length === CRYSTAL_SPOTS.length;
       save.coins += all ? 105 : 5; buzz(0.6, 90); applySave(); counter.redraw(); tone(700, 1400, 0.3, 0.2, 'triangle');
-      say(all ? 'All the Easter eggs! +100 bonus coins' : `Easter egg ${save.hunt.found.length}/${EGG_SPOTS.length}! +5 coins`);
+      say(all ? 'All the alien crystals! +100 bonus coins' : `Alien crystal ${save.hunt.found.length}/${CRYSTAL_SPOTS.length}! +5 coins`);
     });
   });
 }
 
 function lobbyDetails() {
-  easter();
+  invasion();
   // giant title above the mission doors
   canvasPlane(10, 1.9, 0, 6.95, -21.85, (g, w, h) => {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -1507,7 +1662,7 @@ function lobbyDetails() {
     const fill = g.createLinearGradient(0, 0, 0, h * 0.75);
     fill.addColorStop(0, '#fff3a0'); fill.addColorStop(1, '#ff8a2a');
     g.strokeText('APEFULL', w / 2, h * 0.42, w - 40); g.fillStyle = fill; g.fillText('APEFULL', w / 2, h * 0.42, w - 40);
-    g.font = '700 36px system-ui'; g.fillStyle = '#f3ecff'; g.fillText('HAPPY EASTER', w / 2, h * 0.86);
+    g.font = '700 36px system-ui'; g.fillStyle = '#f3ecff'; g.fillText('ALIEN INVASION', w / 2, h * 0.86);
   });
 
   // stepping stones from spawn to each mission door
@@ -2086,7 +2241,7 @@ let hudShown = '';
 function drawHud() {
   const g = hudCanvas.getContext('2d');
   const task = { owner: 'Welcome to your private room', devroom: 'A secret room. Look around', escape: powered ? 'RUN to the green pad' : 'Pull the generator lever', lobby: 'Walk into a door to vote for a map', horror: `Find runes ${got}/5`, tag: `${tagLine()} Bananas ${got}/6`,
-    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
+    mall: 'Push trolleys and scoop up your friends!', store: 'Something is in here. Run for the red door!', graveyard: `Save the lost souls ${got}/5`, arctic: `Find ice crystals ${got}/5`, alien: `RUN! Find power cells ${got}/6`, dino: 'Watch the sky!', survival: `Floor is lava! Gems ${got}/3`, bunker: ['Find the keycard (west room)', 'Open the first east door: get the fuse', 'Open the far east door: get the files', 'Bunker cleared. Return to lobby'][got], football: `Score goals ${got}/3`, footyroom: 'Pick a pitch', crypt: 'Something is buried here', jungle: `Giant jungle: bananas ${got}/14`, volcano: `Don’t touch the lava! Crystals ${got}/12`, sky: `Sky islands: gems ${got}/10`, horrorroom: 'Choose your nightmare' }[area];
   let goalCost = 0;
   try { goalCost = ogCost(); } catch {}   // prices not loaded yet
   const now = [noteTime > 0 ? note : task, save.coins, goalCost].join('|');
@@ -2686,12 +2841,35 @@ function gravekeeper(g, legs) {
 }
 const MONSTER_SPEED = 1.8;   // used outside the chase
 const VR_CHASE = 4.5;        // chase speed in a headset
+// a tall, skinny grey thing with a swollen head, black eyes, needle teeth and long claws
+function creepyAlien(g, legs) {
+  const skin = mat(0x8fa89a, 0.12), black = unlit(0x020203), red = unlit(0xff1438), bone = unlit(0xe8ffd0);
+  const rod = (p, x, y, z, len, r, tilt = 0) => { const m = piece(new THREE.CylinderGeometry(r, r * 0.6, len, 7), skin, x, y, z, p); m.rotation.z = tilt; return m; };
+  piece(new THREE.SphereGeometry(0.22, 12, 10), skin, 0, 1.15, 0, g).scale.set(1, 1.7, 0.7);
+  piece(new THREE.SphereGeometry(0.34, 18, 14), skin, 0, 1.85, 0.05, g).scale.set(1.05, 1.15, 1);
+  for (const s of [-1, 1]) {
+    const eye = piece(new THREE.SphereGeometry(0.12, 12, 10), black, s * 0.15, 1.87, 0.32, g); eye.scale.set(0.8, 1.4, 0.5); eye.rotation.z = s * 0.6;
+    piece(new THREE.SphereGeometry(0.025, 6, 6), red, s * 0.15, 1.87, 0.39, g);
+    rod(g, s * 0.38, 1.1, 0.05, 0.85, 0.055, s * 0.35); rod(g, s * 0.56, 0.45, 0.15, 0.7, 0.045, s * 0.08);
+    for (let i = -1; i < 2; i++) piece(new THREE.ConeGeometry(0.025, 0.3, 5), bone, s * 0.6 + i * 0.07, 0.02, 0.18, g).rotation.x = Math.PI;
+    const leg = new THREE.Group(); leg.position.set(s * 0.13, 0.85, 0); g.add(leg); legs.push(leg);
+    rod(leg, 0, -0.42, 0, 0.85, 0.07);
+  }
+  piece(new THREE.SphereGeometry(0.11, 10, 8), black, 0, 1.63, 0.31, g).scale.set(1.3, 0.8, 0.4);
+  for (let i = -2; i <= 2; i++) piece(new THREE.ConeGeometry(0.016, 0.08, 4), bone, i * 0.05, 1.67, 0.36, g).rotation.x = Math.PI;
+}
 function monster(type, x, z, place = area) {
   const kind = VARIANTS[place] || VARIANTS.horror;
   const g = new THREE.Group(), legs = [];
   const [skin, h, speed] = { stalker: [0x0b0b0f, 2.1, 2.3], crawler: [0x3d1414, 0.6, 2.8], brute: [0x2c3a24, 1.6, 1.7] }[type];
   const tint = type === kind.base ? kind.color : skin;
   const look = type === kind.base && GORILLAS[place];
+  if (place === 'alien') {
+    creepyAlien(g, legs);
+    squash(g);
+    g.scale.setScalar({ stalker: 1.35, crawler: 0.85, brute: 1.8 }[type]); g.position.set(x, 0, z); level.add(g);
+    return void monsters.push({ g, legs, type, kind, speed: speed * kind.fast * MONSTER_SPEED, scare: 'reacher', home: V().set(x, 0, z), goal: V().set(x, 0, z), wait: 0 });
+  }
   if (place === 'arctic') {
     yeti(g, legs);
     squash(g).traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -2862,8 +3040,8 @@ function caught(m) {
 const BUNDLES = {
   'OG bundle': { items: ['Crown', 'Skull mask', 'Gold gloves'], price: 1000, z: 0.25, text: 'Crown + Skull + Gold gloves' },
   'Renny bundle': { items: ['Crown', 'Pink gloves', 'Disco glasses'], price: 1000, z: -8, text: 'Crown + Pink gloves + Disco glasses' },
-  // Bunny ears are last of the two hats, so they are the ones you wear; the chick hat is yours to swap to
-  'Easter bundle': { items: ['Chick hat', 'Bunny ears', 'Carrot gloves', 'Egg glasses'], price: 750, z: -12, text: 'Bunny ears + Chick hat + Carrot gloves + Egg glasses' },
+  // the antennae are last of the two hats, so they are the ones you wear; the UFO hat is yours to swap to
+  'Alien bundle': { items: ['UFO hat', 'Alien antennae', 'Slime gloves', 'Visitor glasses'], price: 750, z: -12, text: 'Antennae + UFO hat + Slime gloves + Visitor glasses' },
   'Jaffa bundle': { items: ['Orange crown', 'Jaffa cake hat', 'Orange slice glasses', 'Jaffa gloves', 'Jaffa tee'], price: 800, z: 6, text: 'Cake hat + Crown + Glasses + Gloves + Tee' },
   'Solar bundle': { items: ['Moon hat', 'Star glasses', 'Galaxy gloves'], price: 700, z: 10, text: 'Moon hat + Star glasses + Galaxy gloves' },
 };
@@ -2892,7 +3070,7 @@ function bundleStand(id) {
   part3d(skinOf([...bodyGeo.index.array, ...armTris[0].upper, ...armTris[1].upper]), bodyFur);
   part3d(skinOf([...armTris[0].hand, ...armTris[1].hand]), gloves ? gloveMat(gloves) : skinMat);
   const feet = new THREE.Box3().setFromObject(model).min.y;
-  for (const name of items.filter(n => n !== gloves && n !== 'Chick hat' && n !== 'Orange crown')) { const item = hatMesh(name); if (slotOf(name) !== 'shirt') item.position.set(...mountAt(name)); model.add(item); }
+  for (const name of items.filter(n => n !== gloves && n !== 'UFO hat' && n !== 'Orange crown')) { const item = hatMesh(name); if (slotOf(name) !== 'shirt') item.position.set(...mountAt(name)); model.add(item); }
   squash(model).scale.setScalar(1.2);
   model.position.set(x, 0.3 - feet * 1.2, z);   // feet on the pedestal
   // it turns a little from side to side so you can see the outfit
@@ -2923,21 +3101,24 @@ const HATS = [['Party hat', 30, 0xff5fa2], ['Horns', 60, 0xd9304f], ['Crown', 40
   ['Red gloves', 40, 0xd92b2b], ['Blue gloves', 40, 0x2463e0], ['Neon gloves', 120, 0x55ff33], ['Gold gloves', 500, 0xffcf3c], ['Galaxy gloves', 400, 0x6a2cd8],
   ['Skull mask', 350, 0xe8e2cc], ['Pumpkin mask', 150, 0xff7a10], ['Porcelain mask', 200, 0xf4f1ee], ['Stitched mask', 220, 0x9a7b4f],
   ['Plague mask', 300, 0x2a2622], ['Demon mask', 350, 0xa3101c], ['Void mask', 500, 0x050308], ['Top hat', 130, 0x15121c], ['Witch hat', 180, 0x3b1d5e], ['Pirate hat', 240, 0x221a16], ['Heart glasses', 100, 0xff2f6d], ['Laser glasses', 350, 0xff1010],
-  ['Zombie mask', 180, 0x6f8f52], ['Alien mask', 260, 0x7dffb0], ['Ghost gloves', 180, 0xdfeaff], ['Lava gloves', 350, 0xff4a0a], ['Bunny ears', 100, 0xf4f1ee], ['Chick hat', 120, 0xffd93b],
+  ['Zombie mask', 180, 0x6f8f52], ['Alien mask', 260, 0x7dffb0], ['Ghost gloves', 180, 0xdfeaff], ['Lava gloves', 350, 0xff4a0a], ['Alien antennae', 100, 0x6fe05a], ['UFO hat', 120, 0x9aa4b8],
   ['Pink gloves', 400, 0xff69b4], ['Disco glasses', 350, 0xc8d0ff],
-  ['Carrot gloves', 300, 0xff7f1f], ['Egg glasses', 300, 0xff8fc4],
-  ['Snowflake tee', 100, 0x1f5fbf], ['Snowman tee', 120, 0xc0262f], ['Easter egg tee', 120, 0x7ecf6a], ['Nordic stripes tee', 150, 0xf2f2f2], ['Northern lights tee', 250, 0x101838],
+  ['Slime gloves', 300, 0x55ff33], ['Visitor glasses', 300, 0x101418],
+  ['Snowflake tee', 100, 0x1f5fbf], ['Snowman tee', 120, 0xc0262f], ['UFO tee', 120, 0x241a4a], ['Nordic stripes tee', 150, 0xf2f2f2], ['Northern lights tee', 250, 0x101838],
   ['Orange crown', 200, 0xff8c1a], ['Jaffa cake hat', 200, 0xd9a45a], ['Orange slice glasses', 200, 0xff9a1f], ['Jaffa gloves', 250, 0xff7a00], ['Jaffa tee', 150, 0xff8c1a],
   ['Moon hat', 200, 0xfff1a8], ['Star glasses', 250, 0xffd23f],
-  ['Egg backbling', 120, 0x8fd8ff], ['Carrot backbling', 150, 0xff7f1f], ['Egg basket backbling', 250, 0xb9844a], ['Bunny backbling', 300, 0xf4f1ee], ['Golden egg backbling', 500, 0xffcf3c]];
+  ['Jetpack backbling', 120, 0xc8d0dc], ['Ray gun backbling', 150, 0xd34bff], ['Alien jar backbling', 250, 0x7fe8ff], ['Baby alien backbling', 300, 0x6fe05a], ['Flying saucer backbling', 500, 0x9aa4b8]];
 // which slot each thing is worn in: one hat, one pair of glasses, one pair of gloves and one backbling at a time
 // where a thing sits on a monkey: backblings go between the shoulders, everything else on the head
 const mountAt = name => slotOf(name) === 'back' ? [0, -0.45, 0.37] : slotOf(name) === 'glasses' ? [0, 0.115, -0.015] : [0, 0.17, 0.02];
 const slotOf = name => name.endsWith(' backbling') ? 'back' : /specs|glasses|shades|visor|mask/i.test(name) ? 'glasses' : name.endsWith('gloves') ? 'gloves' : name.endsWith(' tee') ? 'shirt' : 'hat';
-// Christmas things people already bought become the Easter ones, so nobody loses coins
-const SWAPPED = { 'Santa hat': 'Bunny ears', 'Reindeer antlers': 'Chick hat', 'Holly gloves': 'Carrot gloves', 'Snowflake glasses': 'Egg glasses', 'Christmas tree tee': 'Easter egg tee' };
-save.hats = save.hats.map(n => SWAPPED[n] || n);
-for (const slot of ['hat', 'glasses', 'gloves', 'shirt']) if (SWAPPED[save[slot]]) save[slot] = SWAPPED[save[slot]];
+// things bought for earlier seasons become the alien ones, so nobody loses coins
+const SWAPPED = {
+  'Santa hat': 'Alien antennae', 'Reindeer antlers': 'UFO hat', 'Holly gloves': 'Slime gloves', 'Snowflake glasses': 'Visitor glasses', 'Christmas tree tee': 'UFO tee',
+  'Bunny ears': 'Alien antennae', 'Chick hat': 'UFO hat', 'Carrot gloves': 'Slime gloves', 'Egg glasses': 'Visitor glasses', 'Easter egg tee': 'UFO tee', 'Egg backbling': 'Jetpack backbling', 'Carrot backbling': 'Ray gun backbling', 'Egg basket backbling': 'Alien jar backbling', 'Bunny backbling': 'Baby alien backbling', 'Golden egg backbling': 'Flying saucer backbling'
+};
+save.hats = [...new Set(save.hats.map(n => SWAPPED[n] || n))];
+for (const slot of ['hat', 'glasses', 'gloves', 'shirt', 'back']) if (SWAPPED[save[slot]]) save[slot] = SWAPPED[save[slot]];
 // drop anything a save says you own or wear that this version of the game doesn't have
 save.hats = save.hats.filter(n => HATS.some(h => h[0] === n));
 for (const slot of ['hat', 'glasses', 'gloves', 'shirt', 'back']) if (save[slot] && !HATS.some(h => h[0] === save[slot])) save[slot] = '';
@@ -2945,7 +3126,7 @@ const TABS = [['hat', 'Hats'], ['glasses', 'Face'], ['gloves', 'Gloves'], ['shir
 const WARDROBE_SET = HATS.slice(0, 10).map(h => h[0]);   // the lobby stands and wardrobe keep the first ten
 const gloveMats = {};
 function gloveMat(name) {
-  const c = HATS.find(h => h[0] === name)[2], shine = name === 'Gold gloves', glow = name === 'Neon gloves' || name === 'Lava gloves' || name === 'Ghost gloves' || name === 'Galaxy gloves';
+  const c = HATS.find(h => h[0] === name)[2], shine = name === 'Gold gloves', glow = name === 'Neon gloves' || name === 'Slime gloves' || name === 'Lava gloves' || name === 'Ghost gloves' || name === 'Galaxy gloves';
   return gloveMats[name] ||= new THREE.MeshStandardMaterial({ color: c, metalness: shine ? 0.7 : 0.1, roughness: shine ? 0.25 : 0.55,
     emissive: c, emissiveIntensity: glow ? 0.55 : 0.08 });
 }
@@ -3014,11 +3195,12 @@ function shirtParts(name) {
   } else if (name === 'Snowman tee') {
     dot(128, 170, 46, '#fff'); dot(128, 105, 32, '#fff'); dot(116, 98, 5, '#111'); dot(140, 98, 5, '#111'); dot(128, 112, 7, '#ff8a1e');
     for (const y of [155, 178, 200]) dot(128, y, 5, '#111');
-  } else if (name === 'Easter egg tee') {
-    const oval = (rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(128, 128, rx, ry, 0, 0, 7); g.fill(); };
-    oval(60, 78, '#ffb6d5');
-    g.fillStyle = '#fff3a0'; g.fillRect(70, 114, 116, 28);
-    for (const x of [92, 128, 164]) { dot(x, 90, 8, '#fff'); dot(x, 168, 8, '#5fc8ff'); }
+  } else if (name === 'UFO tee') {
+    const oval = (y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(128, y, rx, ry, 0, 0, 7); g.fill(); };
+    g.fillStyle = 'rgba(125,255,122,0.45)'; g.beginPath(); g.moveTo(105, 130); g.lineTo(151, 130); g.lineTo(190, 225); g.lineTo(66, 225); g.fill();
+    oval(105, 34, 30, '#7fe8ff'); oval(128, 80, 24, '#9aa4b8');
+    for (const x of [78, 103, 128, 153, 178]) dot(x, 130, 7, '#ffe45c');
+    for (let i = 0; i < 22; i++) dot((i * 97) % 256, (i * 37) % 90, 2, '#fff');
   } else if (name === 'Nordic stripes tee') {
     for (const [y, col] of [[60, '#b3202e'], [176, '#b3202e']]) {
       g.fillStyle = col; g.fillRect(0, y, 256, 34);
@@ -3114,12 +3296,12 @@ function buildHat(name) {
     }
     bridge(0xff3fa4);
   }
-  else if (name === 'Egg glasses') {   // two egg-shaped frames
-    for (const x of [-0.058, 0.058]) {
-      rim(x, c, 24); g.children[g.children.length - 1].scale.y = 1.35;
-      bit(new THREE.SphereGeometry(0.012, 8, 6), 0xfff3a0, x, -0.09, -0.215);
+  else if (name === 'Visitor glasses') {   // big slanted alien eyes
+    for (const s of [-1, 1]) {
+      const lens = bit(new THREE.SphereGeometry(0.05, 16, 12), c, s * 0.06, -0.15, -0.21); lens.scale.set(1.2, 0.75, 0.25); lens.rotation.z = s * 0.45;
+      bit(new THREE.SphereGeometry(0.008, 8, 6), 0x9dff8a, s * 0.045, -0.14, -0.225);
     }
-    bridge(c);
+    bridge(0x55ff66);
   }
   else if (name === 'Jaffa cake hat') {   // sponge, orange jelly, then chocolate
     bit(new THREE.CylinderGeometry(0.19, 0.17, 0.05, 24), c, 0, 0, 0);
@@ -3157,18 +3339,17 @@ function buildHat(name) {
     }
     bridge(c);
   }
-  else if (name === 'Bunny ears') {
-    bit(new THREE.TorusGeometry(0.135, 0.014, 8, 24), 0xff8fc4, 0, -0.02, 0).rotation.x = Math.PI / 2;
+  else if (name === 'Alien antennae') {
+    bit(new THREE.TorusGeometry(0.135, 0.014, 8, 24), 0x3a4054, 0, -0.02, 0).rotation.x = Math.PI / 2;
     for (const x of [-1, 1]) {
-      const outer = bit(new THREE.SphereGeometry(0.045, 12, 10), c, x * 0.085, 0.14, 0); outer.scale.set(1, 3.6, 0.6); outer.rotation.z = -x * 0.2;
-      const inner = bit(new THREE.SphereGeometry(0.025, 10, 8), 0xff9ac0, x * 0.085, 0.14, -0.022); inner.scale.set(1, 5, 0.4); inner.rotation.z = -x * 0.2;
+      bit(new THREE.CylinderGeometry(0.01, 0.01, 0.22, 8), c, x * 0.085, 0.09, 0).rotation.z = -x * 0.35;
+      bit(new THREE.SphereGeometry(0.042, 12, 10), c, x * 0.125, 0.2, 0);
     }
   }
-  else if (name === 'Chick hat') {   // a little chick sitting on your head
-    bit(new THREE.SphereGeometry(0.12, 16, 12), c, 0, 0.07, 0);
-    bit(new THREE.SphereGeometry(0.08, 14, 10), c, 0, 0.2, -0.03);
-    for (const x of [-0.03, 0.03]) bit(new THREE.SphereGeometry(0.012, 8, 6), 0x111111, x, 0.22, -0.102);
-    bit(new THREE.ConeGeometry(0.022, 0.05, 8), 0xff8c1a, 0, 0.19, -0.12).rotation.x = -Math.PI / 2;
+  else if (name === 'UFO hat') {   // a tiny saucer parked on your head
+    bit(new THREE.SphereGeometry(0.21, 24, 12), c, 0, 0.04, 0).scale.y = 0.24;
+    bit(new THREE.SphereGeometry(0.09, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x7fe8ff, 0, 0.075, 0);
+    for (let i = 0; i < 8; i++) bit(new THREE.SphereGeometry(0.018, 8, 6), i % 2 ? 0x55ff66 : 0xd34bff, Math.cos(i * 0.785) * 0.195, 0.04, Math.sin(i * 0.785) * 0.195);
   }
   else if (name === 'Round specs') { rim(-0.055, c, 24); rim(0.055, c, 24); bridge(c); }
   else if (name === '3D glasses') { for (const [x, lens] of [[-0.055, 0xff2b2b], [0.055, 0x18c8ff]]) { bit(new THREE.BoxGeometry(0.095, 0.065, 0.012), c, x, -0.15, -0.205); bit(new THREE.BoxGeometry(0.07, 0.04, 0.01), lens, x, -0.15, -0.215); } bridge(c); }
@@ -3186,38 +3367,43 @@ function buildHat(name) {
   else for (const s of [-1, 1]) part(g, new THREE.ConeGeometry(0.05, 0.22, 8), c, s * 0.12, 0, 0, 0.3).rotation.z = -s * 0.5;
   return g;
 }
-// ----- Easter backblings -----
+// ----- alien backblings -----
 function backModel(g, name, c, bit) {
   const ball = (r, colour, x, y, z) => bit(new THREE.SphereGeometry(r, 16, 12), colour, x, y, z);
-  const egg = (r, colour, x, y, z) => { const e = ball(r, colour, x, y, z); e.scale.y = 1.35; return e; };
-  const band = (r, colour, y, x = 0, z = 0) => { const b = bit(new THREE.TorusGeometry(r, r * 0.09, 6, 28), colour, x, y, z); b.rotation.x = Math.PI / 2; return b; };
-  if (name === 'Egg backbling' || name === 'Golden egg backbling') {
-    const gold = name === 'Golden egg backbling';
-    egg(0.16, c, 0, 0, 0);
-    band(0.152, gold ? 0xffffff : 0xff8fc4, 0.07); band(0.152, gold ? 0xffffff : 0xfff3a0, -0.07);
-    for (const x of [-0.08, 0, 0.08]) ball(0.022, gold ? 0xfff3a0 : 0xffffff, x, 0, x ? 0.14 : 0.16);
-    if (gold) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {   // little wings
-      const f = ball(0.05, 0xffffff, s * (0.21 + i * 0.035), 0.09 - i * 0.06, -0.02); f.scale.set(2 - i * 0.3, 0.55, 0.25); f.rotation.z = s * (0.5 - i * 0.2);
+  const tube = (r, h, colour, x, y, z) => bit(new THREE.CylinderGeometry(r, r, h, 16), colour, x, y, z);
+  const hoop = (r, colour, y, x = 0, z = 0) => { const b = bit(new THREE.TorusGeometry(r, 0.016, 8, 28), colour, x, y, z); b.rotation.x = Math.PI / 2; return b; };
+  if (name === 'Jetpack backbling') {
+    bit(new THREE.BoxGeometry(0.14, 0.2, 0.07), 0x3a4054, 0, 0, -0.01);
+    for (const x of [-0.11, 0.11]) {
+      tube(0.065, 0.26, c, x, 0, 0.03); ball(0.065, 0xff4a4a, x, 0.13, 0.03);
+      bit(new THREE.ConeGeometry(0.045, 0.14, 10), 0x55e8ff, x, -0.21, 0.03).rotation.x = Math.PI;
     }
-  } else if (name === 'Egg basket backbling') {
-    bit(new THREE.CylinderGeometry(0.17, 0.12, 0.17, 20, 1, true), c, 0, -0.08, 0.02).material.side = 2;
-    bit(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 20), c, 0, -0.165, 0.02);
-    band(0.17, 0x8a5a2b, 0.005, 0, 0.02); band(0.145, 0x8a5a2b, -0.085, 0, 0.02);
-    bit(new THREE.TorusGeometry(0.17, 0.016, 8, 24, Math.PI), 0x8a5a2b, 0, 0.005, 0.02);   // handle
-    [[-0.09, 0.02, 0.03, 0xff6f91], [0, 0.04, 0.07, 0x5fc8ff], [0.09, 0.02, 0.03, 0x55e08a], [-0.045, 0.06, -0.03, 0xffc93c], [0.05, 0.065, -0.02, 0xb06cff], [0, 0.01, -0.06, 0xffffff]]
-      .forEach(([x, y, z, colour]) => egg(0.055, colour, x, y, z + 0.02));
-  } else if (name === 'Carrot backbling') {
-    const carrot = new THREE.Group(); carrot.rotation.z = -0.6; g.add(carrot);
-    const add = (geo, colour, x, y, z) => part(carrot, geo, colour, x, y, z);
-    add(new THREE.ConeGeometry(0.09, 0.44, 16), c, 0, -0.06, 0).rotation.x = Math.PI;
-    for (const x of [-0.05, 0, 0.05]) add(new THREE.ConeGeometry(0.03, 0.17, 8), 0x3fae5a, x, 0.23, 0).rotation.z = -x * 8;
-  } else {   // a bunny riding along, looking backwards
-    egg(0.11, c, 0, -0.07, 0); ball(0.085, c, 0, 0.12, 0.02);
+  } else if (name === 'Ray gun backbling') {
+    const gun = new THREE.Group(); gun.rotation.z = 0.7; g.add(gun);
+    const add = (geo, colour, x, y, z) => part(gun, geo, colour, x, y, z);
+    add(new THREE.CylinderGeometry(0.055, 0.075, 0.24, 14), c, 0, 0, 0);
+    for (const y of [0.04, 0.1, 0.16]) add(new THREE.TorusGeometry(0.055, 0.012, 8, 20), 0x55ff66, 0, y, 0).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8), 0x9aa4b8, 0, 0.17, 0);
+    add(new THREE.SphereGeometry(0.035, 12, 10), 0x55ff66, 0, 0.24, 0);
+    add(new THREE.BoxGeometry(0.11, 0.06, 0.05), 0x3a4054, 0.09, -0.07, 0);
+  } else if (name === 'Alien jar backbling') {   // a little specimen along for the ride
+    tube(0.13, 0.04, 0x5a6278, 0, -0.17, 0.03); tube(0.13, 0.04, 0x5a6278, 0, 0.17, 0.03);
+    const glass = tube(0.12, 0.3, c, 0, 0, 0.03).material; glass.transparent = true; glass.opacity = 0.3; glass.depthWrite = false;
+    ball(0.07, 0x6fe05a, 0, 0.03, 0.03); ball(0.045, 0x6fe05a, 0, -0.07, 0.03);
+    for (const x of [-0.028, 0.028]) ball(0.022, 0x08120a, x, 0.04, 0.092).scale.z = 0.5;
+  } else if (name === 'Baby alien backbling') {
+    ball(0.09, c, 0, -0.08, 0).scale.y = 1.3; ball(0.12, c, 0, 0.1, 0.03);
     for (const s of [-1, 1]) {
-      ball(0.03, c, s * 0.045, 0.26, 0.02).scale.set(1, 3.2, 0.6); ball(0.016, 0xff9ac0, s * 0.045, 0.26, 0.038).scale.set(1, 4, 0.5);
-      ball(0.012, 0x221a16, s * 0.032, 0.14, 0.098); ball(0.04, c, s * 0.08, -0.17, 0.07);
+      const eye = ball(0.04, 0x08120a, s * 0.052, 0.11, 0.13); eye.scale.set(0.8, 1.3, 0.5); eye.rotation.z = s * 0.45;
+      tube(0.008, 0.1, c, s * 0.06, 0.24, 0.02).rotation.z = -s * 0.4; ball(0.022, 0xd34bff, s * 0.082, 0.29, 0.02);
+      ball(0.035, c, s * 0.1, -0.07, 0.04);
     }
-    ball(0.015, 0xff9ac0, 0, 0.11, 0.105);
+  } else {   // a flying saucer, worn flat against your back
+    const saucer = new THREE.Group(); saucer.rotation.x = Math.PI / 2; g.add(saucer);
+    const add = (geo, colour, x, y, z) => part(saucer, geo, colour, x, y, z);
+    add(new THREE.SphereGeometry(0.22, 28, 14), c, 0, 0, 0).scale.y = 0.24;
+    add(new THREE.SphereGeometry(0.09, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x7fe8ff, 0, 0.035, 0);
+    for (let i = 0; i < 8; i++) add(new THREE.SphereGeometry(0.02, 8, 6), i % 2 ? 0x55ff66 : 0xd34bff, Math.cos(i * 0.785) * 0.19, 0.035, Math.sin(i * 0.785) * 0.19);
   }
   return g;
 }
@@ -3608,7 +3794,25 @@ function ring(count, radius, color, size) {
   const points = Array.from({ length: count }, (_, i) => { const a = i / count * Math.PI * 2; return V().set(Math.cos(a) * radius, Math.sin(a * 2) * 0.08, Math.sin(a) * radius); });
   return new THREE.Points(new THREE.BufferGeometry().setFromPoints(points), new THREE.PointsMaterial({ color, size }));
 }
+// ----- ray guns lying around the alien planet -----
+const RAY_SHOTS = 10;
+let rayGuns = [];
+const rayParts = new THREE.Group(); heldStun.add(rayParts);
+{ const add = (geo, color, y, z) => { const m = piece(geo, unlit(color), 0, y, z, rayParts); m.rotation.x = Math.PI / 2; return m; };
+  add(new THREE.SphereGeometry(0.075, 14, 10), 0xd34bff, 0.04, -0.02);
+  add(new THREE.CylinderGeometry(0.022, 0.035, 0.22, 10), 0xc8d0dc, 0.04, -0.16);
+  for (const z of [-0.13, -0.19, -0.25]) add(new THREE.TorusGeometry(0.045, 0.009, 6, 16), 0x55ff66, 0.04, z).rotation.x = 0;
+  piece(new THREE.BoxGeometry(0.055, 0.13, 0.065), unlit(0x3a3a46), 0, -0.05, 0.03, rayParts); }
 function placeStun() {   // called every time an area loads
+  const alienMap = area === 'alien';
+  heldStun.children.forEach(c => c.visible = c === rayParts ? alienMap : !alienMap);
+  rayGuns = !alienMap ? [] : [[3, -3], [-16, -14], [18, -8], [-22, 20], [20, 26], [-40, -30], [38, -40], [-36, 36], [40, 38], [0, -45]].map(([x, z]) => {
+    const spot = V().set(x, 1, z); collide(spot, 0.4);
+    const gun = rayParts.clone(); gun.visible = true; gun.children.forEach(c => { c.geometry = c.geometry.clone(); c.material = c.material.clone(); });
+    gun.scale.setScalar(2.5); gun.position.copy(spot); level.add(gun);
+    halo(0, 0, 0, 0.6, 0xd34bff, gun);
+    return gun;
+  });
   stunFound = null; stunShots = 0; heldStun.visible = false;
   if (area === 'horrorroom') stunMap = HORROR_PICK[Math.random() * 2 | 0];   // pick again each visit
   if (area !== 'horror' || horrorMap !== stunMap) return;
@@ -3621,6 +3825,13 @@ function placeStun() {   // called every time an area loads
 }
 function updateStun(dt, touch) {
   stunWait -= dt;
+  for (const gun of [...rayGuns]) {
+    gun.rotation.y += 2 * dt;
+    if (stunShots < RAY_SHOTS && touch.some(t => t.distanceTo(gun.position) < 0.7)) {
+      level.remove(gun); rayGuns.splice(rayGuns.indexOf(gun), 1); stunShots = RAY_SHOTS; buzz(0.8, 150);
+      say(renderer.xr.isPresenting ? 'Ray gun! Pull the right trigger' : 'Ray gun! Press R to fire');
+    }
+  }
   if (stunFound) {
     stunFound.rotation.y += 2 * dt;
     if (touch.some(t => t.distanceTo(stunFound.position) < 0.55)) {
@@ -3630,7 +3841,7 @@ function updateStun(dt, touch) {
   }
   heldStun.visible = stunShots > 0;
   if (!heldStun.visible) return;
-  charges.forEach((c, i) => c.visible = i < stunShots);
+  charges.forEach((c, i) => c.visible = area !== 'alien' && i < stunShots);
   if (renderer.xr.isPresenting) {
     const hand = bySide()[1];
     heldStun.position.copy(hand.pos);
@@ -3643,21 +3854,33 @@ function updateStun(dt, touch) {
 }
 function fireStun() {
   if (stunShots <= 0 || stunWait > 0 || scare > 0 || menu.visible) return;
-  stunShots--; stunWait = 1.2;
+  const ray = area === 'alien', range = ray ? 25 : 9;
+  stunShots--; stunWait = ray ? 0.5 : 1.2;
   const from = heldStun.position.clone(), aim = V().set(0, 0, -1).applyQuaternion(heldStun.quaternion);
   const flat = aim.clone().setY(0).normalize(), head = headPos();
-  let end = from.clone().addScaledVector(aim, 9), hitOne = false;
+  let end = from.clone().addScaledVector(aim, range), hitOne = false;
   for (const m of monsters) {
     const chest = m.g.position.clone().setY(1), to = chest.clone().sub(from).setY(0);
-    if (to.length() > 9 || to.normalize().dot(flat) < 0.9 || !sees(head, chest)) continue;
+    if (to.length() > range || to.normalize().dot(flat) < 0.9 || !sees(head, chest)) continue;
     m.stun = STUN_TIME; m.search = 0; end = chest; hitOne = true;
+    if (m.queen) {
+      effect(ring(30, 2, 0xffcf3c, 0.3), 0.6, (o, age) => { o.position.copy(chest).setY(4); o.scale.setScalar(1 + age * 3); });
+      m.stun = 1.2;
+      if (--m.queen === 0) { level.remove(m.g); monsters = monsters.filter(x => x !== m); save.coins += 50; applySave(); cut('YOU BEAT THE ALIEN QUEEN', '+50 coins'); }
+      continue;
+    }
+    if (ray) {   // zapped: the alien is blasted back to where it started
+      effect(ring(24, 0.8, 0xd34bff, 0.18), 0.6, (o, age) => { o.position.copy(chest); o.scale.setScalar(1 + age * 4); });
+      m.g.position.copy(m.home); m.goal.copy(m.home);
+      continue;
+    }
     effect(ring(5, 0.4, 0xffe45c, 0.14), STUN_TIME, (o, age) => {
       o.position.copy(m.g.position).setY(m.type === 'crawler' ? 1.4 : 2.5); o.rotation.y = age * 5; o.visible = !!m.g.parent;
     });
   }
-  effect(new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, end]), new THREE.LineBasicMaterial({ color: 0x5ae8ff, transparent: true })), 0.25, () => {});
+  effect(new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, end]), new THREE.LineBasicMaterial({ color: ray ? 0xff4bf0 : 0x5ae8ff, transparent: true })), 0.25, () => {});
   tone(1400, 200, 0.3, 0.3, 'square'); buzz(1, 120);
-  say((hitOne ? 'Stunned! ' : 'Missed. ') + (stunShots ? `${stunShots} shots left` : 'Stun gun empty'));
+  say((hitOne ? (ray ? 'ZAP! ' : 'Stunned! ') : 'Missed. ') + (stunShots ? `${stunShots} shots left` : ray ? 'Find another ray gun!' : 'Stun gun empty'));
 }
 
 function updateGame(dt, time) {
@@ -3899,7 +4122,7 @@ function furnish(name) {
   if (name === 'crypt' || name === 'survival' || name === 'mall' || name === 'store') return;   // nothing sits in the lava
   if (BIG.includes(name)) return;
   const half = (areaSize[name] || 28) / 2;
-  if (!['lobby', 'football', 'footyroom', 'horrorroom', 'owner', 'devroom'].includes(name)) {
+  if (!['lobby', 'football', 'footyroom', 'horrorroom', 'owner', 'devroom', 'dino'].includes(name)) {
     drawer(half - 1, half - 4, 'medkit'); drawer(1 - half, half - 4, 'battery');
     item('battery', 2, 0.4, 2); item('medkit', -half + 3, 0.4, 1);
   }
@@ -4016,6 +4239,7 @@ function updatePlus(dt) {
 
 // ---------- MONSTER TYPES, CUTSCENES, SECRETS ----------
 const VARIANTS = {
+  alien:    { base: 'stalker', color: 0x8fa89a, fast: 1.15, weak: 'light', smart: true, sight: 16 },
   arctic:   { base: 'brute', color: 0xe9f1f7, fast: 1.2, weak: 'light', smart: true, sight: 15 },
   graveyard: { base: 'brute', color: 0xb9b39a, fast: 1.1, weak: 'light', smart: true, sight: 16 },
   tag:      { base: 'crawler', color: 0x7a5a10, fast: 1.3, weak: 'still', extra: 'spikes' },
@@ -4118,7 +4342,7 @@ save.friends ||= []; save.asks ||= []; save.sent ||= {};
 let fp = null, friendPick = null;
 const fid = id => 'apefull-f-' + id;
 // ----- your profile: an icon, a colour and a status that friends see -----
-const P_ICONS = ['🐵', '🦍', '🍌', '👑', '💀', '👻', '🔥', '⚽', '🐣', '🛒', '🚀', '⭐', '😎', '👹', '🌈', '☢️'];
+const P_ICONS = ['🐵', '🦍', '🍌', '👑', '💀', '👻', '🔥', '⚽', '👽', '🛒', '🚀', '⭐', '😎', '👹', '🌈', '☢️'];
 const P_COLOURS = [['Blue', '#2f6fd0'], ['Red', '#c8364a'], ['Green', '#278a4a'], ['Purple', '#7a48c0'], ['Orange', '#d97a1a'], ['Pink', '#d94f94'], ['Black', '#20222c']];
 const P_STATUS = ['', 'Come join me!', 'Playing football', 'In the mall', 'Surviving the lava', 'AFK', 'Do not scare me'];
 const profileOf = p => ({ icon: P_ICONS.includes(p?.icon) ? p.icon : '🐵', bg: P_COLOURS[p?.bg] ? p.bg : 0, status: String(p?.status || '').replace(/[\x00-\x1f]/g, '').slice(0, 24), about: String(p?.about || '').replace(/[\x00-\x1f]/g, '').slice(0, 100) });
@@ -4543,10 +4767,10 @@ function updateMini(dt) {
 
 // ---------- OWNER EXCLUSIVES AND RARITY ----------
 const BADGES = ['👑 Founder', '🛠️ Developer', '🔥 Owner', '💎 Legendary', '🐵 Creator'];
-const RARITY = { 'Egg backbling': 'Common', 'Carrot backbling': 'Uncommon', 'Egg basket backbling': 'Rare', 'Bunny backbling': 'Epic', 'Golden egg backbling': 'Legendary', 'Orange crown': 'Epic', 'Jaffa cake hat': 'Legendary', 'Orange slice glasses': 'Rare', 'Jaffa gloves': 'Epic', 'Jaffa tee': 'Rare', 'Moon hat': 'Legendary', 'Star glasses': 'Epic', 'Snowflake tee': 'Common', 'Snowman tee': 'Uncommon', 'Easter egg tee': 'Uncommon', 'Nordic stripes tee': 'Rare', 'Northern lights tee': 'Epic', 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Alien mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
+const RARITY = { 'Jetpack backbling': 'Common', 'Ray gun backbling': 'Uncommon', 'Alien jar backbling': 'Rare', 'Baby alien backbling': 'Epic', 'Flying saucer backbling': 'Legendary', 'Orange crown': 'Epic', 'Jaffa cake hat': 'Legendary', 'Orange slice glasses': 'Rare', 'Jaffa gloves': 'Epic', 'Jaffa tee': 'Rare', 'Moon hat': 'Legendary', 'Star glasses': 'Epic', 'Snowflake tee': 'Common', 'Snowman tee': 'Uncommon', 'UFO tee': 'Uncommon', 'Nordic stripes tee': 'Rare', 'Northern lights tee': 'Epic', 'Top hat': 'Uncommon', 'Witch hat': 'Rare', 'Pirate hat': 'Epic', 'Heart glasses': 'Uncommon', 'Laser glasses': 'Epic', 'Zombie mask': 'Rare', 'Alien mask': 'Epic', 'Ghost gloves': 'Rare', 'Lava gloves': 'Legendary', 'Skull mask': 'Uncommon', 'Pumpkin mask': 'Uncommon', 'Porcelain mask': 'Rare', 'Stitched mask': 'Rare', 'Plague mask': 'Epic', 'Demon mask': 'Epic', 'Void mask': 'Legendary', 'Party hat': 'Common', Horns: 'Uncommon', Shades: 'Rare', Crown: 'Epic', Halo: 'Legendary',
   'Purple hat': 'Uncommon', 'Cyan hat': 'Uncommon', 'Football cap': 'Rare', 'Basketball cap': 'Rare', 'Disco ball cap': 'Legendary',
   'Round specs': 'Common', '3D glasses': 'Uncommon', 'Star shades': 'Rare', 'Cyber visor': 'Epic',
-  'Red gloves': 'Common', 'Blue gloves': 'Common', 'Neon gloves': 'Rare', 'Gold gloves': 'Epic', 'Galaxy gloves': 'Legendary', 'Bunny ears': 'Rare', 'Chick hat': 'Rare', 'Pink gloves': 'Epic', 'Disco glasses': 'Epic', 'Carrot gloves': 'Rare', 'Egg glasses': 'Epic' };
+  'Red gloves': 'Common', 'Blue gloves': 'Common', 'Neon gloves': 'Rare', 'Gold gloves': 'Epic', 'Galaxy gloves': 'Legendary', 'Alien antennae': 'Rare', 'UFO hat': 'Rare', 'Pink gloves': 'Epic', 'Disco glasses': 'Epic', 'Slime gloves': 'Rare', 'Visitor glasses': 'Epic' };
 save.style ||= {};
 let flyTime = 0, clockT = 0, target = 0;
 const badges = st => st?.Badge ? BADGES[st.Badge - 1] : BADGES.map(b => b.split(' ')[0]).join('');
@@ -4563,9 +4787,27 @@ function makeFx(body) {
   fx.trail = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.07 })); fx.trail.frustumCulled = false; scene.add(fx.trail);
   return fx;
 }
+// every monster in the game: [menu name, monster type, the map it comes from, golden]
+const DISGUISES = [['Slasher', 'stalker', 'horror'], ['Hooded one', 'stalker', 'bunker'], ['Crawler', 'crawler', 'horror'], ['Spiky crawler', 'crawler', 'tag'],
+  ['Green-eyed crawler', 'crawler', 'football'], ['Brute', 'brute', 'horror'], ['Spiky brute', 'brute', 'bunker'], ['Brimstone gorilla', 'brute', 'survival'],
+  ['Reacher', 'brute', 'escape'], ['Horned stalker', 'stalker', 'escape'], ['Yeti', 'brute', 'arctic'], ['Gravekeeper', 'brute', 'graveyard'],
+  ['Alien', 'stalker', 'alien'], ['Golden monster', 'stalker', 'horror', true]];
+function disguiseModel(name, type, map, golden) {
+  monster(type, 0, 0, map);
+  const g = monsters.pop().g;
+  level.remove(g);
+  if (golden) g.traverse(o => { if (o.isMesh) o.material = gold.clone(); });
+  g.position.set(0, 0, 0); g.updateMatrixWorld(true);
+  const size = new THREE.Box3().setFromObject(g).getSize(V());
+  g.scale.multiplyScalar(1.8 / Math.max(size.x, size.y, size.z));   // shrink each one to about player size
+  g.position.set(0, -1.4, 0); g.rotation.y = Math.PI;
+  return g;
+}
 function dressOwner(who, body, arms, st, badge, isBoss) {
   const fx = who.fx ||= makeFx(body);
-  if (st.Disguise && !who.beast) { monster('stalker', 0, 0, 'horror'); who.beast = monsters.pop().g; who.beast.scale.setScalar(0.7); who.beast.position.set(0, -1.4, 0); who.beast.rotation.y = Math.PI; body.add(who.beast); }
+  const pick = st.Disguise | 0;
+  if (who.beast && who.beastPick !== pick) { body.remove(who.beast); who.beast = null; body.children.forEach(o => { if (!o.isSprite) o.visible = true; }); }
+  if (DISGUISES[pick - 1] && !who.beast) { who.beast = disguiseModel(...DISGUISES[pick - 1]); who.beastPick = pick; body.add(who.beast); }
   body.userData.disguised = !!st.Disguise;
   if (who.beast) { body.children.forEach(o => { if (!o.isSprite) o.visible = !st.Disguise; }); who.beast.visible = !!st.Disguise; }
   fx.extras.visible = !!st['Eyes and crown'] && !st.Disguise; fx.crown.rotation.y = clockT * 2;
@@ -4769,7 +5011,7 @@ function load(name) {
   closeMenu();
   areas[name]();
   addVoteBoard(name);
-  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic'].includes(name)) batchBoxes();
+  if (BIG.includes(name) || ['lobby', 'crypt', 'tag', 'graveyard', 'bunker', 'arctic', 'alien'].includes(name)) batchBoxes();
   furnish(name);
   secrets();
   decorate(name);
@@ -4792,10 +5034,10 @@ function load(name) {
   recent.length = 0;
   hands.forEach(h => { h.anchor = null; h.ready = false; });
 }
-const areaSize = { arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
+const areaSize = { dino: 60, alien: 110, arctic: 48, crypt: 20, jungle: 130, volcano: 90, sky: 120, graveyard: 40, devroom: 10, owner: 16, store: 36, mall: 48, lobby: 44, escape: 30, bunker: 64, horror: 48, football: 36, footyroom: 18, horrorroom: 18, tag: 56, survival: 44 };
 
 // highest your head can go on each map, so nobody can jump or climb out of the top
-const ceiling = { arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
+const ceiling = { dino: 9, alien: 9, arctic: 7.5, crypt: 4.8, jungle: 17, volcano: 12, sky: 14, graveyard: 5.8, devroom: 3.8, owner: 5.8, store: 3.8, mall: 8.5, lobby: 7.5, escape: 4.8, bunker: 3.55, horror: 5, football: 4.5, footyroom: 4.8, horrorroom: 4.8, tag: 6.8, survival: 33 };
 const MAX_FALL = 15;       // stops long falls passing through thin platforms
 
 const recent = [];   // last few pushes, averaged so leaps feel smooth
@@ -5086,7 +5328,27 @@ const KEYS = ['ABCDEF', 'GHIJKL', 'MNOPQR', 'STUVWX', 'YZ0123', '456789'];
 let shopPick = '', shopTab = 'hat';
 const inShop = () => page === 'shop' || page === 'item';
 // a picture of every hat, photographed from its 3D model the first time the shop is opened
-let thumbs = null;
+let thumbs = null, faces = null;
+// a picture of every monster, taken the first time the disguise list is opened
+function monsterThumb(i) {
+  if (!faces) {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(192, 192, false);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
+    faces = DISGUISES.map(d => {
+      const shot = new THREE.Scene(), m = disguiseModel(...d), sun = new THREE.DirectionalLight(0xffffff, 3);
+      m.position.set(0, 0, 0); m.rotation.y = 0;   // face the camera
+      sun.position.set(1, 2, 3); shot.add(new THREE.HemisphereLight(0xffffff, 0x777799, 3), sun, m);
+      const ball = new THREE.Box3().setFromObject(m).getBoundingSphere(new THREE.Sphere());
+      cam.position.set(0.3, 0.2, 1).normalize().multiplyScalar(ball.radius * 3.5).add(ball.center); cam.lookAt(ball.center);
+      r.render(shot, cam);
+      const c = Object.assign(document.createElement('canvas'), { width: 192, height: 192 });
+      c.getContext('2d').drawImage(r.domElement, 0, 0);
+      return c;
+    });
+    r.dispose(); r.forceContextLoss();
+  }
+  return faces[i];
+}
 function thumb(name) {
   if (!thumbs) {
     thumbs = {};
@@ -5137,10 +5399,15 @@ function items() {
       ['Disco party', () => { closeMenu(); command('disco'); }],
       ['Coin rain (+100 each)', () => { closeMenu(); command('give', 'coins'); }],
       ['Wipe all monsters', () => { closeMenu(); command('wipe'); }], up];
+    if (page === 'disguise') {
+      const at = st.from || 0, wear = i => set(() => { st.Disguise = i; dress(); });
+      return [['No disguise', wear(0)], ...DISGUISES.slice(at, at + 5).map(([n], i) => [st.Disguise === at + i + 1 ? `✓ ${n}` : n, wear(at + i + 1)]),
+        ['More monsters', set(() => st.from = (at + 5) % DISGUISES.length)], ['Back', go('style')]];
+    }
     if (page === 'style') return [next('Badge', ['All', ...BADGES]), next('Hands', ['Normal', 'Golden', 'Lava claws', 'Red glow']), next('Skin', ['Normal', 'Rainbow glow', 'Gold pulse']),
       next('Eyes and crown', ['Off', 'On']), next('Trail', ['Off', 'Gold', 'Fire', 'Galaxy']), next('Mask', ['None', 'Gold mask', 'Demon horns']), next('No footsteps', ['Off', 'On']), up];
     if (page === 'powers') return [['Fly for 30s (A / Space)', () => { fly = true; flyTime = 30; closeMenu(); }], ['Teleport to player', teleport],
-      next('Invisible', ['Off', 'On']), next('Disguise', ['Off', 'Monster']), next('Gold torch', ['Off', 'On']), ['Owner room', () => load('owner')], up];
+      next('Invisible', ['Off', 'On']), [`Disguise: ${DISGUISES[st.Disguise - 1]?.[0] || 'Off'}`, go('disguise')], next('Gold torch', ['Off', 'On']), ['Owner room', () => load('owner')], up];
     if (page === 'world') return [['Spawn monster', () => { const h = headPos(); monster('brute', h.x + 6, h.z - 6); closeMenu(); }],
       ['Change weather', () => ownerCast(10 + (['clear', 'rain', 'fog', 'storm'].indexOf(weather) + 1) % 4)], ['Alarm', () => ownerCast(3)], ['Power cut', () => ownerCast(4)], up];
     if (page === 'tools') return [
@@ -5317,6 +5584,12 @@ function draw() {
       g.font = '16px system-ui'; g.fillText(state, x + 64, y + 31, w - 72);
       g.fillStyle = on ? '#16120a' : '#ffd27a'; g.fillText(prof.status, x + 64, y + 46, w - 72);
       g.textAlign = 'center'; return;
+    }
+    if (page === 'disguise' && i > 0 && i < list.length - 2) {   // a picture of the monster beside its name
+      fill(x + 4, y + 2, h - 4, h - 4, '#aab6d8', '#6f7ca3');
+      g.drawImage(monsterThumb((save.style.from || 0) + i - 1), x + 4, y + 2, h - 4, h - 4);
+      g.fillStyle = on ? '#16120a' : '#eef2ff'; g.font = '600 28px system-ui';
+      return g.fillText(label, x + (w + h) / 2, y + h / 2, w - h - 20);
     }
     if (!card) { g.font = '600 30px system-ui'; return g.fillText(label, x + w / 2, y + h / 2, w - (page === 'friends' ? 14 : 32)); }
     const [name, state] = label.split('\n');
@@ -5952,7 +6225,7 @@ scareButton.onclick = () => { save.mild = !save.mild; applySave(); scareText(); 
 renderer.xr.addEventListener('sessionstart', leaveStart);
 
 // ----- fade in with the area name whenever you arrive somewhere -----
-const AREA_TITLES = { store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'THE JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
+const AREA_TITLES = { dino: 'DINOSAUR TIMES', alien: 'THE ALIEN PLANET', store: 'CLOSING TIME', mall: 'SHOPPING MALL', arctic: 'THE ARCTIC', crypt: 'THE HIDDEN CRYPT', jungle: 'THE GIANT JUNGLE', volcano: 'THE VOLCANO', sky: 'SKY ISLANDS', graveyard: 'THE GRAVEYARD', lobby: 'DINOSAUR JUNGLE', tag: 'TAG', horror: 'THE CELLAR', survival: 'BRIMSTONE CLIMB', football: 'FOOTBALL', bunker: 'THE BUNKER', escape: 'THE ESCAPE', owner: 'OWNERS’ ROOM', devroom: '???' };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthTest: false, fog: false }));
 veil.position.z = -0.4; veil.renderOrder = 36; camera.add(veil);
 const titleCanvas = Object.assign(document.createElement('canvas'), { width: 512, height: 96 });
