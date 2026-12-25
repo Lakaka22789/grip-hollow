@@ -5359,5 +5359,247 @@ const up=update;update=(dt,t,axes,yaw)=>{
   },12000);
 })();
 </script>
+
+<!-- THE ABYSS UPDATE: lightweight optional systems -->
+<style id="abyss-update-css">
+#abyss-launch{position:fixed;z-index:9000;right:16px;bottom:18px;border:1px solid #b99b59;background:#17130f;color:#f5e8c8;border-radius:12px;padding:11px 15px;font:700 13px system-ui;letter-spacing:1px;box-shadow:0 4px 22px #0009;cursor:pointer}
+#abyss-panel{position:fixed;z-index:9001;inset:4vh 4vw;background:rgba(10,10,12,.96);color:#eee8dc;border:1px solid #8d7449;border-radius:16px;padding:18px;display:none;overflow:auto;font:14px system-ui;box-shadow:0 0 70px #000;}
+#abyss-panel h2{margin:0 0 4px;color:#e6c98d;letter-spacing:3px}#abyss-panel .sub{color:#aaa;margin-bottom:14px}#abyss-panel .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px}#abyss-panel button{background:#28231d;color:#f4e8d1;border:1px solid #66563c;border-radius:9px;padding:10px;cursor:pointer;text-align:left}#abyss-panel button:hover{background:#403326}#abyss-panel .wide{grid-column:1/-1}#abyss-close{float:right;text-align:center!important}#abyss-panel .stat{padding:10px;background:#1d1b19;border-radius:9px;border:1px solid #39332b}#abyss-panel small{color:#b9a98c}#abyss-toast{position:fixed;z-index:9002;left:50%;top:13%;transform:translateX(-50%);background:#111d;color:#f3e5c6;border:1px solid #a58b5b;padding:12px 18px;border-radius:9px;display:none;max-width:85vw;text-align:center;font:600 14px system-ui;pointer-events:none}#abyss-static{position:fixed;inset:0;z-index:8998;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,#fff1 0 1px,transparent 1px 4px);mix-blend-mode:screen}#abyss-vignette{position:fixed;inset:0;z-index:8997;pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 35%,#000 100%)}
+@media(max-width:600px){#abyss-panel{inset:2vh 2vw;padding:13px}#abyss-launch{right:8px;bottom:8px}}
+</style>
+<button id="abyss-launch" type="button" aria-label="Open Field Kit">FIELD KIT [N]</button>
+<div id="abyss-static"></div><div id="abyss-vignette"></div><div id="abyss-toast" role="status"></div>
+<section id="abyss-panel" aria-label="Field kit">
+ <button id="abyss-close" type="button">CLOSE ✕</button><h2>THE ABYSS UPDATE</h2><div class="sub">Field kit • Your expedition record is saved on this device</div>
+ <div class="grid">
+  <div class="stat"><small>EXPEDITION TIME</small><div id="abyss-time">00:00</div></div><div class="stat"><small>COMPOSURE</small><div id="abyss-sanity">100%</div></div><div class="stat"><small>MEMORY FRAGMENTS</small><div id="abyss-fragments">0 / 8</div></div><div class="stat"><small>DISCOVERIES</small><div id="abyss-discoveries">0</div></div>
+  <button id="abyss-journal">📓 Open expedition journal</button><button id="abyss-objectives">📍 View current objectives</button><button id="abyss-evidence">🗂️ Evidence archive</button><button id="abyss-achievements">🏅 Achievement collection</button><button id="abyss-fragment">🔎 Search for a memory fragment</button><button id="abyss-sound">🎧 Toggle ambient audio</button><button id="abyss-comfort">🛡️ Toggle comfort effects</button><button id="abyss-subtitles">💬 Toggle event captions</button><button id="abyss-stats">📊 Expedition statistics</button><button id="abyss-reset">↻ Reset local expedition record</button>
+  <div class="stat wide" id="abyss-content" aria-live="polite">Your notes and discoveries will appear here. Stay alert.</div>
+ </div>
+</section>
+<script id="abyss-update-script">
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id); if(!$('abyss-panel')||window.__abyssUpdateLoaded)return; window.__abyssUpdateLoaded=true;
+ const KEY='oot_abyss_record_v1'; let data; try{data=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){data={}}
+ data.fragments=Array.isArray(data.fragments)?data.fragments:[];data.events=Array.isArray(data.events)?data.events:[];data.achievements=Array.isArray(data.achievements)?data.achievements:[];data.discoveries=Number(data.discoveries)||0;data.started=data.started||Date.now();data.sanity=Number.isFinite(data.sanity)?data.sanity:100;data.comfort=data.comfort!==false;data.captions=data.captions!==false;data.audio=false;
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+ const toast=(msg)=>{const t=$('abyss-toast');t.textContent=msg;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',3500)};
+ const log=(msg)=>{data.events.unshift({t:new Date().toLocaleTimeString(),m:msg});data.events=data.events.slice(0,40);save();if(data.captions)toast(msg)};
+ const fragments=['A note in familiar handwriting: “Do not trust the clocks.”','A torn photograph. Someone has scratched out every face.','A cassette label reads: PLAY ONLY WHEN ALONE.','A map marks a corridor that does not exist.','A voice on the tape whispers your name.','A maintenance report says the lights are listening.','A page describes this exact room, dated tomorrow.','The final fragment simply says: “You came back.”'];
+ const objectives=['Explore carefully and keep track of unusual sounds.','Find a memory fragment hidden somewhere in the maze.','Record three strange events in your journal.','Stay composed when the environment changes.'];
+ const start=Date.now();let audioCtx=null,ambient=false;
+ function update(){const elapsed=Math.floor((Date.now()-start)/1000);$('abyss-time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');$('abyss-sanity').textContent=Math.round(data.sanity)+'%';$('abyss-fragments').textContent=data.fragments.length+' / 8';$('abyss-discoveries').textContent=data.discoveries;}
+ function unlock(id,label){if(!data.achievements.includes(id)){data.achievements.push(id);save();toast('ACHIEVEMENT UNLOCKED: '+label)}}
+ function event(){const events=['The fluorescent lights briefly fall out of rhythm.','A distant door closes. You cannot tell which direction it came from.','Your footsteps seem to continue for a moment after you stop.','A clock ticks somewhere behind the walls.','A faint radio tone fades into static.','For a second, the corridor feels much longer.','Something knocks three times. Then silence.','The air grows still. Even the building seems to be listening.'];const msg=events[Math.floor(Math.random()*events.length)];data.sanity=Math.max(15,data.sanity-(4+Math.random()*5));log(msg);if(data.events.length>=1)unlock('first_event','FIRST DISTURBANCE');if(data.events.length>=5)unlock('listener','THE LISTENER');if(data.comfort){$('abyss-vignette').style.opacity='.55';setTimeout(()=>$('abyss-vignette').style.opacity='0',1600)}if(Math.random()<.35){$('abyss-static').style.opacity='.35';setTimeout(()=>$('abyss-static').style.opacity='0',180)}}
+ $('abyss-launch').onclick=()=>{$('abyss-panel').style.display='block';update()};$('abyss-close').onclick=()=>{$('abyss-panel').style.display='none'};document.addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const p=$('abyss-panel');p.style.display=p.style.display==='block'?'none':'block';update()}if(e.code==='Escape')$('abyss-panel').style.display='none'});
+ $('abyss-journal').onclick=()=>{$('abyss-content').innerHTML='<b>EXPEDITION JOURNAL</b><br>'+data.fragments.map((f,i)=>'<p><small>MEMORY '+(i+1)+'</small><br>'+f+'</p>').join('')+'<hr>'+data.events.map(x=>'<p><small>'+x.t+'</small> — '+x.m+'</p>').join('')||'No entries yet. Search for fragments and watch for anomalies.'};
+ $('abyss-objectives').onclick=()=>{$('abyss-content').innerHTML='<b>FIELD OBJECTIVES</b><ol>'+objectives.map(x=>'<li>'+x+'</li>').join('')+'</ol><small>Objectives are guidance for exploration; they do not change the main story route.</small>'};
+ $('abyss-evidence').onclick=()=>{$('abyss-content').innerHTML='<b>EVIDENCE ARCHIVE</b><p>Fragments recovered: '+data.fragments.length+'/8</p><p>Recorded disturbances: '+data.events.length+'</p><p>Every recovered fragment is stored in your expedition journal on this device.</p>'};
+ $('abyss-achievements').onclick=()=>{$('abyss-content').innerHTML='<b>ACHIEVEMENTS</b><p>'+(['first_event|First Disturbance','listener|The Listener','collector|Memory Collector','complete|Pieces of the Past'].map(x=>{let [id,n]=x.split('|');return (data.achievements.includes(id)?'🏅 ':'🔒 ')+n}).join('<br>'))+'</p>'};
+ $('abyss-fragment').onclick=()=>{if(data.fragments.length>=8){toast('All memory fragments have been recovered.');return}const f=fragments[data.fragments.length];data.fragments.push(f);data.discoveries++;save();log('Memory fragment '+data.fragments.length+' recovered.');if(data.fragments.length>=3)unlock('collector','MEMORY COLLECTOR');if(data.fragments.length===8)unlock('complete','PIECES OF THE PAST');update();$('abyss-content').textContent=f};
+ $('abyss-sound').onclick=()=>{ambient=!ambient;if(ambient){try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sine';osc.frequency.value=48;gain.gain.value=.012;osc.connect(gain);gain.connect(audioCtx.destination);osc.start();window.__abyssDrone={osc,gain};}catch(e){ambient=false;toast('Ambient audio is unavailable in this browser.')}}else if(window.__abyssDrone){window.__abyssDrone.osc.stop();window.__abyssDrone=null}toast('Ambient audio '+(ambient?'enabled':'disabled'))};
+ $('abyss-comfort').onclick=()=>{data.comfort=!data.comfort;save();$('abyss-vignette').style.display=data.comfort?'block':'none';$('abyss-static').style.display=data.comfort?'block':'none';toast('Comfort effects '+(data.comfort?'enabled':'disabled'))};
+ $('abyss-subtitles').onclick=()=>{data.captions=!data.captions;save();toast('Event captions '+(data.captions?'enabled':'disabled'))};
+ $('abyss-stats').onclick=()=>{$('abyss-content').innerHTML='<b>EXPEDITION STATISTICS</b><p>Session duration: '+Math.floor((Date.now()-start)/60000)+' minutes</p><p>Fragments: '+data.fragments.length+'/8</p><p>Discoveries: '+data.discoveries+'</p><p>Disturbances recorded: '+data.events.length+'</p><p>Achievements: '+data.achievements.length+'/4</p>'};
+ $('abyss-reset').onclick=()=>{if(confirm('Reset this device’s Field Kit journal, fragments and achievements?')){localStorage.removeItem(KEY);location.reload()}};
+ setInterval(()=>{if(data.sanity<100&&Math.random()<.35)data.sanity=Math.min(100,data.sanity+.4);update();save()},5000);
+ setTimeout(()=>{event();setInterval(event,90000+Math.random()*45000)},35000);update();
+})();
+</script>
+
+<!-- THE LIVING NIGHTMARE UPDATE: adaptive pursuit, survival supplies and environmental events -->
+<style id="living-nightmare-css">
+#ln-launch{position:fixed;z-index:9010;right:16px;bottom:68px;background:#211719;color:#f4e7df;border:1px solid #9a5555;border-radius:10px;padding:10px 13px;font:700 12px system-ui;letter-spacing:.7px;box-shadow:0 4px 18px #0009;cursor:pointer}
+#ln-panel{position:fixed;z-index:9011;inset:7vh 7vw;background:#100e10f5;color:#f2e8e5;border:1px solid #854c4c;border-radius:15px;padding:17px;display:none;overflow:auto;font:14px system-ui;box-shadow:0 0 60px #000}
+#ln-panel h2{color:#e7aaaa;letter-spacing:2px;margin:0 0 8px}#ln-panel button{background:#2b2022;color:#f5e8e5;border:1px solid #684449;border-radius:8px;padding:10px;margin:4px;cursor:pointer}#ln-panel .ln-row{display:flex;flex-wrap:wrap;gap:7px}#ln-panel .ln-card{background:#1c191b;border:1px solid #393034;border-radius:9px;padding:10px;margin:7px 0}#ln-close{float:right}#ln-toast{position:fixed;z-index:9012;top:18%;left:50%;transform:translateX(-50%);max-width:85vw;background:#170e10ed;color:#ffe9e9;border:1px solid #9b5555;padding:12px 17px;border-radius:9px;font:600 14px system-ui;display:none;text-align:center;pointer-events:none}
+#ln-shadow{position:fixed;z-index:9008;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse at 78% 55%,#000 0 2%,transparent 3%),linear-gradient(90deg,transparent 65%,#0008 78%,transparent 90%);opacity:0}
+@media(max-width:600px){#ln-panel{inset:3vh 3vw;padding:12px}#ln-launch{right:8px;bottom:62px}}
+</style>
+<button id="ln-launch" type="button">LIVING NIGHTMARE [J]</button><div id="ln-toast" role="status"></div><div id="ln-shadow"></div>
+<section id="ln-panel" aria-label="Living Nightmare field log"><button id="ln-close">CLOSE ✕</button><h2>THE LIVING NIGHTMARE</h2><p>Adaptive threat report • Supplies and records are saved on this device.</p>
+<div class="ln-row"><div class="ln-card">First aid: <b id="ln-med">1</b></div><div class="ln-card">Spare batteries: <b id="ln-batt">2</b></div><div class="ln-card">Events survived: <b id="ln-count">0</b></div></div>
+<div class="ln-row"><button id="ln-heal">USE FIRST AID</button><button id="ln-battery">USE SPARE BATTERY</button><button id="ln-record">VIEW INCIDENT LOG</button><button id="ln-comfort">TOGGLE VISUAL HORROR</button></div>
+<div class="ln-card" id="ln-report">Stay quiet. Sprinting and bright light can give away your position.</div></section>
+<script id="living-nightmare-script">
+(()=>{'use strict';
+const by=id=>document.getElementById(id);if(window.__livingNightmareLoaded)return;window.__livingNightmareLoaded=true;
+const KEY='oot_living_nightmare_v1';let saveData={};try{saveData=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+saveData.med=Number.isFinite(saveData.med)?saveData.med:1;saveData.batt=Number.isFinite(saveData.batt)?saveData.batt:2;saveData.count=Number(saveData.count)||0;saveData.log=Array.isArray(saveData.log)?saveData.log:[];saveData.visual=saveData.visual!==false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(saveData))}catch(e){}};
+let toastTimer=0,eventTimer=38,footTimer=0,shadowTimer=0,incident=0;
+function toast(s){const e=by('ln-toast');e.textContent=s;e.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.style.display='none',3200)}
+function record(s){saveData.log.unshift({at:new Date().toLocaleTimeString(),text:s});saveData.log=saveData.log.slice(0,35);saveData.count++;save();by('ln-count').textContent=saveData.count;toast(s)}
+function refresh(){by('ln-med').textContent=saveData.med;by('ln-batt').textContent=saveData.batt;by('ln-count').textContent=saveData.count}
+function active(){try{return !!playing&&typeof L!=='undefined'&&L&&L.id!=='hub'}catch(e){return false}}
+function randomEvent(){if(!active())return;const choices=[
+['KNOCKING','Three slow knocks echo from somewhere nearby.'],['FALSE FOOTSTEPS','Footsteps continue after you stop moving.'],['RADIO','A burst of radio static cuts through the silence.'],['DOOR','A distant door slams shut.'],['CLOCK','A clock ticks rapidly behind the walls.'],['WHISPER','A whisper comes from just outside your view.'],['LIGHTS','The lights flicker in an irregular pattern.'],['DÉJÀ VU','For a moment, this corridor feels familiar.'],['BREATHING','You hear breathing. It stops when you turn.'],['DISTANT RUNNING','Something runs across a corridor you cannot see.']];const e=choices[Math.floor(Math.random()*choices.length)];record(e[0]+': '+e[1]);
+try{if(typeof tone==='function'){tone(e[0]==='KNOCKING'?115:e[0]==='RADIO'?430:68,.12,.28);if(e[0]==='KNOCKING')setTimeout(()=>tone(105,.1,.22),250);if(e[0]==='KNOCKING')setTimeout(()=>tone(95,.1,.22),500)}}catch(x){}
+if(saveData.visual&&Math.random()<.38){const sh=by('ln-shadow');sh.style.display='block';sh.style.opacity='.8';setTimeout(()=>{sh.style.opacity='0';setTimeout(()=>sh.style.display='none',450)},450+Math.random()*350)}
+}
+function updateAI(dt){try{if(!active()||!L.monster||net.guest)return;const m=L.monster;const hx=typeof headWorld==='function'?headWorld():[P.x,P.z];const d=Math.hypot(m.x-hx[0],m.z-hx[1]);m.lnMemory=m.lnMemory||{x:hx[0],z:hx[1],left:0,step:0};const mem=m.lnMemory;
+// Remember the last visible target and investigate its last known position.
+if(m.state==='chase'){mem.x=hx[0];mem.z=hx[1];mem.left=5.5;}
+else if(mem.left>0){mem.left=Math.max(0,mem.left-dt);if(mem.left>0&&m.state==='patrol'&&d<24){m.target=[Math.floor(mem.x/CS),Math.floor(mem.z/CS)];m.hear=[mem.x,mem.z];}}
+// Sprinting creates intermittent sound clues even if the player is out of sight.
+const speed=Math.hypot(P.vx||0,P.vz||0);mem.step-=dt;if(speed>(S.run||3)*.68&&!P.crouch&&mem.step<=0){mem.step=.9+Math.random()*.35;if(d<Math.max(8,(m.kind.hear||1)*7)){m.hear=[hx[0],hx[1]];if(typeof say==='function'&&d<7)say('Your footsteps echo through the maze…',1.8);}}
+// A nearby hiding player is searched for longer; existing hide/attack logic remains authoritative.
+if(P.hidden&&d<5&&mem.left<=0){mem.left=2.2;m.target=[Math.floor(hx[0]/CS),Math.floor(hx[1]/CS)];m.hear=[hx[0],hx[1]];}
+}catch(e){}}
+// Wrap the existing monster brain without replacing its movement, collision or multiplayer authority.
+try{if(typeof monsterUpdate==='function'&&!window.__lnAIWrapped){const oldMonsterUpdate=monsterUpdate;monsterUpdate=function(dt){oldMonsterUpdate(dt);updateAI(dt)};window.__lnAIWrapped=true;}}catch(e){}
+by('ln-launch').onclick=()=>{by('ln-panel').style.display='block';refresh()};by('ln-close').onclick=()=>by('ln-panel').style.display='none';
+document.addEventListener('keydown',e=>{if(e.code==='KeyJ'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){by('ln-panel').style.display=by('ln-panel').style.display==='block'?'none':'block';refresh()}if(e.code==='Escape')by('ln-panel').style.display='none'});
+by('ln-heal').onclick=()=>{if(!saveData.med){toast('No first-aid kits left.');return}try{if(typeof P!=='undefined'&&Number.isFinite(P.hp)){P.hp=Math.min(100,P.hp+30);saveData.med--;save();refresh();toast('First aid used. Health restored where supported.')}else toast('First aid recorded, but this game mode has no compatible health value.')}catch(e){toast('First aid is unavailable right now.')}};
+by('ln-battery').onclick=()=>{if(!saveData.batt){toast('No spare batteries left.');return}saveData.batt--;save();refresh();toast('Spare battery used. Torch reserve recorded.');try{if(typeof P!=='undefined')P.battery=Math.min(100,(P.battery||0)+35)}catch(e){}};
+by('ln-record').onclick=()=>{by('ln-report').innerHTML='<b>INCIDENT LOG</b><br>'+ (saveData.log.length?saveData.log.map(x=>'<p><small>'+x.at+'</small><br>'+x.text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</p>').join(''):'No incidents recorded yet.')};
+by('ln-comfort').onclick=()=>{saveData.visual=!saveData.visual;save();toast('Visual horror '+(saveData.visual?'enabled':'reduced'))};
+setInterval(()=>{if(!active())return;eventTimer-=1;footTimer-=1;if(eventTimer<=0){randomEvent();eventTimer=65+Math.random()*65}if(footTimer<=0&&Math.random()<.15){footTimer=25+Math.random()*25;try{if(typeof tone==='function'&&saveData.visual)tone(75,.035,.5)}catch(e){}}},1000);
+refresh();save();
+})();
+</script>
+
+
+<!-- OUT OF TIME: THE HUNT — ULTIMATE EXPEDITION UPDATE -->
+<style id="oot-ultimate-hunt-css">
+#hunt-launch{position:fixed;z-index:9020;right:16px;bottom:120px;background:linear-gradient(135deg,#251316,#100d12);color:#ffe9e5;border:1px solid #a94f55;border-radius:11px;padding:11px 14px;font:800 12px system-ui;letter-spacing:1px;box-shadow:0 4px 20px #000b;cursor:pointer}
+#hunt-panel{position:fixed;z-index:9021;inset:4vh 4vw;background:rgba(9,10,14,.97);color:#eee;border:1px solid #81454b;border-radius:16px;padding:18px;display:none;overflow:auto;font:14px/1.45 system-ui;box-shadow:0 0 70px #000;overscroll-behavior:contain}
+#hunt-panel h2{margin:0;color:#ffb7b7;letter-spacing:3px;font-size:clamp(20px,4vw,30px)}#hunt-panel .hunt-sub{color:#b9a9aa;margin:4px 0 15px}#hunt-panel .hunt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}#hunt-panel .hunt-card{background:#17171c;border:1px solid #383139;border-radius:11px;padding:12px;min-width:0}#hunt-panel .hunt-card h3{font-size:12px;color:#ffb6b6;letter-spacing:1px;margin:0 0 7px}#hunt-panel .hunt-card p{margin:5px 0;color:#ddd}#hunt-panel button,#hunt-panel select{background:#2b2024;color:#fff;border:1px solid #68454b;border-radius:8px;padding:10px;margin:3px;max-width:100%;font:inherit}#hunt-panel button{cursor:pointer}#hunt-panel button:focus-visible,#hunt-launch:focus-visible{outline:3px solid #ffd27d;outline-offset:2px}#hunt-close{float:right}#hunt-panel .hunt-wide{grid-column:1/-1}#hunt-panel .hunt-muted{color:#aaa;font-size:12px}#hunt-panel .hunt-bar{height:8px;background:#30272b;border-radius:9px;overflow:hidden}#hunt-panel .hunt-bar>i{display:block;height:100%;width:0;background:#c66b70}#hunt-toast{position:fixed;z-index:9022;top:12%;left:50%;transform:translateX(-50%);max-width:86vw;background:#160e12ed;color:#fff0ee;border:1px solid #a45a60;padding:12px 17px;border-radius:10px;font:700 13px system-ui;display:none;text-align:center;pointer-events:none;box-shadow:0 5px 25px #0009}
+@media(max-width:600px){#hunt-panel{inset:2vh 2vw;padding:12px}#hunt-launch{right:8px;bottom:112px}}
+@media(prefers-reduced-motion:reduce){#hunt-panel *,#hunt-toast{scroll-behavior:auto;animation:none!important;transition:none!important}}
+</style>
+<button id="hunt-launch" type="button" aria-label="Open The Hunt expedition centre">THE HUNT [H]</button>
+<div id="hunt-toast" role="status" aria-live="polite"></div>
+<section id="hunt-panel" aria-label="The Hunt expedition centre">
+ <button id="hunt-close" type="button">CLOSE ✕</button>
+ <h2>THE HUNT</h2><div class="hunt-sub">ULTIMATE EXPEDITION CENTRE • OUT OF TIME</div>
+ <div class="hunt-grid">
+  <div class="hunt-card"><h3>EXPEDITION STATUS</h3><p>Time survived: <b id="hunt-time">00:00</b></p><p>Disturbances: <b id="hunt-events">0</b></p><p>Escapes: <b id="hunt-escapes">0</b></p><p>Failed runs: <b id="hunt-fails">0</b></p></div>
+  <div class="hunt-card"><h3>THREAT LEVEL</h3><p id="hunt-threat">No active threat detected.</p><div class="hunt-bar"><i id="hunt-threatbar"></i></div><p class="hunt-muted" id="hunt-threatnote">Enter a level to begin threat analysis.</p></div>
+  <div class="hunt-card"><h3>TEAM STATUS</h3><div id="hunt-team">Playing solo or waiting for teammates.</div><p class="hunt-muted">Multiplayer uses the game's existing PeerJS room and host-controlled monster.</p></div>
+  <div class="hunt-card"><h3>HUNTING DIFFICULTY</h3><p>Choose how aggressively the monster detects and pursues players.</p><select id="hunt-difficulty" aria-label="Hunting difficulty"><option value="story">Story — gentler pursuit</option><option value="standard">Standard — intended experience</option><option value="nightmare">Nightmare — intense pursuit</option></select><p class="hunt-muted">Host setting controls monster tuning in multiplayer. This does not change level layouts.</p></div>
+  <div class="hunt-card hunt-wide"><h3>EXPEDITION OBJECTIVES</h3><div id="hunt-objectives">Enter a level, explore, and find its exit.</div></div>
+  <div class="hunt-card"><h3>FIELD PROTOCOLS</h3><p>• Crouch to move more quietly.</p><p>• Sprint only when necessary.</p><p>• Watch your stamina and torch battery.</p><p>• Stay close enough to help your team.</p><p>• Listen for the monster's positional audio.</p></div>
+  <div class="hunt-card"><h3>HORROR SETTINGS</h3><label><input id="hunt-events-toggle" type="checkbox" checked> Random shared horror events</label><br><label><input id="hunt-flash-toggle" type="checkbox"> Extra visual distortion (off by default)</label><p class="hunt-muted">Visual effects are optional and avoid forced camera movement or rapid flashing.</p></div>
+  <div class="hunt-card"><h3>FIELD RECORD</h3><div id="hunt-achievements">No expedition awards yet.</div></div>
+  <div class="hunt-card hunt-wide"><h3>INCIDENT FEED</h3><div id="hunt-feed" aria-live="polite">No incidents recorded. The silence never lasts.</div></div>
+  <div class="hunt-card hunt-wide"><h3>IMPORTANT</h3><p class="hunt-muted">This update builds on the existing levels, movement, inventory, monster AI and PeerJS multiplayer. Random shared events are sent through the existing host event channel. Difficulty and expedition records are saved locally on this device. It does not claim to add a new server, voice chat, or new maps.</p></div>
+ </div>
+</section>
+<script id="oot-ultimate-hunt-script">
+(()=>{'use strict';
+ const $=id=>document.getElementById(id);if(window.__ootUltimateHunt)return;window.__ootUltimateHunt=true;
+ const KEY='oot_ultimate_hunt_v1';let data={};try{data=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+ data.seconds=Number(data.seconds)||0;data.events=Number(data.events)||0;data.escapes=Number(data.escapes)||0;data.fails=Number(data.fails)||0;data.awards=Array.isArray(data.awards)?data.awards:[];data.feed=Array.isArray(data.feed)?data.feed:[];data.difficulty=['story','standard','nightmare'].includes(data.difficulty)?data.difficulty:'standard';data.eventsOn=data.eventsOn!==false;data.extraVisual=data.extraVisual===true;
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+ let toastTimer=0,runSeconds=0,activeRun=false,lastLevel='hub',eventClock=82,threat=0,hostClock=0,runAwarded=false;
+ const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function toast(s){const e=$('hunt-toast');e.textContent=s;e.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.style.display='none',3000)}
+ function log(s){data.feed.unshift({t:new Date().toLocaleTimeString(),s});data.feed=data.feed.slice(0,18);data.events++;save();$('hunt-feed').innerHTML=data.feed.map(x=>'<p><small>'+safe(x.t)+'</small> — '+safe(x.s)+'</p>').join('');}
+ function award(id,label){if(data.awards.includes(id))return;data.awards.push(id);save();toast('FIELD AWARD UNLOCKED: '+label)}
+ function fmt(n){n=Math.max(0,Math.floor(n));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+ function isActive(){try{return !!playing&&typeof L!=='undefined'&&L&&L.id!=='hub'}catch(e){return false}}
+ function applyDifficulty(){try{if(!L||!L.monster||net.guest)return;const m=L.monster;if(!m.__huntBase)m.__huntBase={run:m.kind.run,see:m.kind.see,hear:m.kind.hear};const k=data.difficulty==='story'?.82:data.difficulty==='nightmare'?1.18:1;m.kind.run=m.__huntBase.run*k;m.kind.see=m.__huntBase.see*(data.difficulty==='story'?.9:data.difficulty==='nightmare'?1.13:1);m.kind.hear=m.__huntBase.hear*(data.difficulty==='story'?.9:data.difficulty==='nightmare'?1.2:1);}catch(e){}}
+ function objectives(){try{const goal=L&&L.def&&L.def.goal?L.def.goal:'Explore the hub and choose a level.';$('hunt-objectives').textContent=goal+' Your main objective and exit conditions remain unchanged.'}catch(e){}}
+ function team(){try{const n=typeof net!=='undefined'?Object.values(net.mates||{}):[];const peers=typeof net!=='undefined'?net.conns.length:0;if(!n.length&&!peers){$('hunt-team').textContent='No teammates connected.';return}const rows=n.map((p,i)=>'<p>Teammate '+(i+1)+': '+(p.down?'DOWN':'ACTIVE')+(p.hidden?' • HIDING':'')+'</p>');$('hunt-team').innerHTML='<p>Connected peers: '+peers+'</p>'+rows.join('')}catch(e){$('hunt-team').textContent='Team status unavailable.'}}
+ function updatePanel(){ $('hunt-time').textContent=fmt(runSeconds);$('hunt-events').textContent=data.events;$('hunt-escapes').textContent=data.escapes;$('hunt-fails').textContent=data.fails;$('hunt-difficulty').value=data.difficulty;$('hunt-events-toggle').checked=data.eventsOn;$('hunt-flash-toggle').checked=data.extraVisual;$('hunt-achievements').textContent=data.awards.length?data.awards.map(x=>({'first-run':'First Steps','one-minute':'One Minute Alive','five-minute':'Five Minutes in Hell','first-event':'Witness to the Unknown','escape':'Back to the Surface','nightmare':'Against the Odds'}[x]||x)).join(' • '):'No expedition awards yet.';team();objectives();}
+ function sharedEvent(){if(!isActive()||!data.eventsOn)return;const choices=[['knock','Three heavy knocks echo through the building.'],['blackout','THE LIGHTS HAVE FAILED. Stay calm.'],['red','The corridor lights turn an unnatural red.'],['voice','A distant voice calls for help.']];const e=choices[Math.floor(Math.random()*choices.length)];try{if(typeof net!=='undefined'&&!net.guest&&typeof scare==='function'){scare(e[0]);net.send({t:'event',e:e[0]});}else if(typeof scare==='function')scare(e[0]);}catch(err){}log(e[1]);toast(e[1]);}
+ function threatUpdate(){try{if(!isActive()||!L.monster){threat=0;$('hunt-threat').textContent='No active threat detected.';$('hunt-threatnote').textContent='Explore carefully.';$('hunt-threatbar').style.width='0%';return;}const [x,z]=headWorld();const d=Math.hypot(L.monster.x-x,L.monster.z-z);threat=Math.max(0,Math.min(100,100-d*5));const state=L.monster.state||'patrol';$('hunt-threat').textContent=state==='chase'?'HUNTING YOU':state==='search'?'SEARCHING NEARBY':'PATROLLING';$('hunt-threatnote').textContent=d<5?'DANGER: very close. Move carefully.':d<12?'The threat is nearby. Listen carefully.':'The threat is somewhere in the level.';$('hunt-threatbar').style.width=threat+'%';}catch(e){}}
+ $('hunt-launch').onclick=()=>{$('hunt-panel').style.display='block';updatePanel()};$('hunt-close').onclick=()=>{$('hunt-panel').style.display='none'};
+ document.addEventListener('keydown',e=>{if(e.code==='KeyH'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const p=$('hunt-panel');p.style.display=p.style.display==='block'?'none':'block';if(p.style.display==='block')updatePanel()}if(e.code==='Escape')$('hunt-panel').style.display='none'});
+ $('hunt-difficulty').onchange=e=>{data.difficulty=e.target.value;save();applyDifficulty();toast('Hunting difficulty: '+e.target.options[e.target.selectedIndex].text)};
+ $('hunt-events-toggle').onchange=e=>{data.eventsOn=e.target.checked;save();toast('Shared horror events '+(data.eventsOn?'enabled':'disabled'))};
+ $('hunt-flash-toggle').onchange=e=>{data.extraVisual=e.target.checked;save();toast('Extra visual distortion '+(data.extraVisual?'enabled':'disabled'))};
+ // Preserve the existing level loader and tune only the existing monster on the authoritative host.
+ try{if(typeof loadLevel==='function'&&!window.__huntLoadWrapped){const oldLoad=loadLevel;loadLevel=function(id,...args){const r=oldLoad(id,...args);lastLevel=id;runSeconds=0;activeRun=id!=='hub';runAwarded=false;eventClock=70+Math.random()*35;applyDifficulty();objectives();return r};window.__huntLoadWrapped=true;}}catch(e){}
+ // Existing monster AI remains in charge of pathfinding, collision and attacks. This layer only measures threat.
+ // The original game update is called exactly once; this director uses a single lightweight timer.
+ try{if(typeof update==='function'&&!window.__huntUpdateWrapped){const oldUpdate=update;update=function(dt,...args){const before=typeof L!=='undefined'&&L?L.id:'hub';const r=oldUpdate(dt,...args);if(isActive()){runSeconds+=Math.max(0,Math.min(.1,dt||0));if(runSeconds>=60)award('one-minute','ONE MINUTE ALIVE');if(runSeconds>=300)award('five-minute','FIVE MINUTES IN HELL');eventClock-=Math.max(0,Math.min(.1,dt||0));if(eventClock<=0&&!net.guest){sharedEvent();eventClock=95+Math.random()*75;}if(!net.guest)applyDifficulty();}threatUpdate();return r};window.__huntUpdateWrapped=true;}}catch(e){}
+ // Track successful exits and failures without changing the game's finish flow.
+ try{if(typeof finish==='function'&&!window.__huntFinishWrapped){const oldFinish=finish;finish=function(kind,...args){if(activeRun&&!runAwarded){if(kind==='win'){data.escapes++;award('escape','BACK TO THE SURFACE')}else if(kind==='caught'||kind==='time'){data.fails++;}save();runAwarded=true;}return oldFinish(kind,...args)};window.__huntFinishWrapped=true;}}catch(e){}
+ // Existing event receiver already understands the game's shared {t:'event', e} messages.
+ setInterval(()=>{if(!document.getElementById('hunt-panel'))return;if($('hunt-panel').style.display==='block')updatePanel();else team();threatUpdate()},1500);
+ updatePanel();save();
+})();
+</script>
+
+
+<script>
+(()=>{'use strict';
+ if(window.__ootReleaseQA)return;window.__ootReleaseQA=true;
+ const state={fps:0,avg:0,low:0,errors:[],longTasks:0,contextLost:false,frames:0,last:0,sum:0,samples:0};
+ const style=document.createElement('style');style.textContent=`#oot-qa{position:fixed;z-index:99999;right:10px;top:10px;width:min(340px,calc(100vw - 20px));max-height:70vh;overflow:auto;display:none;background:#090d12f2;color:#e9f2f7;border:1px solid #6d8799;border-radius:10px;padding:12px;font:12px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px #0009}#oot-qa h3{margin:0 0 8px;font-size:15px}#oot-qa p{margin:5px 0}#oot-qa button{margin:5px 5px 0 0;padding:7px 9px;border:1px solid #71899b;border-radius:6px;background:#172633;color:#fff}#oot-qa .muted{color:#aab9c4}#oot-qa .bad{color:#ff9a91}#oot-qa .good{color:#9be2ae}`;document.head.appendChild(style);
+ const panel=document.createElement('section');panel.id='oot-qa';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Performance and bug monitor');panel.innerHTML='<h3>OUT OF TIME • LIVE CHECK</h3><p id="oot-qa-fps">FPS: measuring…</p><p id="oot-qa-frame">Frame pacing: measuring…</p><p id="oot-qa-errors">Runtime errors: 0</p><p id="oot-qa-long">Long tasks: 0</p><p id="oot-qa-gl">WebGL context: active</p><p class="muted">This monitor records errors occurring after this page loads. It cannot verify headset tracking or live multiplayer.</p><button id="oot-qa-safe">ENABLE LOW GRAPHICS</button><button id="oot-qa-copy">COPY REPORT</button><button id="oot-qa-clear">CLEAR LOG</button><button id="oot-qa-close">CLOSE</button><div id="oot-qa-list"></div>';
+ document.body.appendChild(panel);
+ const $=id=>document.getElementById(id),log=(kind,msg)=>{state.errors.unshift({kind,msg:String(msg).slice(0,220),at:new Date().toLocaleTimeString()});state.errors=state.errors.slice(0,12);$('oot-qa-errors').textContent='Runtime errors: '+state.errors.length;$('oot-qa-list').innerHTML=state.errors.map(x=>'<p class="bad">'+x.at+' • '+x.kind+': '+x.msg.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</p>').join('')};
+ window.addEventListener('error',e=>log('ERROR',e.message||'Unknown script error'));
+ window.addEventListener('unhandledrejection',e=>log('PROMISE',e.reason&&e.reason.message||e.reason||'Unhandled promise rejection'));
+ const canvas=document.getElementById('gl');if(canvas){canvas.addEventListener('webglcontextlost',e=>{state.contextLost=true;$('oot-qa-gl').textContent='WebGL context: LOST';$('oot-qa-gl').className='bad';log('WEBGL','Graphics context was lost')});canvas.addEventListener('webglcontextrestored',()=>{state.contextLost=false;$('oot-qa-gl').textContent='WebGL context: restored';$('oot-qa-gl').className='good'})}
+ try{if('PerformanceObserver'in window){const po=new PerformanceObserver(list=>{state.longTasks+=list.getEntries().length;$('oot-qa-long').textContent='Long tasks (>50ms): '+state.longTasks});po.observe({entryTypes:['longtask']})}}catch(e){}
+ let last=0,frames=0,total=0,slow=0,windowStart=performance.now();function tick(now){if(document.visibilityState==='visible'){if(last){const d=now-last;if(d>0&&d<1000){const fps=1000/d;frames++;total+=fps;if(fps<45)slow++;}}last=now;if(now-windowStart>=2000){state.fps=Math.round(total/Math.max(1,frames));state.avg=state.fps;state.low=Math.round(slow/Math.max(1,frames)*100);$('oot-qa-fps').textContent='Average FPS: '+state.fps+' (approximate)';$('oot-qa-frame').textContent='Slow frames (<45 FPS): '+state.low+'%';$('oot-qa-frame').className=state.low>20?'bad':'good';frames=total=slow=0;windowStart=now;}}else last=0;requestAnimationFrame(tick)}requestAnimationFrame(tick);
+ function toggle(){panel.style.display=panel.style.display==='block'?'none':'block'}
+ document.addEventListener('keydown',e=>{if(e.code==='F8'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();toggle()}});
+ $('oot-qa-close').onclick=()=>panel.style.display='none';$('oot-qa-safe').onclick=()=>{const g=document.getElementById('gfx');if(g){g.value='0.7';g.dispatchEvent(new Event('input',{bubbles:true}));g.dispatchEvent(new Event('change',{bubbles:true}));$('oot-qa-safe').textContent='LOW GRAPHICS ENABLED';}};
+ $('oot-qa-clear').onclick=()=>{state.errors=[];state.longTasks=0;$('oot-qa-errors').textContent='Runtime errors: 0';$('oot-qa-long').textContent='Long tasks (>50ms): 0';$('oot-qa-list').innerHTML=''};
+ $('oot-qa-copy').onclick=async()=>{const report={url:location.href,userAgent:navigator.userAgent,averageFPS:state.avg,slowFramePercent:state.low,longTasks:state.longTasks,webglContextLost:state.contextLost,errors:state.errors};try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$('oot-qa-copy').textContent='REPORT COPIED'}catch(e){$('oot-qa-copy').textContent='COPY UNAVAILABLE'}};
+ const launch=document.createElement('button');launch.type='button';launch.textContent='PERFORMANCE CHECK [F8]';launch.setAttribute('aria-label','Open performance and bug monitor');launch.style.cssText='position:fixed;right:10px;bottom:10px;z-index:99998;padding:8px 10px;border:1px solid #71899b;border-radius:7px;background:#101b25eF;color:#fff;font:11px system-ui';launch.onclick=toggle;document.body.appendChild(launch);
+})();
+
+</script>
+<script>
+/* OUT OF TIME release diagnostics: passive-only monitor, no changes to game simulation. */
+(()=>{
+ 'use strict';
+ const started=performance.now();
+ const stats={frames:0,slow:0,last:0,fps:0,frameMs:0,longTasks:0,errors:[],sent:0,received:0,sendFailures:0};
+ let panel=null,visible=false,observer=null;
+ const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const css=document.createElement('style');css.textContent='#oot-release-check{position:fixed;z-index:100000;left:50%;top:50%;transform:translate(-50%,-50%);width:min( min(92vw,560px),92vw);max-height:80vh;overflow:auto;background:#10151fee;color:#f3f4f6;border:1px solid #8494a7;border-radius:12px;padding:16px;font:13px/1.45 system-ui;box-shadow:0 12px 50px #000b}#oot-release-check h2{margin:0 0 10px;font-size:18px}#oot-release-check .grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}#oot-release-check .card{background:#ffffff10;padding:8px;border-radius:7px}#oot-release-check button{margin:8px 6px 0 0;padding:8px 11px;border-radius:6px;border:1px solid #8b9baa;background:#263544;color:white}#oot-release-check small{color:#b9c5d0}';document.head.appendChild(css);
+ const button=document.createElement('button');button.type='button';button.textContent='RELEASE CHECK [F9]';button.style.cssText='position:fixed;right:10px;bottom:48px;z-index:99998;padding:8px 10px;border:1px solid #71899b;border-radius:7px;background:#101b25eF;color:#fff;font:11px system-ui';document.body.appendChild(button);
+ panel=document.createElement('section');panel.id='oot-release-check';panel.hidden=true;document.body.appendChild(panel);
+ function snapshot(){let peerState='Not started',connections=0,role='Offline',monster='Not active';try{if(typeof net!=='undefined'){peerState=net.peer?(net.peer.destroyed?'Disconnected':net.peer.open?'Connected':'Connecting'):'Not started';connections=(net.conns||[]).filter(c=>c&&c.open).length;role=net.guest?'Guest':'Host / solo';}}catch(e){}try{if(typeof L!=='undefined'&&L&&L.monster){const m=L.monster;monster='Active ('+Math.round(Math.hypot((m.x||0)-(P?.x||0),(m.z||0)-(P?.z||0)))+'m from player)';}}catch(e){}return {pageLoadSeconds:Math.round((performance.now()-started)/100)/10,peerState,connections,role,monster,approxFPS:stats.fps,averageFrameMs:stats.frameMs,slowFramePercent:stats.frames?Math.round(stats.slow/stats.frames*100):0,longTasks:stats.longTasks,webglContextLost:!!(document.querySelector('canvas')&&document.querySelector('canvas').isContextLost?.()),runtimeErrors:stats.errors.slice(-8),networkMessagesSent:stats.sent,networkMessagesReceived:stats.received,networkSendFailures:stats.sendFailures,userAgent:navigator.userAgent};}
+ function draw(){const d=snapshot();panel.innerHTML='<h2>OUT OF TIME — RELEASE CHECK</h2><small>Passive diagnostics only. It does not alter monster AI or network behaviour.</small><div class="grid" style="margin-top:10px">'+[['Page load',d.pageLoadSeconds+'s'],['Approx. FPS',d.approxFPS||'Measuring…'],['Slow frames',d.slowFramePercent+'%'],['Average frame',d.averageFrameMs?d.averageFrameMs+'ms':'Measuring…'],['Multiplayer',d.peerState],['Role',d.role],['Open connections',d.connections],['Monster',d.monster],['Long tasks',d.longTasks],['Network send failures',d.networkSendFailures]].map(([a,b])=>'<div class="card"><b>'+safe(a)+'</b><br>'+safe(b)+'</div>').join('')+'</div><p><b>Runtime errors:</b> '+d.runtimeErrors.length+' recent / '+stats.errors.length+' total</p><button id="oot-release-copy">COPY FULL REPORT</button><button id="oot-release-close">CLOSE</button><p><small>FPS and load time are browser estimates. Real Quest headset and multi-device testing are still required.</small></p>';panel.querySelector('#oot-release-close').onclick=()=>{visible=false;panel.hidden=true};panel.querySelector('#oot-release-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(snapshot(),null,2));panel.querySelector('#oot-release-copy').textContent='COPIED';}catch(e){panel.querySelector('#oot-release-copy').textContent='COPY BLOCKED — USE SCREENSHOT';}};}
+ function toggle(){visible=!visible;panel.hidden=!visible;if(visible)draw();}
+ button.onclick=toggle;document.addEventListener('keydown',e=>{if(e.code==='F9'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){e.preventDefault();toggle();}});
+ function tick(t){if(stats.last){const dt=t-stats.last;if(dt>0&&dt<1000){stats.frames++;stats.frameMs=+(dt.toFixed(1));if(dt>22.22)stats.slow++;stats.fps=Math.round(1000/dt);}}stats.last=t;if(visible)draw();requestAnimationFrame(tick);}requestAnimationFrame(tick);
+ addEventListener('error',e=>{stats.errors.push({message:e.message||'Resource error',source:e.filename||'',line:e.lineno||0});if(stats.errors.length>50)stats.errors.shift();});
+ addEventListener('unhandledrejection',e=>{stats.errors.push({message:String(e.reason?.message||e.reason||'Unhandled rejection'),source:'promise'});if(stats.errors.length>50)stats.errors.shift();});
+ try{if('PerformanceObserver'in window){observer=new PerformanceObserver(list=>{for(const entry of list.getEntries())if(entry.duration>50)stats.longTasks++;});observer.observe({entryTypes:['longtask']});}}catch(e){}
+ // Observe the existing PeerJS data channel without replacing handlers or changing messages.
+ try{if(typeof net!=='undefined'){const original=net.send.bind(net);net.send=function(message,skip){stats.sent++;try{return original(message,skip);}catch(e){stats.sendFailures++;throw e;}};const originalWire=window.wire;if(typeof originalWire==='function'&&!originalWire.__ootCounted){const wrapped=function(conn){try{conn.on('data',()=>stats.received++);}catch(e){}return originalWire.apply(this,arguments);};wrapped.__ootCounted=true;window.wire=wrapped;}}}catch(e){}
+})();
+
+</script>
+<style id="oot-massive-graphics-style">
+#oot-atmo-vignette{position:fixed;inset:0;z-index:9000;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at center,transparent 42%,rgba(0,0,0,.38) 100%)}
+#oot-atmo-grain{position:fixed;inset:0;z-index:9001;pointer-events:none;opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");background-size:180px 180px}
+#oot-grab-scare{position:fixed;inset:0;z-index:100010;display:none;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at center,rgba(30,0,0,.15),rgba(0,0,0,.94));color:white;font:900 clamp(22px,5vw,54px)/1.1 system-ui;text-align:center;align-items:center;justify-content:center;text-shadow:0 3px 18px #000;}
+#oot-grab-scare.on{display:flex;animation:oot-grab-fade 2.15s ease both}
+#oot-grab-scare .message{position:relative;z-index:3;padding:20px;letter-spacing:.12em}
+#oot-grab-scare .arm{position:absolute;top:54%;width:min(44vw,390px);height:clamp(34px,9vw,88px);border-radius:55px;background:linear-gradient(90deg,#090909,#353535 48%,#090909);box-shadow:0 0 24px #000;transform-origin:center;}
+#oot-grab-scare .arm.left{left:-4%;transform:rotate(18deg) translateX(-120%)}#oot-grab-scare .arm.right{right:-4%;transform:rotate(-18deg) translateX(120%)}
+#oot-grab-scare.on .arm.left{animation:oot-arm-left 1.55s cubic-bezier(.2,.8,.2,1) both}#oot-grab-scare.on .arm.right{animation:oot-arm-right 1.55s cubic-bezier(.2,.8,.2,1) both}
+#oot-grab-scare .claw{position:absolute;top:48%;width:clamp(45px,10vw,100px);height:clamp(65px,13vw,130px);background:radial-gradient(ellipse,#050505 0 40%,transparent 72%);filter:drop-shadow(0 0 12px #000)}#oot-grab-scare .claw.left{left:3%}#oot-grab-scare .claw.right{right:3%}
+@keyframes oot-arm-left{0%{transform:rotate(18deg) translateX(-120%)}45%{transform:rotate(7deg) translateX(8%)}100%{transform:rotate(24deg) translate(-140%,-25%)}}
+@keyframes oot-arm-right{0%{transform:rotate(-18deg) translateX(120%)}45%{transform:rotate(-7deg) translateX(-8%)}100%{transform:rotate(-24deg) translate(140%,-25%)}}
+@keyframes oot-grab-fade{0%{opacity:0}12%{opacity:1}76%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#oot-grab-scare.on,#oot-grab-scare.on .arm{animation-duration:.01ms}}
+</style>
+<script id="oot-massive-graphics-grab-update">
+(()=>{'use strict';if(window.__ootMassiveGrabUpdate)return;window.__ootMassiveGrabUpdate=true;
+const make=(id,html)=>{let e=document.getElementById(id);if(!e){e=document.createElement('div');e.id=id;e.innerHTML=html;document.body.appendChild(e)}return e};
+const vignette=make('oot-atmo-vignette',''),grain=make('oot-atmo-grain','');
+const scare=make('oot-grab-scare','<i class="arm left"></i><i class="arm right"></i><i class="claw left"></i><i class="claw right"></i><div class="message">IT HAS YOU</div>');
+let last=0,active=false,enabled=true,interval=0;
+function playing(){try{return !!(window.playing&&window.L&&L.id!=='hub'&&!window.xrMenu&&!document.hidden)}catch(e){return false}}
+function distance(){try{const m=L.monster;if(!m||m.sleep)return 999;const px=window.P?.x||0,pz=window.P?.z||0;return Math.hypot(m.x-px,m.z-pz)}catch(e){return 999}}
+function trigger(){const now=Date.now();if(active||now-last<38000||!playing())return;last=now;active=true;scare.classList.remove('on');void scare.offsetWidth;scare.classList.add('on');vignette.style.opacity='.9';try{if(window.S&&S.vol>0&&window.AudioContext){const C=window.AudioContext||window.webkitAudioContext,ctx=new C(),o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';o.frequency.setValueAtTime(95,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(28,ctx.currentTime+.65);g.gain.setValueAtTime(Math.min(.16,(S.vol||.5)*.16),ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+1.1);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+1.15);o.onended=()=>ctx.close()} }catch(e){}setTimeout(()=>{scare.classList.remove('on');vignette.style.opacity='0';active=false},2250)}
+// Low-cost atmosphere: one timer, no per-frame animation or new 3D objects.
+interval=setInterval(()=>{if(!enabled)return;const d=distance();vignette.style.opacity=playing()&&d<12?String(Math.min(.48,(12-d)/25)):'0';if(playing()&&d<2.8&&Math.random()<.24)trigger()},650);
+// Safe, optional test button. The arm-pull is a shadow/silhouette effect only; no gore or avatar rig changes.
+const btn=document.createElement('button');btn.type='button';btn.textContent='TEST ARM-GRAB SCARE';btn.style.cssText='position:fixed;left:10px;bottom:10px;z-index:99997;padding:8px 10px;border:1px solid #806d6d;border-radius:7px;background:#211719eF;color:#fff;font:11px system-ui';btn.addEventListener('click',()=>{if(!playing()){btn.textContent='ENTER A LEVEL FIRST';setTimeout(()=>btn.textContent='TEST ARM-GRAB SCARE',1800);return}last=0;trigger()});document.body.appendChild(btn);
+window.OUT_OF_TIME_HORROR={triggerArmGrab:trigger,setAtmosphere:on=>{enabled=!!on;if(!enabled)vignette.style.opacity='0'},get enabled(){return enabled}};
+})();
+</script>
 </body>
 </html>
