@@ -491,12 +491,12 @@ function flatFrame(ms){if(inXR)return;requestAnimationFrame(flatFrame);const dt=
 /* ---------- VR ---------- */
 let xrSession=null,xrRef=null;
 async function enterVR(){
- try{initAudio();const session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});
+ try{initAudio();const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
   await gl.makeXRCompatible();session.updateRenderState({baseLayer:new XRWebGLLayer(session,gl,{framebufferScaleFactor:+$('gfx').value===1&&window.adaptiveXR?1.25:+$('gfx').value,stencil:true}),depthNear:.05,depthFar:90});
-  xrRef=await session.requestReferenceSpace('local-floor');xrSession=session;inXR=true;playing=true;xrMenu=false;recentre=true;$('menu').hidden=true;
+  try{xrRef=await session.requestReferenceSpace('local-floor');}catch(e){xrRef=(await session.requestReferenceSpace('local')).getOffsetReferenceSpace(new XRRigidTransform({y:-1.6}));}xrSession=session;inXR=true;playing=true;xrMenu=false;recentre=true;$('menu').hidden=true;
   session.addEventListener('end',()=>{const[x,z]=headWorld();inXR=false;xrSession=null;P.x=x;P.z=z;setMenu(true);last=performance.now();requestAnimationFrame(flatFrame);});
   session.requestAnimationFrame(xrFrame);
- }catch(e){$('vrnote').textContent='VR could not start here ('+e.name+'). Open the .html file from your own https site in the Quest browser.';}
+ }catch(e){const why='VR could not start: '+(navigator.xr?e.name+' '+e.message:'this browser has no VR support.')+' Use the browser inside your VR headset.';$('vrnote').textContent=why;alert(why);}
 }
 function xrFrame(ms,frame){const session=frame.session;session.requestAnimationFrame(xrFrame);const dt=frameDt(ms),t=ms/1000;
  const pose=frame.getViewerPose(xrRef);if(!pose)return;const p=pose.transform.position,o=pose.transform.orientation;
@@ -521,7 +521,7 @@ $('hubbtn').onclick=()=>{loadLevel('hub');$('go').onclick();};
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing&&!inXR&&!window.tabletOpen&&!matchMedia('(pointer:coarse)').matches)setMenu(true);});
 $('vr').onclick=enterVR;
 if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)$('vrnote').textContent='No VR headset detected. You can play on screen.';}).catch(()=>{$('vrnote').textContent='VR is blocked in this view. You can still play on screen.';});
-else{$('vrnote').textContent='No VR in this browser. You can play on screen.';$('vr').disabled=true;}
+else{$('vrnote').textContent='No VR in this browser. You can play on screen.';}
 
 /* ---------- start ---------- */
 if(gl){makeTex();initShaders();initPanels();gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);loadLevel('hub');requestAnimationFrame(flatFrame);}
