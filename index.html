@@ -688,23 +688,6 @@ else{$('vrnote').textContent='No VR in this browser. You can play on screen.';}
 /* ---------- start ---------- */
 if(gl){makeTex();initShaders();initPanels();gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);loadLevel('hub');requestAnimationFrame(flatFrame);}
 </script>
-<!-- Load the optional multiplayer library only after the page has fully loaded.
-     A slow/unreachable CDN must not hold the Quest Browser navigation progress bar open. -->
-<script>
-window.addEventListener('load', function () {
-  if (window.Peer || window.__ootPeerScriptRequested) return;
-  window.__ootPeerScriptRequested = true;
-  var peerScript = document.createElement('script');
-  peerScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
-  peerScript.async = true;
-  peerScript.onerror = function () {
-    window.__ootPeerLoadFailed = true;
-    var note = document.getElementById('vrnote');
-    if (note) note.textContent = 'Multiplayer could not load. Single-player is still available; check your internet connection to use multiplayer.';
-  };
-  document.head.appendChild(peerScript);
-});
-</script>
 <script>
 "use strict";
 const KINDS={l0:{run:4.2,see:.35,hear:26,h:.5},l1:{run:3.5,see:1,hear:14,h:1.1},l2:{run:3.1,see:.9,hear:12,h:.9}};
@@ -5314,6 +5297,67 @@ const up=update;update=(dt,t,axes,yaw)=>{
  const menu=document.querySelector('#menu');if(menu&&!document.getElementById('oot-upgrade-note')){const note=document.createElement('div');note.id='oot-upgrade-note';note.className='card';note.innerHTML='<p><b>FIELD INTELLIGENCE</b></p><p>Monster behaviours vary each run. Objectives are shown while exploring. Stay together, communicate and keep noise down.</p>';menu.appendChild(note);}
 })();
 
+</script>
+\n<script id="oot-safe-startup">
+/* Keep multiplayer off the initial page-load path. Load it only when a player asks to use it. */
+(()=>{
+  'use strict';
+  const PEER_URL='https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
+  let peerPromise=null;
+  function status(message){
+    const el=document.getElementById('net');
+    if(el) el.textContent=message;
+    const note=document.getElementById('vrnote');
+    if(note) note.textContent=message;
+  }
+  function loadPeer(){
+    if(window.Peer) return Promise.resolve(true);
+    if(peerPromise) return peerPromise;
+    peerPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      let settled=false;
+      const finish=(ok)=>{if(settled)return;settled=true;clearTimeout(timer);ok?resolve(true):reject(new Error('PeerJS did not load'));};
+      const timer=setTimeout(()=>finish(false),12000);
+      script.src=PEER_URL;
+      script.async=true;
+      script.onload=()=>finish(!!window.Peer);
+      script.onerror=()=>finish(false);
+      document.head.appendChild(script);
+    }).catch(err=>{peerPromise=null;throw err;});
+    return peerPromise;
+  }
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('#hostb,#joinb,#quickb,#browse');
+    if(!button||window.Peer||button.dataset.ootPeerReady==='1')return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    status('Loading multiplayer…');
+    try{
+      await loadPeer();
+      button.dataset.ootPeerReady='1';
+      status('Multiplayer ready.');
+      button.click();
+    }catch(err){
+      status('Multiplayer could not load. Single-player is still available. Check your internet connection and try again.');
+    }
+  },true);
+  window.addEventListener('error',event=>{
+    const overlay=document.getElementById('load');
+    if(overlay){overlay.remove();}
+    let box=document.getElementById('oot-runtime-error');
+    if(!box){box=document.createElement('div');box.id='oot-runtime-error';box.style.cssText='position:fixed;z-index:9999;left:10px;right:10px;bottom:10px;padding:10px;background:#4b1111;color:white;font:13px monospace;white-space:pre-wrap';document.body.appendChild(box);}
+    box.textContent='Game startup error: '+(event.message||'Unknown JavaScript error')+'. Reload the page; if it repeats, send this message to the developer.';
+  });
+  window.addEventListener('unhandledrejection',event=>{
+    const overlay=document.getElementById('load');
+    if(overlay) overlay.remove();
+    console.error('OUT OF TIME unhandled promise rejection:',event.reason);
+  });
+  setTimeout(()=>{
+    const overlay=document.getElementById('load');
+    if(overlay){overlay.remove();status('The game took too long to start. Reload the page. If this keeps happening, report the startup error.');}
+  },12000);
+})();
 </script>
 </body>
 </html>
