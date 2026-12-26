@@ -113,7 +113,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l&&getComputedStyle(l
 <div id="menu"><div class="box">
 <h1>OUT OF<br>TIME</h1>
 <p>Explore strange places, solve the route out, and survive what follows you. Every escape unlocks more of the story.</p>
-<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
+<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><small style="color:#c6b584;font-size:12px;align-self:center" id="vrVersion">VR 11</small><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
 <label>Name <input id="pname" maxlength="12" size="10"></label><label>Suit <select id="suit"><option value="8">Blue</option><option value="11">Red</option><option value="12">Green</option></select></label><label>Graphics <select id="gfx"><option value="0.82">Quest Balanced (recommended)</option><option value="1">High — sharper detail</option><option value="1.2">Ultra — desktop PC</option><option value="0.7">Performance — lighter GPU load</option></select></label><label>Lobby map <select id="map"><option value="l0">Yellow</option><option value="l1">Tunnels</option><option value="l2">Offices</option></select></label><div class="row"><button id="readyb">READY</button><button id="micb">MIC ON</button></div><p id="roster"></p><div class="row"><button id="hostb">HOST ROOM</button><input id="code" size="6" placeholder="CODE" aria-label="Room code"><button id="joinb">JOIN</button></div><p id="net">Join a room before entering VR.</p><p id="vrnote"></p>
 <label>Walk speed <input type="range" id="walk" min="1.5" max="4" step="0.1"></label>
 <label>Sprint speed <input type="range" id="run" min="3" max="7" step="0.1"></label>
@@ -185,10 +185,20 @@ function makeTex(){
  // Fine material relief is painted into existing textures at startup, not per frame.
  const weave=(strength)=>{for(let y=0;y<TS;y+=4)for(let x=0;x<TS;x+=4){const a=strength*(.35+.65*R());rect(x,y,3,1,`rgba(255,246,211,${a})`);rect(x,y+2,3,1,`rgba(39,31,19,${a})`);}};
  const draw=[
-  ()=>{fill('#cbbd80');for(let x=0;x<TS;x+=32){rect(x,0,2,TS,'#a18745');rect(x+4,0,1,TS,'#d2be7a');for(let y=0;y<TS;y+=32){line(x+9,y+16,x+16,y+5,'rgba(104,79,28,.19)',1.5);line(x+16,y+5,x+23,y+16,'rgba(104,79,28,.19)',1.5);line(x+23,y+16,x+16,y+27,'rgba(235,213,140,.23)',1.5);line(x+16,y+27,x+9,y+16,'rgba(235,213,140,.23)',1.5);}}grain(24000,.18,1.2);stains(14,'rgba(62,45,14,.25)');
+  ()=>{fill('#dfca78');for(let x=0;x<TS;x+=32){rect(x,0,2,TS,'#a18745');rect(x+4,0,1,TS,'#d2be7a');for(let y=0;y<TS;y+=32){line(x+9,y+16,x+16,y+5,'rgba(104,79,28,.19)',1.5);line(x+16,y+5,x+23,y+16,'rgba(104,79,28,.19)',1.5);line(x+23,y+16,x+16,y+27,'rgba(235,213,140,.23)',1.5);line(x+16,y+27,x+9,y+16,'rgba(235,213,140,.23)',1.5);}}grain(24000,.18,1.2);stains(14,'rgba(62,45,14,.25)');
+    // Faded two-tone fan motif pressed into the wallpaper.
+    for(let r=-1;r<9;r++)for(let i=-1;i<9;i++){
+     const X=i*64+(r%2)*32,Y=r*64;
+     for(const side of [-1,1])for(let j=0;j<4;j++){
+      g.beginPath();g.moveTo(X,Y+25-j*6);g.bezierCurveTo(X+side*3,Y+7-j*6,X+side*(22-j*3),Y+16-j*7,X+side*(21-j*3),Y-12-j*5);
+      g.strokeStyle=j===0?'rgba(87,66,13,.33)':'rgba(105,83,28,.22)';g.lineWidth=j===0?2.8:1.6;g.stroke();
+     }
+     line(X,Y+24,X,Y-19,'rgba(114,87,40,.32)',1.6);
+    }
     for(let x=0;x<512;x+=128){rect(x,0,2,512,'rgba(64,48,21,.21)');rect(x+2,0,1,512,'rgba(255,239,177,.32)');}
     for(let x=1;x<512;x+=17){const h=10+((x*77)%113);const wash=g.createLinearGradient(0,512-h,0,512);wash.addColorStop(0,'rgba(68,48,20,0)');wash.addColorStop(1,'rgba(68,48,20,.29)');rect(x,512-h,2+x%7,h,wash);}},
-  ()=>{fill('#aa9b70');for(let y=0;y<TS;y+=4)for(let x=0;x<TS;x+=4){const dx=(y%8?2:0);rect((x+dx)%TS,y,2,3,R()<.5?'rgba(37,30,16,.24)':'rgba(225,198,124,.20)');}grain(32000,.28,1.8);weave(.12);stains(15,'rgba(41,32,15,.30)');},
+  ()=>{fill('#aa9b70');for(let y=0;y<TS;y+=4)for(let x=0;x<TS;x+=4){const dx=(y%8?2:0);rect((x+dx)%TS,y,2,3,R()<.5?'rgba(37,30,16,.24)':'rgba(225,198,124,.20)');}grain(32000,.28,1.8);weave(.12);stains(11,'rgba(41,32,15,.095)');
+    for(let i=0;i<4500;i++){const x=R()*512,y=R()*512;line(x,y,x+1.25,y+R()*4,R()<.5?'rgba(46,29,9,.18)':'rgba(241,221,162,.23)',.9);}},
   ()=>{fill('#c0bda7');grain(28000,.26,2.0);stains(8,'rgba(86,63,18,.18)');for(let y=0;y<TS;y+=6)for(let x=0;x<TS;x+=6){if(R()<.36)rect(x+R()*2,y+R()*2,1.6,1.6,'rgba(48,45,35,.25)');}rect(0,0,TS,3,'#777664');rect(0,0,3,TS,'#777664');rect(3,3,TS-3,1,'#d9d6c1');rect(3,3,1,TS-3,'#d9d6c1');},
   ()=>{fill('#777a73');rect(9,9,494,494,'#252a28');const gr=g.createLinearGradient(0,24,0,488);gr.addColorStop(0,'#d5d4b8');gr.addColorStop(.5,'#fffde4');gr.addColorStop(1,'#c3c5ad');rect(22,22,468,468,gr);
    for(let y=26;y<490;y+=116){const tube=g.createLinearGradient(0,y,0,y+114);
@@ -257,6 +267,25 @@ function program(v,f){const p=gl.createProgram();gl.attachShader(p,shader(gl.VER
  ['p','n','uv','d'].forEach((a,i)=>gl.bindAttribLocation(p,i,a));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm]=gl.getUniformLocation(p,nm);}return{p,u};}
 let world,panelProg;
+let wallTexture=null,lightTexture=null;
+function bindWorldMaps(){
+ gl.useProgram(world.p);
+ gl.uniform1i(world.u.tex,0);gl.uniform1i(world.u.wallMap,1);gl.uniform1i(world.u.aoMap,2);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,wallTexture);
+ gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,lightTexture);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,worldTextureArray);
+}
+function initWorldMaps(){
+ // The map baker runs in a later script. Keep the shader drawable even during loading.
+ for(let unit=1;unit<=2;unit++){
+  const handle=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,handle);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(unit===1?[0,0,0,255]:[255,165,0,128]));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  if(unit===1)wallTexture=handle;else lightTexture=handle;
+ }
+ bindWorldMaps();
+}
 function initShaders(){
  world=program(`#version 300 es
 in vec3 p,n;in vec2 uv,d;uniform mat4 P,V,M,suitB,suitC;uniform int suitSkin;out vec3 w,nn,vp;out vec2 t;flat out float layer;out float ao;
@@ -268,7 +297,7 @@ void main(){mat4 bone=M;
 `#version 300 es
 precision highp float;precision highp sampler2DArray;
 in vec3 w,nn,vp;in vec2 t;flat in float layer;in float ao;uniform sampler2DArray tex;
-uniform float levelReveal;uniform vec3 scareLight;uniform float time,amb,lampPow,ceilH,vig,torch,dead,red,hq;uniform vec3 tc;uniform vec3 lampCol,fogCol,tpos,tdir;uniform float fogD;out vec4 o;
+uniform vec4 keeper;uniform vec4 haunt;uniform vec4 stalker;uniform float levelReveal;uniform vec3 scareLight;uniform float time,amb,lampPow,ceilH,vig,torch,dead,red,hq;uniform vec3 tc;uniform vec3 lampCol,fogCol,tpos,tdir;uniform float fogD;out vec4 o;
 float h(vec2 c){return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);}
 float flick(vec2 c){vec2 j=c*2.;float r=(mod(j.x*37.+j.y*67.+j.x*j.y*13.+43.,199.)+.5)/199.;
  if(r<dead)return 0.;return r>.88?.87+.13*sin(time*4.+r*90.):1.;}
@@ -333,6 +362,13 @@ void main(){
  vec2 mapSize=vec2(textureSize(wallMap,0));
  vec4 baked=texture(aoMap,(w.xz+N.xz*.36)/(3.*mapSize));
  float alive=clamp((1.-dead)/max(.08,1.-baseDead),0.,1.);
+ float alt=0.;
+ if(haunt.w>.001){
+   vec2 ds=w.xz-haunt.xy;
+   float r=length(ds);
+   alt=haunt.w*(1.-smoothstep(.25,1.95,abs(r-haunt.z)));
+ }
+ float lampScale=1.-alt*.77;
  if(hq<=.72&&mapSize.x>1.){
   float height=clamp(w.y/ceilH,0.,1.);
   light=(.089+1.17*baked.g)*mix(.73,1.14,height)*alive;
@@ -347,7 +383,14 @@ void main(){
   float df=max(dot(N,dl/r),0.)*.82+.18;light+=fl*df/(1.+r*r*.085);
   if(hq>.72&&N.y>.5&&(L==4||L==5))gloss+=fl*pow(max(dot(N,normalize(dl/r+Vd)),0.),30.)/(1.+r*r*.07);}
  // Material-specific indirect illumination and soft contact shading.
- vec3 col=c.rgb*(vec3(amb)+lampCol*light*lampPow)*ao;
+ if(mapSize.x>1.){
+  if(hq>.72)light=mix(light,max(.08,1.28*baked.g)*alive,.40);
+  float bounce=.065+.20*baked.g;
+  if(N.y<-.5)light+=alive*(.105+.50*baked.b);
+  if(abs(N.y)<.5)light+=alive*bounce*(.6+.55*smoothstep(.0,ceilH,w.y));
+ }
+ vec3 fill=mix(vec3(.61,.78,1.),vec3(1.16,1.04,.76),clamp(baked.g*1.8,0.,1.));
+ vec3 col=c.rgb*(fill*amb+lampCol*light*lampPow*lampScale)*ao;
  if(mapSize.x>1.&&L<9&&L!=3){
   float wallSurface=1.-smoothstep(.35,.65,abs(N.y));
   float contact=wallSurface*(1.-smoothstep(.02,.32,w.y));
@@ -397,9 +440,15 @@ void main(){
  // Baked pool lighting and inexpensive view-dependent sheen, no reflection pass.
  if(L==51||L==52){col*=mix(.78,1.,baked.r);if(L==52&&hq>.18){float rim=1.-clamp(abs(dot(N,Vd)),0.,1.);float wave=.5+.5*sin(w.x*3.2+w.z*2.1+time*.7);col+=lampCol*lampPow*alive*(.025+.075*rim*rim)*(.65+.35*wave);} }
  if(L==50){col*=.94+.06*smoothstep(.0,.8,abs(N.y));}
+ if(L==0){col*=vec3(1.19,1.115,.90);col+=c.rgb*vec3(.038,.030,.007)*alive;}
+ if(L==53)col*=vec3(.40,.35,.245);
 
  if(torch>.5){vec3 dl=w-tpos;float r=max(length(dl),.001);float angle=dot(dl/r,tdir);float cone=.10*smoothstep(.72,.91,angle)+.49*smoothstep(.86,.965,angle)+.41*smoothstep(.94,.998,angle);float shadow=hq>.9?shade(tpos,w):1.;if(hq>.3&&textureSize(wallMap,0).x>1)shadow*=mix(1.,.25,wallAt(mix(tpos.xz,w.xz+N.xz*.12,.53)));float incidence=max(dot(N,-dl/r),.10);col+=c.rgb*tc*cone*incidence*2.85*shadow/(1.+r*.055+r*r*.034);}
- if(L==3)col=c.rgb*(.11+flick(floor((w.xz-1.5)/6.+.5))*clamp(lampPow*3.7,0.,1.));
+ if(L==3){
+  vec2 cell=floor(w.xz/3.);
+  float tube=max(mod(cell.x,2.),mod(cell.y,2.))>.5?.94:flick(.5*cell);
+  col=c.rgb*(.10+tube*clamp(lampPow*3.7,0.,1.)*1.25);
+ }
  if(L==9||L==11||L==12)col=c.rgb;
  if(L>=13&&L<=20)col=max(col,c.rgb*.55);else if(L>=21&&L<44)col=max(col,c.rgb*((L==21||L==38)?.70:.55));
  if(L>=44&&L<47){col=max(col,c.rgb*.09);if(hq>.5){vec3 halfV=normalize(normalize(vec3(.3,1.,.25))+normalize(tpos-w));col+=vec3(.18,.21,.20)*pow(max(dot(N,halfV),0.),L==45?17.:36.)*.14;}}
@@ -417,10 +466,66 @@ void main(){
    vec2 a=abs(mod(q.xz-1.5+3.,6.)-3.)-vec2(.8,.4);float m=(1.-smoothstep(-.05,.3,max(a.x,a.y)));
    if(m>0.&&wallAt(q.xz)<.5&&wallAt(mix(w.xz,q.xz,.5))<.5){
     col+=lampCol*m*flick(floor((q.xz-1.5)/6.+.5))*lampPow*shine*(.2+.8*pow(1.-clamp(-E.y,0.,1.),3.));}}}
+ // Contrast at oblique angles and a soft pool of light around each recessed fixture.
+ if(hq>.18&&mapSize.x>1.){
+  if(L==2||L==51||L==48){
+   float pool=baked.b*baked.b*smoothstep(ceilH-.72,ceilH,w.y);
+   col+=lampCol*pool*alive*lampPow*.62;
+  }
+  if(L==52||L==51){
+   vec2 p=w.xz+w.y*vec2(.53,.26);
+   float a=sin(5.7*p.x+sin(p.y*3.1+time*.54)+time*.47);
+   float b=sin(6.1*p.y+sin(p.x*4.3-time*.49)-time*.34);
+   float lens=1.-smoothstep(.025,.22,abs(a+b*.77+.32*sin(12.*p.x+6.*p.y+time*.37)));
+   col+=vec3(.30,.80,.79)*lens*(.027+.125*baked.g)*alive*(1.-smoothstep(.03,1.52,w.y));
+   if(L==52){
+    vec3 reflected=reflect(-Vd,normalize(vec3(a*.047,1.,b*.047)));
+    vec2 q=w.xz+reflected.xz*ceilH/max(.12,reflected.y);
+    vec2 panel=abs(mod(q,3.)-1.5)-vec2(.76,.38);
+    float sheen=1.-smoothstep(-.08,.20,max(panel.x,panel.y));
+    col+=lampCol*sheen*(.11+.32*(1.-abs(Vd.y)))*alive*texture(aoMap,q/(mapSize*3.)).b;
+   }
+  }
+  if(L==0||L==7||L==1||L==4||L==8){
+   float side=abs(N.x)>.5?w.z:w.x;
+   float scuff=.5+.5*sin(side*1.38+sin(w.y*5.2+side*1.29)+sin(w.z*.81+w.x*1.9));
+   float dust=smoothstep(.59,.95,scuff)*(1.-smoothstep(.05,.64,w.y));
+   col*=1.-dust*vec3(.085,.105,.13);
+   float edge=1.-clamp(dot(N,Vd),0.,1.);
+   col+=lampCol*(.018+.088*baked.g)*edge*edge*alive*lampPow;
+  }
+  if(stalker.w>.0&&N.y>.64&&w.y<.10){
+   vec2 q=w.xz-stalker.xy;vec2 ray=vec2(sin(stalker.z),cos(stalker.z));
+   float d=dot(q,ray);float s=abs(dot(q,vec2(ray.y,-ray.x)));
+   float shape=(1.-smoothstep(.09,.46+.12*max(d,0.),s))*(1.-smoothstep(.15,2.6,abs(d-1.)));
+   col*=1.-stalker.w*shape*.64*smoothstep(-.4,.06,d);
+  }
+ }
+ if(L>=44&&L<=46){
+  float rim=1.-clamp(abs(dot(N,Vd)),0.,1.);
+  col+=vec3(.105,.175,.185)*rim*rim*(.25+.75*baked.g);
+ }
+ if(alt>0.)col=mix(col,col*vec3(.32,.48,.59),alt*(L==3?.94:.44));
+ if(keeper.w>.001){
+  vec2 delta=w.xz-keeper.xy;
+  float rr=dot(delta,delta);
+  float gloom=keeper.w*(1.-smoothstep(1.,27.,rr));
+  if((L<10&&L!=9)||L>=48){
+   col*=mix(vec3(1.),vec3(.24,.34,.46),gloom*.88);
+   float lamp=1./(1.+rr*1.45+abs(w.y-2.05)*1.7);
+   col+=mix(vec3(.39,.17,.04),vec3(.14,.55,.54),keeper.z)*keeper.w*lamp;
+   if(N.y>.65&&w.y<.1)col*=1.-.77*keeper.w*(1.-smoothstep(.04,.48,rr));
+  }
+  if(rr<1.35&&L==47)col=mix(vec3(1.,.78,.36),vec3(.57,1.,.98),keeper.z);
+  if(rr<1.35&&L==44)col+=vec3(.065,.07,.086)*pow(clamp(1.-abs(dot(N,Vd)),0.,1.),2.);
+ }
  float fogRange=dist*fogD;
  col=mix(fogCol*(.92+.12*clamp(w.y,0.,ceilH)),col,exp(-fogRange*fogRange));
  // Consistent exposure in flat mode and VR; preserve near-black detail and roll off highlights.
- col=max(col,vec3(0.));vec3 k=mix(col,sqrt(col),.48);
+ col=max(col,vec3(0.));vec3 k=mix(col,sqrt(col),.62);
+ float lum=dot(k,vec3(.24,.68,.08));
+ k+=vec3(-.011,.001,.013)*(1.-smoothstep(.04,.38,lum));
+ k*=1.+.07*smoothstep(.12,.64,lum);
  col=mix(vec3(dot(k,vec3(.299,.587,.114))),k,1.025);
  vec3 ex=max(col-.78,vec3(0.));col=min(col,vec3(.78))+.22*(1.-exp(-ex/.22));
  if(hq>.9)col+=(h(gl_FragCoord.xy)-.5)*.004;
@@ -454,7 +559,7 @@ Mesh.prototype.box=function(x0,y0,z0,x1,y1,z1,layer){
  this.quad([[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[0,-1,0],u,layer);return this;};
 Mesh.prototype.build=function(){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.a),gl.STATIC_DRAW);
  [[3,0],[3,12],[2,24],[2,32]].forEach(([s,o],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,s,gl.FLOAT,false,40,o);});gl.bindVertexArray(null);return{vao,b,n:this.a.length/10};};
-function free(m){if(m){if(m.chunks){m.chunks.forEach(free);m.chunks.length=0;return;}if(m.b)gl.deleteBuffer(m.b);if(m.vao)gl.deleteVertexArray(m.vao);}}
+function free(m){if(m){if(m.chunks){m.chunks.forEach(free);m.chunks.length=0;return;}if(m.b)gl.deleteBuffer(m.b);if(m.vao)gl.deleteVertexArray(m.vao);m.vao=null;m.b=null;m.n=0;}}
 
 /* ---------- levels ---------- */
 const CS=3;
@@ -523,6 +628,17 @@ function generate(def,seed){
 function hubGrid(){return['###########','#.........#','#.........#','#.........#','#.#.....#.#','#.........#','#.........#','#.........#','###########'].map(r=>r.split(''));}
 
 // Fixture housing, inset diffuser, and dark mounting edge; batched with the level.
+function lightCell(x,z){
+ if(at(x,z)==='#'||at(x,z)==='c')return false;
+ if(!(x%2||z%2))return true;
+ if(L.id==='hub')return false;
+ if(x===1&&z===1)return true;
+ if(x+z===3&&at(x,z)==='.')return true;
+ // Fill dark passages where the standard lighting grid falls inside the walls.
+ if((x*13+z*7)%4!==1)return false;
+ for(let j=z-1;j<=z+1;j++)for(let i=x-1;i<=x+1;i++)if(!(i%2||j%2)&&at(i,j)!=='#')return false;
+ return true;
+}
 function ceilingFixture(m,x,z,H){
  m.box(x+.57,H-.095,z+1.00,x+2.43,H-.004,z+2.00,T.metal);
  m.box(x+.64,H-.112,z+1.07,x+2.36,H-.093,z+1.93,T.black);
@@ -546,8 +662,16 @@ function loadLevel(id,seed){
    m.quad(c4(0),[0,1,0],uv,def.floor,A);
    m.quad(c4(ch),[0,-1,0],uv,c==='c'?T.metal:(def.wall===T.poolTile?T.poolTile:T.ceil),A);
   }
-  if(c!=='c'&&x%2===0&&z%2===0)ceilingFixture(m,x0,z0,H);
-  if(c!== 'c' && def.wall===T.concrete && z%3===0){m.box(x0,H-.19,z0+.26,x1,H-.08,z0+.39,T.metal);m.box(x0,H-.23,z0+.23,x0+.10,H-.04,z0+.42,T.black);if((x+z)%3===0){m.box(x0,H-.12,z0+.48,x1,H-.075,z0+.53,T.black);m.box(x0+.65,H-.22,z0+.22,x0+.72,H-.04,z0+.55,T.metal);}}
+  if(lightCell(x,z))ceilingFixture(m,x0,z0,H);
+  if(c!=='c'&&def.wall!==T.poolTile){
+   // Drop-ceiling rails stay in the static chunk.
+   const h=H-.009;
+   for(const k of [0,1.5]){
+    m.quad([[x0+k,h,z0],[x0+k+.021,h,z0],[x0+k+.021,h,z1],[x0+k,h,z1]],[0,-1,0],[[0,0],[.05,0],[.05,1],[0,1]],T.metal);
+    m.quad([[x0,h-.002,z0+k],[x1,h-.002,z0+k],[x1,h-.002,z0+k+.021],[x0,h-.002,z0+k+.021]],[0,-1,0],[[0,0],[1,0],[1,.05],[0,.05]],T.metal);
+   }
+  }
+  if(c!=='c' && def.wall===T.concrete && z%3===0){m.box(x0,H-.19,z0+.26,x1,H-.08,z0+.39,T.metal);m.box(x0,H-.23,z0+.23,x0+.10,H-.04,z0+.42,T.black);if((x+z)%3===0){m.box(x0,H-.12,z0+.48,x1,H-.075,z0+.53,T.black);m.box(x0+.65,H-.22,z0+.22,x0+.72,H-.04,z0+.55,T.metal);}}
   if(c!== 'c' && def.wall===T.office && x%3===0){m.box(x0+.12,H-.12,z0+.12,x0+.17,H-.01,z1-.12,T.metal);}
 
   const side=(a,b,nrm)=>{const y1=ch;m.quad([[a[0],0,a[1]],[b[0],0,b[1]],[b[0],y1,b[1]],[a[0],y1,a[1]]],nrm,[[0,1],[1.5,1],[1.5,0],[0,0]],def.wall,[.7,.7,.85,.85]);
@@ -791,7 +915,7 @@ function drawPanel(){const lines=xrMenu?['OUT OF TIME',...MENU.map((m,i)=>(i===m
  if(xrMenu){g.fillStyle='rgba(14,12,4,.92)';g.fillRect(0,0,512,384);}
  g.font='bold 24px monospace';g.textAlign=xrMenu?'left':'center';g.lineWidth=5;g.strokeStyle='#000';g.fillStyle='#f3e9b0';
  lines.forEach((s,i)=>{const words=s.match(/.{1,34}(\s|$)|\S+/g)||[''];const y=30+i*25;const x=xrMenu?30:256;words.slice(0,1).forEach(w=>{g.strokeText(w,x,y);g.fillText(w,x,y);});});
- gl.bindTexture(gl.TEXTURE_2D,p.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,p.c);}
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.tex);if(!p.allocated){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,p.c);p.allocated=true;}else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,p.c);}
 
 /* ---------- render ---------- */
 // Encounter choreography runs once per game tick. Both eyes see the same world-space pose.
@@ -879,12 +1003,14 @@ const encounter=(()=>{
 })();
 
 function drawMesh(m,M){if(!m?.vao||!m.n)return;gl.uniformMatrix4fv(world.u.M,false,M);gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.n);}
+let keeperPitch=0;const keeperLight=new Float32Array(4),dreadWave=new Float32Array(4),threatShadow=new Float32Array(4);
 const propMatrix=new Float32Array(16);propMatrix[5]=propMatrix[15]=1;
 function render(proj,view,t,torchPos,torchDir){const d=L.def,u=world.u;gl.useProgram(world.p);
  gl.uniformMatrix4fv(u.P,false,proj);gl.uniformMatrix4fv(u.V,false,view);
+ gl.uniform4fv(u.keeper,keeperLight);gl.uniform4fv(u.haunt,dreadWave);gl.uniform4fv(u.stalker,threatShadow);
  gl.uniform3f(u.scareLight,0,encounter.dip,encounter.fade);
  const low=L.id!=='hub'&&L.timeLeft<30;
- gl.uniform1f(u.levelReveal,inXR?0:Math.max(0,1-(performance.now()-(L.visualStart??0))/420));gl.uniform1f(u.time,t%1000);gl.uniform1f(u.amb,d.amb*(L.id==='hub'?.76:.64));gl.uniform1f(u.lampPow,d.lamp*(L.id==='hub'?.77:.76)*(L.dark?0:1)*(low?.78+.22*Math.sin(t*3):1));gl.uniform1f(u.ceilH,d.H);gl.uniform1f(u.dead,d.dead);
+ gl.uniform1f(u.levelReveal,inXR?0:Math.max(0,1-(performance.now()-(L.visualStart??0))/420));gl.uniform1f(u.time,t%1000);gl.uniform1f(u.amb,d.amb*(L.id==='hub'?.82:.70));gl.uniform1f(u.lampPow,d.lamp*(L.id==='hub'?.82:.80)*(L.dark?0:1)*(low?.78+.22*Math.sin(t*3):1));gl.uniform1f(u.ceilH,d.H);gl.uniform1f(u.dead,d.dead);
  gl.uniform3fv(u.lampCol,low?[1,.25,.18]:d.col);gl.uniform3fv(u.fogCol,[d.fog[0]*.72,d.fog[1]*.72,d.fog[2]*.72]);gl.uniform1f(u.fogD,d.fogD);
  gl.uniform1f(u.vig,inXR&&S.vig?Math.min(1,Math.hypot(P.vx,P.vz)/3):0);gl.uniform1f(u.hq,renderQuality());
  gl.uniform1f(u.torch,P.torch?1:0);gl.uniform3fv(u.tpos,torchPos);gl.uniform3fv(u.tdir,torchDir);
@@ -905,10 +1031,11 @@ function render(proj,view,t,torchPos,torchDir){const d=L.def,u=world.u;gl.usePro
   const floatY=it.entityType==='moth'?Math.sin(t*2.45)*.09:0;
   const M=propMatrix,angle=(it.yaw||0)+(frames?0:sway),c=Math.cos(angle),sn=Math.sin(angle);
   M[0]=M[10]=c;M[2]=-sn;M[8]=sn;M[12]=it.x;M[13]=(it.y||0)+(frames?floatY:bob);M[14]=it.z;drawMesh(pose,M);if(it.lamp)drawMesh(it.lamp,M);}
+ window.ootDrawKeeper?.(drawMesh);
 }
-const xrCoreRender=render;
+
 function renderPanel(proj,view,model){gl.useProgram(panelProg.p);gl.uniformMatrix4fv(panelProg.u.P,false,proj);gl.uniformMatrix4fv(panelProg.u.V,false,view);gl.uniformMatrix4fv(panelProg.u.M,false,model);
- gl.bindTexture(gl.TEXTURE_2D,hudPanel.tex);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,hudPanel.tex);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
  gl.bindVertexArray(quadVAO);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);}
 
 /* Cinematic post-process: one fullscreen pass, no extra scene geometry.
@@ -1044,8 +1171,81 @@ function flatFrame(ms){flatRAF=0;if(inXR||graphicsLost)return;startFlat();const 
 let xrSession=null,xrRef=null,xrFirstFrame=false,xrWatchdog=0,xrFailing=false,xrCoreOnly=false;
 function xrReport(text){const el=$('xrLaunchStatus');el.hidden=false;el.textContent=text;$('vrnote').textContent=text;}
 function xrFail(session,error){if(session!==xrSession||xrFailing)return;xrFailing=true;clearTimeout(xrWatchdog);const message='VR rendering failed: '+(error?.message||error);console.error(message,error);xrReport(message);session.end().catch(()=>{inXR=false;xrSession=null;xrRef=null;setMenu(true);startFlat();});}
-function xrSafeFrame(ms,frame){if(frame.session!==xrSession||xrFailing)return;try{if(graphicsLost||gl.isContextLost())throw new Error('Graphics context lost');frame.session.requestAnimationFrame(xrSafeFrame);if(xrCoreOnly)xrCoreFrame(ms,frame);else xrFrame(ms,frame);}catch(error){if(!xrCoreOnly&&!gl.isContextLost()){xrCoreOnly=true;console.warn('Switching to basic VR renderer',error);xrReport('VR compatibility renderer active: '+error.message);try{xrCoreFrame(ms,frame);}catch(e){xrFail(frame.session,e);}}else xrFail(frame.session,error);}}
-function xrCoreFrame(ms,frame){const layer=frame.session.renderState.baseLayer,pose=xrRef&&frame.getViewerPose(xrRef);if(!layer||!pose)return;const p=pose.transform.position;headLocal=[p.x,p.y,p.z];if(recentre){const m=pose.transform.matrix;P.yaw-=Math.atan2(m[8],m[10]);const c=Math.cos(P.yaw),s=Math.sin(P.yaw);P.x-=c*p.x+s*p.z;P.z-=-s*p.x+c*p.z;recentre=false;}const dt=frameDt(ms),t=ms/1000;update(dt,t,readXR(frame.session),P.yaw);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,worldTextureArray);gl.clearColor(.22,.18,.10,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const inv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z));for(const v of pose.views){const vp=layer.getViewport(v);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);gl.useProgram(world.p);gl.uniform1i(world.u.suitSkin,0);gl.uniform1f(world.u.red,0);xrCoreRender(v.projectionMatrix,mul(v.transform.inverse.matrix,inv),t,[P.x,p.y,P.z],[-Math.sin(P.yaw),0,-Math.cos(P.yaw)]);}if(!xrFirstFrame){const err=gl.getError();if(err!==gl.NO_ERROR)throw new Error("Compatibility renderer WebGL error 0x"+err.toString(16));xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport("VR compatibility renderer running.");}}
+// Keep a second, independent one-sampler program for devices that reject the main draw.
+let xrCheckedLevel=null,rescueProgram=null,xrProbe=0,xrStage='initialization',xrLastUpdate=-1;
+function xrCheck(stage){
+ if(xrFirstFrame&&xrProbe>1)return;
+ const code=gl.getError();
+ if(code!==gl.NO_ERROR)throw new Error(stage+' (WebGL 0x'+code.toString(16)+')');
+}
+function xrSafeFrame(ms,frame){
+ const session=frame.session;
+ if(session!==xrSession||xrFailing)return;
+ try{
+  if(graphicsLost||gl.isContextLost())throw new Error('Graphics context lost');
+  session.requestAnimationFrame(xrSafeFrame);
+  if(!xrRef||!session.renderState.baseLayer||session.visibilityState==='hidden')return;
+  xrStage='tracking';if(xrCheckedLevel!==L){xrCheckedLevel=L;xrProbe=0;}
+  if(xrCoreOnly)xrCoreFrame(ms,frame);else xrFrame(ms,frame);
+ }catch(error){
+  if(xrCoreOnly||gl.isContextLost()){xrFail(session,new Error(xrStage+' — '+error.message));return;}
+  console.warn('VR recovery at '+xrStage,error);
+  xrCoreOnly=true;xrFirstFrame=false;xrProbe=0;
+  for(let i=0;i<12&&gl.getError()!==gl.NO_ERROR;i++){}
+  try{xrCoreFrame(ms,frame);}catch(e){xrFail(session,new Error('Recovery at '+xrStage+' — '+e.message));}
+ }
+}
+function xrCoreFrame(ms,frame){
+ const layer=frame.session.renderState.baseLayer,pose=frame.getViewerPose(xrRef);
+ if(!layer||!pose||!pose.views.length)return;
+ const p=pose.transform.position,hm=pose.transform.matrix,localYaw=Math.atan2(hm[8],hm[10]);
+ headLocal=[p.x,p.y,p.z];
+ if(seatCalibrate){seatOffset=S.seated?Math.max(-.2,Math.min(.95,1.6-p.y)):0;seatCalibrate=false;}
+ if(recentre){P.yaw-=localYaw;const c=Math.cos(P.yaw),s=Math.sin(P.yaw);P.x-=c*p.x+s*p.z;P.z-=-s*p.x+c*p.z;recentre=false;}
+ if(ms!==xrLastUpdate){
+  xrLastUpdate=ms;const dt=frameDt(ms);
+  keeperPitch=Math.asin(Math.max(-1,Math.min(1,-hm[9])));encounter.tick(dt,P.yaw+localYaw,keeperPitch);
+  update(dt,ms/1000,readXR(frame.session),P.yaw+localYaw);window.updateSuitPose?.(dt,frame,P.yaw+localYaw,hm,false);listen(P.yaw+localYaw);
+ }
+ xrStage='basic shader';
+ if(!rescueProgram)rescueProgram=program(`#version 300 es
+ in vec3 p,n;in vec2 uv,d;uniform mat4 P,V,M;out vec3 uvw;out vec3 normal,eye;
+ void main(){vec4 e=V*M*vec4(p,1.);eye=e.xyz;normal=mat3(V*M)*n;uvw=vec3(uv,d.x);gl_Position=P*e;}`,
+ `#version 300 es
+ precision highp float;precision highp sampler2DArray;
+ in vec3 uvw,normal,eye;uniform sampler2DArray atlas;uniform float torch;uniform vec3 tint;out vec4 o;
+ void main(){vec3 c=texture(atlas,uvw).rgb;float d=length(eye);float f=max(0.,dot(normalize(normal),normalize(vec3(.3,.85,.42))));
+ float b=.38+f*.36+torch*.7*smoothstep(.80,.98,-eye.z/max(d,.01))/(1.+d*d*.05);
+ if(abs(uvw.z-3.)<.5||abs(uvw.z-47.)<.5)b=1.22;
+ o=vec4(mix(c*b*tint,vec3(.095,.092,.072),smoothstep(6.,35.,d)),1.);}`);
+ const pr=rescueProgram,u=pr.u;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+ gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.clearColor(.14,.13,.09,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,worldTextureArray);
+ gl.useProgram(pr.p);gl.uniform1i(u.atlas,0);gl.uniform1f(u.torch,P.torch?1:0);gl.uniform3fv(u.tint,L.def.col.map(x=>.5+.5*x));
+ xrCheck('basic setup');
+ const inv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z)),head=mul(trs(P.x,xrRigY(),P.z,P.yaw),hm);
+ const I=ident(),draw=(m,M)=>{if(!m?.vao||!m.n)return;gl.uniformMatrix4fv(u.M,false,M);gl.bindVertexArray(m.vao);gl.drawArrays(gl.TRIANGLES,0,m.n);};
+ let eyes=0;
+ if(xrMenu||L.id!=='hub'||promptText||msgT>0)drawPanel();
+ for(const v of pose.views){
+  const vp=layer.getViewport(v);if(!vp?.width||!vp.height)continue;
+  xrStage='basic '+v.eye;gl.viewport(vp.x,vp.y,vp.width,vp.height);
+  const view=mul(v.transform.inverse.matrix,inv);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,worldTextureArray);gl.useProgram(pr.p);
+  gl.uniformMatrix4fv(u.P,false,v.projectionMatrix);gl.uniformMatrix4fv(u.V,false,view);
+  for(const m of L.mesh.chunks||[L.mesh]){if(m.bs&&Math.hypot(m.bs[0]-P.x,m.bs[2]-P.z)>42+m.bs[3])continue;draw(m,I);}
+  xrCheck(xrStage+' world');
+  for(const it of L.items){
+   if(it.type==='hand'||Math.hypot(it.x-P.x,it.z-P.z)>36)continue;
+   const M=trs(it.x,it.y||0,it.z,it.yaw||0);
+   draw(it.entityFrames?.[Math.floor(ms*.009)%it.entityFrames.length]||it.mesh,M);if(it.lamp)draw(it.lamp,M);
+  }
+  window.ootDrawKeeper?.(draw);
+  if(xrMenu||L.id!=='hub'||promptText||msgT>0)renderPanel(v.projectionMatrix,view,mul(head,new Float32Array([.47,0,0,0,0,.353,0,0,0,0,1,0,0,xrMenu?0:-.35,-1.1,1])));
+  xrCheck(xrStage+' props');eyes++;
+ }
+ if(eyes===pose.views.length){xrProbe++;if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 11 · Basic graphics active. Press Y for menu.');}}
+}
 
 async function enterVR(){
  const status=document.getElementById('xrLaunchStatus');
@@ -1061,18 +1261,21 @@ async function enterVR(){
   session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
   stage="graphics compatibility";report("Preparing VR graphics…");
   if(typeof gl.makeXRCompatible==='function'&&!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible();
+  if(gl.isContextLost())throw new Error("Graphics context lost during headset setup; reload the game.");
   stage="VR framebuffer";
   const q=graphicsChoice(),scale=isQuest?(q>=1?.92:q>=.8?.84:.73):Math.max(.70,Math.min(1,q));
-  const layer=new XRWebGLLayer(session,gl,{framebufferScaleFactor:Math.min(scale,.7),antialias:false,depth:true,stencil:false,alpha:true});
+  let layer;
+  try{layer=new XRWebGLLayer(session,gl,{framebufferScaleFactor:scale,antialias:false,depth:true,stencil:false,alpha:false});}
+  catch(first){if(gl.isContextLost())throw first;layer=new XRWebGLLayer(session,gl,{framebufferScaleFactor:.65,antialias:false,depth:true});}
   session.updateRenderState({baseLayer:layer,depthNear:.06,depthFar:90});
   stage="tracking reference space";
   try{xrRef=await session.requestReferenceSpace('local-floor');}catch(err){const local=await session.requestReferenceSpace('local');xrRef=local.getOffsetReferenceSpace(new XRRigidTransform({y:-1.6}));}
   stage="game setup";
-  xrSession=session;xrFirstFrame=false;xrFailing=false;xrCoreOnly=true;for(let i=0;i<16&&gl.getError()!==gl.NO_ERROR;i++){};inXR=true;playing=true;xrMenu=false;recentre=true;seatCalibrate=true;seatOffset=0;clearControls();resetXRPerf();
+  xrSession=session;xrFirstFrame=false;xrFailing=false;xrCoreOnly=false;xrLastUpdate=-1;xrProbe=0;for(let i=0;i<16&&gl.getError()!==gl.NO_ERROR;i++){};inXR=true;playing=true;xrMenu=false;recentre=true;seatCalibrate=true;seatOffset=0;clearControls();resetXRPerf();
   stopFlat();$('menu').hidden=true;last=performance.now();
   session.addEventListener('inputsourceschange',()=>{xrPrev={};xrSprint=false;});
-  session.addEventListener('visibilitychange',()=>{if(session.visibilityState!=='visible'){clearControls();xrMenu=true;xrPerf.prev=null;xrPerf.windowAt=0;xrPerf.frames=xrPerf.ms=xrPerf.slow=0;}});
-  session.addEventListener('end',()=>{clearTimeout(xrWatchdog);const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
+  session.addEventListener('visibilitychange',()=>{if(session.visibilityState==='visible'){xrProbe=0;}else{clearControls();xrMenu=true;xrPerf.prev=null;xrPerf.windowAt=0;xrPerf.frames=xrPerf.ms=xrPerf.slow=0;}});
+  session.addEventListener('end',()=>{if(xrSession!==session)return;clearTimeout(xrWatchdog);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);if(!xrFailing)xrReport('VR 11 · Session ended. You can enter VR again.');const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;xrMenu=false;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
   // Keep the headset default refresh rate during compatibility startup.
   report('Waiting for the first VR frame…');
   xrWatchdog=setTimeout(()=>{if(!xrFirstFrame&&session===xrSession)xrFail(session,new Error('No rendered headset frame after 15 seconds. Check tracking and headset permissions.'));},15000);
@@ -1080,7 +1283,9 @@ async function enterVR(){
   session.requestAnimationFrame(xrSafeFrame);
  }catch(e){
   if(session){try{await session.end();}catch(err){}if(xrSession===session){inXR=false;xrSession=null;xrRef=null;seatOffset=0;setMenu(true);startFlat();}}
-  report((stage==='requestSession'&&e?.name==='NotSupportedError'?'Headset rejected basic immersive VR. Close other VR tabs, restart Quest Browser and check headset tracking. ': '')+'VR failed at '+stage+': '+(e?.name||'Error')+' — '+(e?.message||'Unknown error')+'. Reopen the HTTPS page in Quest Browser and retry.');
+  if(stage==='requestSession'&&e?.name==='NotSupportedError')report('VR 11 · This browser could not start a headset session. Open the game directly in Meta Quest Browser, or use PLAY for screen mode.');
+  else if(e?.name==='NotAllowedError'||e?.name==='SecurityError')report('VR 11 · VR permission was declined or blocked. Check site permissions in Quest Browser and try again.');
+  else report('VR 11 · '+stage+' failed — '+(e?.message||e?.name||'Unknown error'));
   console.error('VR launch failed',stage,e);
  }finally{vrEntering=false;button.disabled=false;button.textContent=label;}
 }
@@ -1093,17 +1298,25 @@ function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||g
  const resetSuit=recentre;
  if(recentre){P.yaw-=localYaw;const c=Math.cos(P.yaw),s=Math.sin(P.yaw);P.x-=c*p.x+s*p.z;P.z-=-s*p.x+c*p.z;recentre=false;}
  moveBy(0,0); /* keeps a physically walking player out of walls */
- encounter.tick(dt,P.yaw+localYaw,Math.asin(Math.max(-1,Math.min(1,-hm[9]))));
- update(dt,t,readXR(session),P.yaw+localYaw);window.updateSuitPose?.(dt,frame,P.yaw+localYaw,hm,resetSuit);listen(P.yaw+localYaw);drawPanel();
- gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.clearColor(.16,.13,.07,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ keeperPitch=Math.asin(Math.max(-1,Math.min(1,-hm[9])));encounter.tick(dt,P.yaw+localYaw,keeperPitch);
+ xrStage="controls";xrLastUpdate=ms;update(dt,t,readXR(session),P.yaw+localYaw);window.updateSuitPose?.(dt,frame,P.yaw+localYaw,hm,resetSuit);listen(P.yaw+localYaw);gl.activeTexture(gl.TEXTURE0);drawPanel();xrCheck("VR controls and HUD");xrStage="eye buffer";
+ bindWorldMaps();gl.bindVertexArray(null);gl.disable(gl.CULL_FACE);gl.uniform1i(world.u.suitSkin,0);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.clearColor(.16,.13,.07,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  const rigInv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z));
  const rig=mul(trs(P.x,xrRigY(),P.z),trs(0,0,0,P.yaw));
  const head=mul(rig,hm),torchPos=[head[12],head[13]-.15,head[14]],torchDir=[-head[8],-head[9],-head[10]];
- const panelModel=mul(head,new Float32Array([.42,0,0,0,0,.315,0,0,0,0,1,0,0,xrMenu?0:-.12,-1.1,1]));
+ const panelModel=mul(head,new Float32Array([.50,0,0,0,0,.375,0,0,0,0,1,0,0,xrMenu?0:-.35,-1.14,1]));
+ xrCheck('eye buffer');let rendered=0;
  for(const view of pose.views){const vp=layer.getViewport(view);if(!vp||!vp.width||!vp.height)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
-  const V=mul(view.transform.inverse.matrix,rigInv);if(!Array.from(V).every(Number.isFinite))throw new Error("Invalid VR camera matrix");render(view.projectionMatrix,V,t,torchPos,torchDir);encounter.draw(view.projectionMatrix,V);if(xrMenu||!encounter.caught)renderPanel(view.projectionMatrix,V,panelModel);
+  const V=mul(view.transform.inverse.matrix,rigInv);if(!Array.from(V).every(Number.isFinite))throw new Error("Invalid VR camera matrix");xrStage=view.eye+' scene';bindWorldMaps();render(view.projectionMatrix,V,t,torchPos,torchDir);xrCheck(xrStage);
+  xrStage=view.eye+' overlays';encounter.draw(view.projectionMatrix,V);
+  if(xrMenu||(!encounter.caught&&!encounter.showing))renderPanel(view.projectionMatrix,V,panelModel);
+  xrCheck(xrStage);rendered++;
   gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);
-  if(!xrFirstFrame){const err=gl.getError();if(err!==gl.NO_ERROR)throw new Error("WebGL first frame error: 0x"+err.toString(16));xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport("VR frame rendered. Press Y for menu.");}}
+ }
+ if(rendered&&rendered===pose.views.length){
+  xrProbe++;
+  if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 11 · Both views ready. Press Y for menu.');}
+ }
 }
 
 /* ---------- menu ---------- */
@@ -1116,7 +1329,7 @@ if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported
 else{$('vrnote').textContent='No VR in this browser. You can play on screen.';}
 
 /* ---------- start ---------- */
-if(gl){makeTex();initShaders();initPanels();gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);loadLevel('hub');startFlat();}
+if(gl){makeTex();initShaders();initWorldMaps();initPanels();gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);loadLevel('hub');startFlat();}
 </script>
 <script>
 "use strict";
@@ -1192,7 +1405,7 @@ monsterUpdate=function(dt){const m=L.monster;if(!net.guest){_mon(dt);if(m)net.mo
  if(!m||!net.mon)return;Object.assign(m,net.mon);Object.assign(m.item,{x:m.x,z:m.z,yaw:m.yaw});if(monGain){monGain.gain.value=1.3;monPan.positionX.value=m.x;monPan.positionZ.value=m.z;}};
 let nextEvent=30;
 function scare(e){const d=L.def;
- if(e==='blackout'||e==='red'){const old={lamp:d.lamp,amb:d.amb,col:d.col};Object.assign(d,e==='red'?{col:[1,.15,.1]}:{lamp:0,amb:.01});tone(e==='red'?440:50,.3,2);setTimeout(()=>Object.assign(d,old),8000);}
+ if(!S.fear)return;if(e==='blackout'||e==='red'){const old={lamp:d.lamp,amb:d.amb,col:d.col};Object.assign(d,e==='red'?{col:[1,.15,.1]}:{lamp:.085,amb:.095});tone(e==='red'?440:50,.3,2);setTimeout(()=>Object.assign(d,old),8000);}
  else if(e==='voice'&&window.speechSynthesis){const u=new SpeechSynthesisUtterance('Help me. Over here.');u.volume=S.vol;u.pitch=.6;u.rate=.7;speechSynthesis.speak(u);}
  else for(let i=0;i<4;i++)setTimeout(()=>burst(e==='knock'?180:420,.7,.12,[P.x+Math.sin(P.yaw)*4,P.z+Math.cos(P.yaw)*4]),i*400);}
 const _upd=update;
@@ -1213,7 +1426,7 @@ update=function(dt,t,axes,yaw){
   if(P.hp<=0){P.hp=0;if(net.conns.length){P.down=true;say('You are down. A teammate can revive you.',8);}else finish('caught');}}
  if(P.dying>0)return;
  if(!net.guest){if(P.down&&Object.values(net.mates).every(q=>q.down))finish('caught');
-  nextEvent-=dt;if(nextEvent<=0){nextEvent=30+Math.random()*30;const e=['blackout','red','knock','steps','voice'][Math.random()*5|0];scare(e);net.send({t:'event',e});}}
+  nextEvent-=dt;if(nextEvent<=0&&S.fear&&!keeperLight[3]&&m?.state!=='chase'){nextEvent=45+Math.random()*35;const e=['blackout','red','knock','steps','voice'][Math.random()*5|0];scare(e);net.send({t:'event',e});}}
 };
 const _hud=hudText;
 hudText=function(){return _hud()+(L&&L.id!=='hub'?'\nHEALTH '+Math.ceil(P.hp)+'  BATTERY '+Math.ceil(P.batt)+'\n'+(P.bag.map((i,n)=>(n===P.sel%P.bag.length?'>':'')+ITEMS[i][0]).join(', ')||'Bag empty'):'');};
@@ -1341,7 +1554,7 @@ update=(dt,t,axes,yaw)=>{upd2(dt,t,axes,yaw);
  for(const g of L.items.filter(i=>i.type==='ghost'))if((g.ttl-=dt)<=0||Math.hypot(hx-g.x,hz-g.z)<g.r){take(g);burst(900,.6,.6,[g.x,g.z]);}
  if(has()&&(groan-=dt)<=0){groan=3;burst(140,.9,1.4,[tall.x,tall.z]);}
  if(net.guest){if(has()&&(tall.ttl-=dt)<=0)take(tall);return;}
- if((evT-=dt)<=0){evT=40+Math.random()*30;share({kind:'ev',e:any(['shadow','exit','announce','whisper']),p:any(near(hx,hz,7,18).filter(p=>sight(hx,hz,...p)))});}
+ if(S.fear&&!keeperLight[3]&&(evT-=dt)<=0){evT=55+Math.random()*35;share({kind:'ev',e:any(['shadow','exit','announce','whisper']),p:any(near(hx,hz,7,18).filter(p=>sight(hx,hz,...p)))});}
  if(!(net.guest?(L.sharedMonsters??S.mon):S.mon))return;
  if(!has()){if((tallT-=dt)>0)return;const p=any(near(hx,hz,12,30));if(p)place(p[0],p[1],0);return;}
  const[px,pz]=prey(tall);if(px>9e3)return;
@@ -2121,7 +2334,7 @@ const rumble=(v,ms)=>{for(const s of xrSession?.inputSources||[])s.gamepad?.hapt
 let beat=0,hp=100;const up=update;
 update=(dt,t,axes,yaw)=>{up(dt,t,axes,yaw);
  for(const q of mates()){const v=calls[q.pid];if(v?.p&&muted.has(q.pid)!==!!v.off){v.off=!v.off;v.off?v.p.disconnect():v.p.connect(v.f||master);}}
- if(humGain)humGain.gain.value=.03*S.amb;
+ if(humGain)humGain.gain.value=.03*S.amb*(1-.85*keeperLight[3]);
  if(monGain&&monGain.gain.value>0)monGain.gain.value=1.3*S.mvol;
  if(P.hp<hp)rumble(1,250);hp=P.hp;
  const m=L.monster;if(!playing||xrMenu||!m||m.state==='chase')return;
@@ -2198,7 +2411,7 @@ const mu=monsterUpdate;monsterUpdate=dt=>{const m=L.monster;if(!m||net.guest)ret
  if(net.mon)Object.assign(net.mon,{state:m.state,grace:m.grace});};
 const fx1=fx;fx=m=>{if(m.kind!=='rare')return fx1(m);gold=12;tone(523,.2,3);tone(659,.2,3);award('The golden hour');};
 const rd=render;render=(...a)=>{const d=L.def,o={fogD:d.fogD,lamp:d.lamp,col:d.col,fog:d.fog},f=S.fear?fear:0,now=performance.now()/1000;
- d.fogD=o.fogD*(1+f*(L.trait==='Mimic'?1.4:.7))+fade*1.5;
+ d.fogD=o.fogD*(1+f*(L.trait==='Mimic'?1.4:.7))+(inXR?0:fade*.055);
  if(L.trait==='Hunter'&&f>.3)d.fog=[o.fog[0]+f*.15,o.fog[1]*.4,o.fog[2]*.4];
  if(L.trait==='Listener')d.lamp=o.lamp*(1-f*.5);if(L.trait==='Stalker'&&f>.4)d.lamp=o.lamp*(.85+.15*Math.sin(now*12));
  if(gold>0)d.col=[1,.75,.2];rd(...a);Object.assign(d,o);};
@@ -2223,7 +2436,7 @@ const sn=net.send;net.send=(m,skip)=>{if(m.t==='pos'&&!skip&&S.devOn)m.name='★
 document.head.insertAdjacentHTML('beforeend','<style>@media (prefers-reduced-motion:no-preference){.box h1{animation:fl 5s infinite}#intro p{animation:in 2s both}}@keyframes fl{0%,92%,100%{opacity:1}94%{opacity:.3}}@keyframes in{from{opacity:0}}</style>');
 let seen;try{seen=sessionStorage.getItem('oot-intro');sessionStorage.setItem('oot-intro','1');}catch(e){}
 if(!seen){document.body.insertAdjacentHTML('beforeend','<div id="intro" style="position:fixed;inset:0;z-index:90;background:#000;color:#f3e9b0;font:20px monospace;display:grid;place-content:center;text-align:center;transition:opacity 1s"><p>You fell through the floor.</p><p style="animation-delay:2s">Something else did too.</p><p style="animation-delay:4s">OUT OF TIME</p><p>(tap to skip)</p></div>');
- const end=()=>{const i=$('intro');if(i){i.style.opacity=0;setTimeout(()=>i.remove(),1000);}};$('intro').onclick=end;setTimeout(end,7500);}
+ const end=()=>{const i=$('intro');if(i){i.style.pointerEvents='none';i.style.opacity=0;setTimeout(()=>i.remove(),1000);}};$('intro').onclick=end;setTimeout(end,7500);}
 loadLevel('hub');})();
 </script>
 <script>
@@ -2440,7 +2653,7 @@ const f=fx;fx=m=>{if(m.kind!=='lockdown')return f(m);if(L.id==='hub')return;
  if(!net.guest)for(const g of doors())if(g.open)share({kind:'door',k:g.k,o:false});};
 const rd=render;render=(p,v,t,tp,td)=>{const d=L.def,col=d.col,torch=P.torch;
  if(lock>0)d.col=[1,.12,.08];
- if(torch&&P.batt<15&&t*997%1<(15-P.batt)/40)P.torch=false;
+ if(!inXR&&torch&&P.batt<15&&t*997%1<(15-P.batt)/40)P.torch=false;
  rd(p,v,t,tp,td);d.col=col;P.torch=torch;};
 const up=update;update=(dt,t,axes,yaw)=>{up(dt,t,axes,yaw);if(!playing||xrMenu||L.id==='hub')return;
  const[x,z]=headWorld(),d=Math.hypot(x-px,z-pz);px=x;pz=z;if(d<1)run.d+=d;run.t+=dt;lock-=dt;
@@ -2458,7 +2671,7 @@ const fig=h=>eyes(box(.36,h*.75,.2,T.black).box(-.15,h*.76,-.14,.15,h,.14,T.blac
 const jump=()=>encounter.start();
 const behind=d=>{const[x,z]=headWorld();return[x+Math.sin(vy)*d,z+Math.cos(vy)*d];};
 const step=()=>burst(380,.6,.12,behind(2));
-const ll=loadLevel;loadLevel=(id,seed)=>{const old=L;ll(id,seed);if(L===old)return;W=face=goal=null;faceT=blink=follow=k=0;ev=12;cool=10;if(id==='hub')return;
+const ll=loadLevel;loadLevel=(id,seed)=>{const old=L;ll(id,seed);if(L===old)return;W=face=goal=null;faceT=blink=follow=k=0;ev=34;cool=10;if(id==='hub')return;
  const r=rng((L.seed|0)+7),s=near(P.x,P.z,4,45),d=new Mesh();if(!s.length)return;
  for(let i=0;i<70;i++){const[x,z]=s[r()*s.length|0];if(i%4===0)d.box(x-.012,L.def.H-.4-r(),z-.012,x+.012,L.def.H,z+.012,T.metal);else for(let j=0;j<6;j++){const a=x+(r()-.5)*1.5,b=z+(r()-.5)*1.5,q=.02+r()*.13;d.box(a-q,0,b-q,a+q,.006+j*.0007,b+q,T.red);}}
  put('h_decor',0,0,d);
@@ -2479,7 +2692,7 @@ const f0=fx;fx=m=>{if(m.kind!=='h')return f0(m);if(L.id==='hub')return;
  else if(e==='grab'){if(mine){jump();hit();}else scream();}};
 const nr=nearest;nearest=()=>nr()||(!P.down&&L.items.find(i=>i.type==='h_phone'&&Math.hypot(i.x-headWorld()[0],i.z-headWorld()[1])<1.8))||null;
 const us=use;use=it=>it.type==='h_phone'?H({e:'answer',who:me(),x:it.x,z:it.z}):us(it);PROMPTS.h_phone='Answer the phone';
-const rd=render;render=(...a)=>{const d=L.def,l=d.lamp,g=d.fogD,tr=P.torch,off=blink>0&&blink%.8<.4;d.lamp=l*(1-.65*k)*(off?.04:1);d.fogD=g*(1+.8*k);if(off||flick)P.torch=false;rd(...a);d.lamp=l;d.fogD=g;P.torch=tr;};
+const rd=render;render=(...a)=>{const d=L.def,l=d.lamp,g=d.fogD,tr=P.torch,off=!inXR&&S.fear&&blink>0&&blink%.8<.4;d.lamp=l*(1-.65*k)*(off?.04:1);d.fogD=g*(1+.8*k);if(off||(!inXR&&S.fear&&flick))P.torch=false;rd(...a);d.lamp=l;d.fogD=g;P.torch=tr;};
 const up=update;update=(dt,t,axes,yaw)=>{up(dt,t,axes,yaw);vy=yaw??P.yaw;
  if(AC&&!drone){const o=AC.createOscillator(),lp=AC.createBiquadFilter();drone=AC.createGain();drone.gain.value=0;o.type='sawtooth';o.frequency.value=38;lp.type='lowpass';lp.frequency.value=140;o.connect(lp).connect(drone).connect(master);o.start();}
  if(!playing||xrMenu||L.id==='hub'){k=0;if(drone)drone.gain.value=0;return;}
@@ -2493,7 +2706,7 @@ const up=update;update=(dt,t,axes,yaw)=>{up(dt,t,axes,yaw);vy=yaw??P.yaw;
  if(P.stam<30&&(pant-=dt)<=0){pant=.7;burst(700,.15,.3);}
  if(net.guest)return;
  const ps=[[me(),x,z,vy,P.down,P.hidden],...Object.entries(net.mates).map(([id,q])=>[id,q.x,q.z,q.yaw||0,q.down,q.hidden])].filter(p=>!p[4]);
- if((ev-=dt)<=0&&ps.length){ev=9+R()*9;const[who,tx,tz]=pick(ps),e=pick(['run','run','eyes','eyes','crawl','whisper','box','ambush','phone','bang','follow']),
+ if((ev-=dt)<=0&&ps.length&&S.fear&&S.jump&&!keeperLight[3]&&L.monster?.state!=='chase'){ev=35+R()*26;const[who,tx,tz]=pick(ps),e=pick(['run','run','eyes','eyes','crawl','whisper','box','ambush','phone','bang','follow']),
   s=near(tx,tz,5,14).filter(p=>sight(tx,tz,...p)),[px,pz]=s.length?pick(s):[tx+3,tz],dx=px-tx,dz=pz-tz,l=Math.hypot(dx,dz)||1,run=e==='run',vx=run?-dz/l*7:-dx/l*5,vz=run?dx/l*7:-dz/l*5;
   H({e,who,x:run?px-vx*.4:px,z:run?pz-vz*.4:pz,vx,vz,yaw:Math.atan2(-dx,-dz)});}
  /* the Watcher only moves while nobody is looking at it */
@@ -3445,7 +3658,7 @@ window.adaptiveXR=typeof XRView!=="undefined"&&"requestViewportScale" in XRView.
 (()=>{if(!gl)return;
 const an=gl.getExtension('EXT_texture_filter_anisotropic');
 if(an)gl.texParameterf(gl.TEXTURE_2D_ARRAY,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(isQuest?2:8,gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-const map=gl.createTexture(),ao=gl.createTexture(),glow=gl.createVertexArray(),gbuf=gl.createBuffer();let lamps=0,dec=null;
+const map=wallTexture,ao=lightTexture,glow=gl.createVertexArray(),gbuf=gl.createBuffer();let lamps=0,dec=null;
 const pg=program(`#version 300 es
 in vec3 p;in vec2 uv;uniform mat4 P,V;uniform float time,dead,fogD,power;out vec2 c;out float a;
 float h(vec2 c){return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);}
@@ -3458,9 +3671,9 @@ function bakeCorridors(w,h,N,wall,props,def){
  const solid=new Uint8Array(w*h),fixtures=new Float32Array(w*h);
  for(let z=0;z<h;z++)for(let x=0;x<w;x++){
   const k=z*w+x;solid[k]=wall(x,z)?1:0;
-  if(!solid[k]&&!(x%2||z%2)&&at(x,z)!=='c'){
+  if(!solid[k]&&lightCell(x,z)){
    const v=(((x*37+z*67+x*z*13+43)%199)+.5)/199;
-   if(v>=def.dead)fixtures[k]=v>.88?.87:1;
+   if(x%2||z%2)fixtures[k]=x+z<4?.94:.78;else if(v>=def.dead)fixtures[k]=v>.88?.87:1;
   }
  }
  const block=(x,z)=>x<0||z<0||x>=w||z>=h||solid[z*w+x];
@@ -3469,7 +3682,7 @@ function bakeCorridors(w,h,N,wall,props,def){
   const west=block(x-1,z),east=block(x+1,z),north=block(x,z-1),south=block(x,z+1);
   const nw=block(x-1,z-1),ne=block(x+1,z-1),sw=block(x-1,z+1),se=block(x+1,z+1);
   const lights=[];
-  for(let b=Math.max(0,z-2+(z%2));b<=Math.min(h-1,z+2);b+=2)for(let a=Math.max(0,x-2+(x%2));a<=Math.min(w-1,x+2);a+=2){
+  for(let b=Math.max(0,z-2);b<=Math.min(h-1,z+2);b++)for(let a=Math.max(0,x-2);a<=Math.min(w-1,x+2);a++){
    let power=fixtures[b*w+a];if(!power)continue;
    const dx=a-x,dz=b-z;
    if(block(x+Math.round(dx*.51),z+Math.round(dz*.51))||block(x+Math.round(dx*.49),z+Math.round(dz*.49)))power*=.16;
@@ -3504,7 +3717,7 @@ function tex2(unit,t,w,h,data,f,rgba=false){gl.activeTexture(unit);gl.bindTextur
  for(const p of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,p,f);for(const p of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,p,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);}
 function build(){
  if(L.inf||L.w>128||L.h>128){if(dec){free(dec);dec=null;}lamps=0;tex2(gl.TEXTURE1,map,1,1,new Uint8Array([0]),gl.NEAREST);tex2(gl.TEXTURE2,ao,1,1,new Uint8Array([255]),gl.LINEAR);gl.useProgram(world.p);gl.uniform1i(world.u.wallMap,1);gl.uniform1i(world.u.aoMap,2);gl.uniform1f(world.u.shine,0);return;}
- const w=L.w,h=L.h,N=isQuest?6:10,W=w*N,a=new Uint8Array(w*h),wall=(x,z)=>x<0||z<0||x>=w||z>=h||at(x,z)==='#';
+ const w=L.w,h=L.h,N=isQuest?9:13,W=w*N,a=new Uint8Array(w*h),wall=(x,z)=>x<0||z<0||x>=w||z>=h||at(x,z)==='#';
  for(let z=0;z<h;z++)for(let x=0;x<w;x++)a[z*w+x]=wall(x,z)?255:0;
  /* corner shadows and soft shadows under furniture, worked out once per level */
  const props=L.items.filter(i=>['desk','table','locker','tape','term'].includes(i.type));
@@ -3574,7 +3787,7 @@ function scare(kind){const[x,z]=headWorld(),bx=x+Math.sin(look)*3,bz=z+Math.cos(
  if(kind==='steps')for(let i=0;i<5;i++)setTimeout(()=>burst(240,.8,.1,[bx-Math.sin(look)*i*.4,bz-Math.cos(look)*i*.4]),i*330);
  else if(kind==='whisper'){burst(2600,.4,.7,[bx,bz]);say('"'+myName()+'..." Only you heard that.',4);}
  else if(kind==='radio'){for(let i=0;i<9;i++)setTimeout(()=>burst(500+R()*5000,.35,.08),i*90);tone(1900,.07,.5);say('RADIO: '+pick(['...do not... open it...','...it wears our voices...','...count your friends...']),4);}
- else{const p=near(x,z,3,9).filter(([a,b])=>!sight(x,z,a,b));if(!p.length||ghost)return;const[a,b]=pick(p);ghost={it:put('lurker',a,b,{build:bactModel},{}),t:30,seen:0};}}
+ else{const p=near(x,z,3,9).filter(([a,b])=>!sight(x,z,a,b));if(!p.length||ghost||net.guest||net.conns.length||!S.mon)return;const[a,b]=pick(p);ghost={it:put('lurker',a,b,{build:bactModel},{}),t:30,seen:0};}}
 const ll=loadLevel;loadLevel=(id,seed)=>{const old=L;ll(id,seed);if(L===old)return;ghost=face=wrote=null;wins=[];cd=20;if(id==='hub')return;
  const r=rng(L.seed+555),all=[];for(let b=0;b<L.h;b++)for(let a=0;a<L.w;a++)if(at(a,b)==='.')all.push(...sides(a,b));
  for(let i=0;i<8&&all.length;i++){const w=all.splice(r()*all.length|0,1)[0];wins.push(put('window',w.x,w.z,new Mesh().box(-.6,1,0,.6,2,.02,T.black).box(-.65,.95,0,.65,1,.07,T.metal).box(-.65,2,0,.65,2.05,.07,T.metal).box(-.03,1,0,.03,2,.06,T.metal),{yaw:w.yaw}));}};
@@ -3590,7 +3803,7 @@ const rd=render;render=(p,v,t,...a)=>{const d=L.def,l=d.lamp;if(S.fear&&near1<9)
 const up=update;update=(dt,t,axes,yaw)=>{up(dt,t,axes,yaw);look=inXR?yaw:P.yaw;const m=L.monster,[x,z]=headWorld();near1=m&&!m.sleep?Math.hypot(m.x-x,m.z-z):99;
  if(!playing||xrMenu||L.id==='hub'||P.dying>0){near1=99;return;}
  if(P.hidden&&(breath-=dt)<=0){const c=near1<7;breath=c?.75:1.7;burst(520,c?.4:.2,.55);if(c){tone(55,.45,.15);buzz(.4,90);}}
- if(S.jump&&(cd-=dt)<=0){cd=30+R()*45;scare(pick(['steps','whisper','radio','corner','corner']));}
+ if(S.fear&&S.jump&&(cd-=dt)<=0&&!keeperLight[3]&&m?.state!=='chase'){cd=45+R()*45;scare(pick(['steps','whisper','radio','corner','corner']));}
  if(ghost){const g=ghost.it;g.yaw=Math.atan2(x-g.x,z-g.z);
   if(!ghost.seen&&sight(x,z,g.x,g.z)&&facing(x,z,g.x,g.z)>.75){ghost.seen=.8;if(!encounter.showing&&S.jump){burst(980,.22,.24,[g.x,g.z]);buzz(.19,65);}}
   if(ghost.seen){g.x+=(x-g.x)*dt*.8;g.z+=(z-g.z)*dt*.8;if((ghost.seen-=dt)<=0){drop(g);ghost=null;}}else if((ghost.t-=dt)<=0){drop(g);ghost=null;}}
@@ -3620,8 +3833,8 @@ function walk(e,x,z,sp,dt){const a=cell(e.x,e.z),g=cell(x,z);e.rp=(e.rp||0)-dt;i
 function draw(list){const keep={};for(const[id,t,x,z,y,yaw,wake]of list){let v=vis[id];if(!v||v.wake!==wake||!L.items.includes(v.it)){if(v)drop(v.it);v={wake,it:put('ent',x,z,t==='crawler'?spider():figure(t==='statue'?T.ceil:t==='ambush'?T.black:T.office,t==='statue'?T.black:wake?T.red:undefined),{mt:t})};}Object.assign(v.it,{x,z,y,yaw});keep[id]=v;}for(const id in vis)if(!keep[id])drop(vis[id].it);vis=keep;}
 function director(dt,me){
  const ps=[{id:'host',...me,down:P.down,hidden:P.hidden},...Object.entries(net.mates).map(([id,q])=>({...q,id}))].filter(q=>!q.down);if(!ps.length)return;
- if((ev-=dt)<=0){ev=rnd(30,60);share({v2:1,kind:any(['siren','slam','scream','scratch','hush'])});}
- if((next-=dt)<=0&&E.length<2&&!pend){next=rnd(40,70);const lone=p=>Math.min(99,...ps.filter(q=>q!==p).map(q=>d2(p.x,p.z,q.x,q.z))),v=ps.reduce((a,b)=>lone(b)>lone(a)?b:a),t=any(['statue','crawler','survivor','ambush']),c=spots(v.x,v.z,9,18,t==='survivor');if(c.length){const[x,z]=any(c);pend={t,x,z};quiet=3;share({v2:1,kind:'hush'});}}
+ if((ev-=dt)<=0&&S.fear&&!keeperLight[3]&&L.monster?.state!=='chase'){ev=rnd(47,76);share({v2:1,kind:any(['siren','slam','scream','scratch','hush'])});}
+ if((next-=dt)<=0&&E.length<2&&!pend&&S.fear&&S.mon&&!keeperLight[3]&&L.monster?.state!=='chase'){next=rnd(40,70);const lone=p=>Math.min(99,...ps.filter(q=>q!==p).map(q=>d2(p.x,p.z,q.x,q.z))),v=ps.reduce((a,b)=>lone(b)>lone(a)?b:a),t=any(['statue','crawler','survivor','ambush']),c=spots(v.x,v.z,9,18,t==='survivor');if(c.length){const[x,z]=any(c);pend={t,x,z};quiet=3;share({v2:1,kind:'hush'});}}
  if(pend&&(quiet-=dt)<=0){E.push({...pend,id:++uid,life:60,yaw:0,h:L.def.H,wake:!/survivor|ambush/.test(pend.t)});pend=null;}
  for(const e of E){const v=ps.reduce((a,b)=>d2(a.x,a.z,e.x,e.z)<d2(b.x,b.z,e.x,e.z)?a:b),r=d2(v.x,v.z,e.x,e.z);e.life-=dt;
   if(e.t==='statue'){if(!ps.some(q=>looking(q,e.x,e.z)))walk(e,v.x,v.z,3.2,dt);}
@@ -3657,14 +3870,14 @@ const ll=loadLevel;loadLevel=(id,seed)=>{const old=L;ll(id,seed);if(L===old)retu
  const[x,z]=c[r()*c.length|0];for(let i=0;i<4;i++){const g=i*Math.PI/2;put('decor',x+Math.sin(g),z+Math.cos(g),figure(T.ceil),{yaw:g+Math.PI});}};
 const up=update;update=(dt,t,axes,yaw)=>{up(dt,t,axes,yaw);look=inXR?yaw:P.yaw;if(!playing||xrMenu||L.id==='hub')return;
  if(AC&&!drone){drone=AC.createGain();drone.gain.value=0;drone.connect(master);for(const hz of[61,64.5]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(drone);o.start();}}
- hush-=dt;flick-=dt;if((fl-=dt)<=0){fl=rnd(7,18);flick=.25;}
+ hush-=dt;flick-=dt;if(S.fear&&!inXR&&!keeperLight[3]&&(fl-=dt)<=0){fl=rnd(20,35);flick=.32;}
  const[x,z]=headWorld(),me={x,z,yaw:look},m=L.monster,seen=(a,b,r)=>d2(a,b,x,z)<r&&sight(x,z,a,b);
  const scared=(m&&seen(m.x,m.z,10))||Object.values(vis).some(v=>v.wake&&seen(v.it.x,v.it.z,8)),safe=P.hidden||Object.values(net.mates).some(q=>!q.down&&d2(q.x,q.z,x,z)<4)||L.items.some(i=>i.type==='mark'&&d2(i.x,i.z,x,z)<3);
  san=Math.max(0,Math.min(100,san+dt*(scared?-5:safe?4:-.25)));
  if(drone)drone.gain.value=Math.max(0,(55-san)/55)*.07;window.muffle&&muffle(san);
  if(san<40&&(br-=dt)<=0){br=rnd(1.5,5);burst(520,.3,.6);}
  if((furn-=dt)<=0){furn=rnd(15,30);const c=L.items.filter(i=>i.type==='cabinet'&&d2(i.x,i.z,x,z)<10&&!looking(me,i.x,i.z));if(c.length){const i=any(c),[cx]=center(...cell(i.x,i.z));i.x=2*cx-i.x;burst(300,.7,.8,[i.x,i.z]);}}
- if((hal-=dt)<=0){hal=6+san*.2+rnd(0,8);if(san<75){const k=any(san<25&&S.jump?['attack','figure','steps','whisper']:['figure','shadow','steps','whisper']);
+ if(S.fear&&!keeperLight[3]&&(hal-=dt)<=0){hal=6+san*.2+rnd(0,8);if(san<75){const k=any(san<25&&S.jump?['attack','figure','steps','whisper']:['figure','shadow','steps','whisper']);
    if(k==='steps')steps={yaw:look,n:7,t:0};
    else if(k==='whisper')for(let i=0;i<4;i++)setTimeout(()=>burst(rnd(1800,4200),.35,.25,[x+Math.sin(look)*1.5,z+Math.cos(look)*1.5]),i*220);
    else{const c=spots(x,z,7,16,true).filter(([a,b])=>looking(me,a,b));if(c.length){const[a,b]=any(c),s=k==='shadow'?any([-2.5,2.5]):0;PH.push({k,life:s?2:7,vx:s*Math.cos(look),vz:-s*Math.sin(look),it:put('phantom',a,b,s?new Mesh().box(-.5,0,-.9,.5,.02,.9,T.black):figure(k==='figure'&&net.conns.length?T.blue:T.black,k==='attack'?T.red:undefined),{yaw:Math.atan2(x-a,z-b)})});}}}}
@@ -3923,7 +4136,7 @@ $('tellb').onclick=async()=>{const url=location.href.split('#')[0],text='Can you
 function armAim(x,y,z,yaw,i,hand){if(!hand)return null;
  const side=i===3?-1:1,c=Math.cos(yaw),n=Math.sin(yaw),turn=v=>[c*v[0]+n*v[2],v[1],-n*v[0]+c*v[2]],unit=v=>{const l=Math.hypot(...v)||1;return v.map(q=>q/l);},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  const s=[side*.2,1.406,0],S=turn(s).map((v,k)=>v+[x,y,z][k]),to=hand.map((v,k)=>v-S[k]),a=unit(turn([side*.11,-.68,.03])),b=unit(to),long=Math.max(.3,Math.min(1.8,Math.hypot(...to)/.69));
- let v=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];const d=Math.max(-.999,dot(a,b)),k=1/(1+d);
+ let v=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];const d=Math.max(-.999,Math.min(1,dot(a,b))),k=1/(1+d);
  const rot=p=>{const vp=dot(v,p);return[p[0]*d+v[1]*p[2]-v[2]*p[1]+v[0]*vp*k,p[1]*d+v[2]*p[0]-v[0]*p[2]+v[1]*vp*k,p[2]*d+v[0]*p[1]-v[1]*p[0]+v[2]*vp*k];};
  const col=e=>{const p=turn(e),al=dot(a,p)*(long-1);return rot(p.map((q,m)=>q+a[m]*al));};
  const X=col([1,0,0]),Y=col([0,1,0]),Z=col([0,0,1]),t=S.map((q,m)=>q-(X[m]*s[0]+Y[m]*s[1]+Z[m]*s[2]));
@@ -4350,12 +4563,12 @@ const up=update;update=(dt,t,axes,yaw)=>{
    }
  };
  const positionBehind=(x,z,yaw,dist=3)=>{
-   return [x-Math.sin(yaw)*dist,z-Math.cos(yaw)*dist];
+   return [x+Math.sin(yaw)*dist,z+Math.cos(yaw)*dist];
  };
  const updateHorror=update;
  update=(dt,t,axes,yaw)=>{
    updateHorror(dt,t,axes,yaw);
-   if(!playing||xrMenu||L.id==='hub'||P.down||P.dying>0)return;
+   if(!S.fear||!playing||xrMenu||L.id==='hub'||P.down||P.dying>0)return;
 
    const [x,z]=headWorld(), m=L.monster;
    const d=m&&!m.sleep?Math.hypot(m.x-x,m.z-z):99;
@@ -4368,7 +4581,7 @@ const up=update;update=(dt,t,axes,yaw)=>{
    if((ambienceIn-=dt)<=0){
      ambienceIn=.35;
      if(humGain&&AC){
-       const target=(L.id==='hub'?.025:.018)+intensity*.025+(chasing?.018:0);
+       const target=((L.id==='hub'?.025:.018)+intensity*.025+(chasing?.018:0))*(1.-.78*dreadWave[3])*S.amb;
        humGain.gain.setTargetAtTime(target,AC.currentTime,.7);
      }
    }
@@ -4389,7 +4602,7 @@ const up=update;update=(dt,t,axes,yaw)=>{
    }
 
    // Random distant sounds create uncertainty. They never spawn enemies or alter objectives.
-   if((cueIn-=dt)<=0){
+   if(S.fear&&!keeperLight[3]&&(cueIn-=dt)<=0){
      cueIn=rand(24,43);
      if(!chasing&&d>13&&Math.random()<.72){
        const [sx,sz]=positionBehind(x,z,inXR?yaw:P.yaw,rand(5,10));
@@ -4416,80 +4629,6 @@ const up=update;update=(dt,t,axes,yaw)=>{
 })();
 </script>
 
-
-<script id="out-of-time-deep-horror">
-/* Psychological horror layer: audio-first, sparse events, no new geometry. */
-(()=>{
- const rnd=(a,b)=>a+Math.random()*(b-a);
- const behind=(dist)=>{
-   const yaw=inXR?(window.__horrorYaw||P.yaw):P.yaw;
-   return [P.x-Math.sin(yaw)*dist,P.z-Math.cos(yaw)*dist];
- };
- let footIn=34, whisperIn=57, clueIn=75, safeIn=110;
- let flicker=0, flickerNext=0, lastTorch=true, lastLevel='';
- let still=0, lastX=P.x,lastZ=P.z, eventLock=0;
- const footsteps=()=>{
-   const [x,z]=behind(rnd(4,8));
-   burst(480,.065,.25,[x,z]);
-   setTimeout(()=>burst(390,.07,.22,[x,z]),260);
-   setTimeout(()=>burst(520,.06,.2,[x,z]),610);
- };
- const oldUpdate=update;
- update=(dt,t,axes,yaw)=>{
-   oldUpdate(dt,t,axes,yaw);
-   if(!playing||xrMenu||P.down||P.dying>0||!L)return;
-   eventLock=Math.max(0,eventLock-dt);
-   const [hx,hz]=headWorld(), m=L.monster;
-   const d=m&&!m.sleep?Math.hypot(m.x-hx,m.z-hz):99;
-   const chase=!!(m&&m.state==='chase');
-   const moving=Math.hypot(P.x-lastX,P.z-lastZ)>.12;
-   still=moving?0:still+dt; lastX=P.x;lastZ=P.z;
-
-   // Footsteps that seem to follow from just outside the player's view.
-   if((footIn-=dt)<=0){
-     footIn=rnd(31,54);
-     if(!chase&&d>7&&Math.random()<.7)footsteps();
-   }
-   // A short whisper, never frequent enough to become background chatter.
-   if((whisperIn-=dt)<=0){
-     whisperIn=rnd(65,105);
-     if(!chase&&d>5&&Math.random()<.52){
-       const [x,z]=behind(rnd(2.5,5));
-       burst(1550,.055,.3,[x,z]);
-       if(Math.random()<.28)say('...behind you...',1.7);
-     }
-   }
-   // Environmental unease: a rare message when the player stops to listen.
-   if((clueIn-=dt)<=0){
-     clueIn=rnd(80,125);
-     if(still>5&&d>8&&!chase&&Math.random()<.45)
-       say(['The silence feels deliberate.','You hear breathing. It stops when you move.','Something is waiting beyond the light.'][Math.random()*3|0],2.4);
-   }
-   // The hub is not always comforting: one distant sound, no actual threat.
-   if(L.id==='hub'){
-     if((safeIn-=dt)<=0){
-       safeIn=rnd(100,160);
-       if(Math.random()<.38){
-         const a=rnd(0,Math.PI*2),x=P.x+Math.cos(a)*9,z=P.z+Math.sin(a)*9;
-         burst(1750,.08,.18,[x,z]);
-       }
-     }
-   } else safeIn=110;
-
-   // Brief torch stutters only when danger is close; restore the user's torch state.
-   if(P.torch&&d<9&&!chase&&Math.random()<0.012)flicker=Math.max(flicker,.12);
-   if(chase&&d<7&&Math.random()<0.025)flicker=Math.max(flicker,.09);
-   flicker=Math.max(0,flicker-dt);
- };
- const oldRender=render;
- render=(...args)=>{
-   const torch=P.torch;
-   if(torch&&flicker>0&&Math.sin(performance.now()*.075)>-.05)P.torch=false;
-   oldRender(...args);
-   P.torch=torch;
- };
-})();
-</script>
 
 
 <script id="out-of-time-dynamic-level-horror">
@@ -4776,145 +4915,6 @@ const up=update;update=(dt,t,axes,yaw)=>{
 </script>
 
 
-<style id="deep-backrooms-horror-style">
-#deep-horror-overlay{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;
-  background:radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.42) 78%,rgba(0,0,0,.88) 125%);
-  transition:opacity .3s}
-#deep-horror-overlay.dread{opacity:1}
-#deep-horror-overlay.flicker{animation:deepFlicker .16s steps(2,end) 4}
-#deep-horror-overlay.hit{animation:deepHit .3s ease-out}
-#deep-horror-overlay:after{content:"";position:absolute;inset:0;opacity:0;
-  background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.025) 4px,transparent 5px)}
-#deep-horror-overlay.static:after{opacity:.7}
-@keyframes deepFlicker{0%,100%{filter:none;opacity:0}20%{filter:brightness(2.1);opacity:.9}45%{filter:brightness(.2) contrast(2);opacity:.7}70%{filter:brightness(1.5);opacity:.85}}
-@keyframes deepHit{0%{opacity:.9}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){#deep-horror-overlay{animation:none!important;transition:none}}
-</style>
-<div id="deep-horror-overlay" aria-hidden="true"></div>
-<script id="deep-backrooms-horror-director">
-/* A lightweight second horror director. It layers scares over existing gameplay
-   without changing movement, monster damage, level generation, or networking. */
-(()=>{
-  const overlay=document.getElementById('deep-horror-overlay');
-  if(!overlay || typeof update!=='function' || typeof headWorld!=='function') return;
-  const rand=(a,b)=>a+Math.random()*(b-a);
-  const choose=a=>a[(Math.random()*a.length)|0];
-  let originalUpdate=update;
-  let eventIn=38, breathIn=0, chasePulse=0, flickerIn=0, lastLevelId='';
-  let overlayTimer=0, staticTimer=0, lastHaptic=0;
-
-  function scareFlash(kind='hit',duration=.5){if(!S.jump||inXR||encounter.showing||kind==='flicker')return;
-    overlay.classList.remove('hit','flicker','static');
-    void overlay.offsetWidth;
-    overlay.classList.add(kind);
-    overlayTimer=duration;
-  }
-  function pulseControllers(strength=.18,duration=65){
-    if(!inXR || !xrSession || !xrSession.inputSources) return;
-    const now=performance.now();
-    if(now-lastHaptic<650) return;
-    lastHaptic=now;
-    for(const source of xrSession.inputSources){
-      const actuator=source.gamepad && (source.gamepad.hapticActuators||[]);
-      for(const h of actuator){
-        try{
-          if(h.pulse) h.pulse(strength,duration);
-          else if(h.playEffect) h.playEffect('dual-rumble',{duration,strongMagnitude:strength,weakMagnitude:strength*.65});
-        }catch(e){}
-      }
-    }
-  }
-  function positionalNoise(px,pz,yaw,minDist=5,maxDist=11,vol=.08){
-    const a=yaw+Math.PI+rand(-.8,.8),d=rand(minDist,maxDist);
-    const x=px+Math.sin(a)*d,z=pz+Math.cos(a)*d;
-    try{burst(choose([170,260,420,900]),vol,rand(.12,.38),[x,z]);}catch(e){}
-  }
-
-  const priorLoad=typeof loadLevel==='function'?loadLevel:null;
-  if(priorLoad){
-    loadLevel=function(id,seed){
-      const result=priorLoad(id,seed);
-      lastLevelId=id;eventIn=rand(32,55);breathIn=0;chasePulse=0;flickerIn=rand(14,24);
-      overlay.classList.remove('dread','flicker','hit','static');
-      overlayTimer=staticTimer=0;
-      return result;
-    };
-  }
-
-  update=function(dt,t,axes,yaw){
-    originalUpdate(dt,t,axes,yaw);
-    if(!Number.isFinite(dt) || !playing || xrMenu || !L || L.id==='hub' || P.down || P.dying>0){
-      overlay.classList.remove('dread','flicker','hit','static');
-      return;
-    }
-    const step=Math.min(dt,.06);
-    const [px,pz]=headWorld();
-    const monster=L.monster;
-    const active=monster && !monster.sleep && Number.isFinite(monster.x) && Number.isFinite(monster.z);
-    const distance=active?Math.hypot(monster.x-px,monster.z-pz):99;
-    const chasing=!!(active && monster.state==='chase');
-    const fear=Math.max(0,Math.min(1,(15-distance)/12));
-    overlay.classList.toggle('dread',fear>.12);
-    overlayTimer=Math.max(0,overlayTimer-step);
-    staticTimer=Math.max(0,staticTimer-step);
-    if(overlayTimer<=0) overlay.classList.remove('hit','flicker');
-    if(staticTimer<=0) overlay.classList.remove('static');
-
-    // Close-range breathing: a soft, irregular sound that becomes clearer nearby.
-    breathIn-=step;
-    if(distance<11 && breathIn<=0){
-      breathIn=rand(.95,1.8)+distance*.045;
-      try{burst(340,Math.max(.018,(11-distance)*.006),rand(.22,.42),[monster.x,monster.z]);}catch(e){}
-      if(distance<5.5 && inXR) pulseControllers(.12,45);
-    }
-
-    // Flicker-like visual disturbance when the hunter is nearby; no real lights are disabled.
-    flickerIn-=step;
-    if(flickerIn<=0 && distance<16){
-      flickerIn=rand(11,19);
-      scareFlash('flicker',.7);
-      if(distance<9) pulseControllers(.2,55);
-    } else if(flickerIn<=0) flickerIn=rand(5,10);
-
-    // Rare false clues: footsteps or a knock from behind, never a guaranteed attack.
-    eventIn-=step;
-    if(eventIn<=0){
-      eventIn=rand(36,66);
-      if(distance>9 && !chasing && !P.hidden && Math.random()<.72){
-        const roll=Math.random();
-        if(roll<.48){
-          positionalNoise(px,pz,inXR?(yaw??P.yaw):P.yaw,6,12,.065);
-          if(Math.random()<.24) say(choose(['Something moved behind you.','A door clicked shut somewhere.','The footsteps stopped.']),2.1);
-        }else if(roll<.78){
-          scareFlash('static',1.1);staticTimer=1.1;
-          try{tone(rand(48,72),.035,.7);}catch(e){}
-        }else{
-          // A very distant impact hints at other spaces beyond the current room.
-          const a=rand(-Math.PI,Math.PI),x=px+Math.sin(a)*rand(12,18),z=pz+Math.cos(a)*rand(12,18);
-          try{burst(180,.1,.65,[x,z]);}catch(e){}
-        }
-      }
-    }
-
-    // During a chase, subtle pulses reinforce danger without shaking continuously.
-    if(chasing){
-      chasePulse-=step;
-      if(chasePulse<=0){
-        chasePulse=rand(1.4,2.2);
-        scareFlash('hit',.28);
-        if(inXR) pulseControllers(.24,75);
-      }
-    }else chasePulse=0;
-
-    // Low health makes the edges of vision feel increasingly oppressive.
-    if(typeof P.hp==='number' && P.hp<35 && Math.random()<step*.45){
-      overlay.classList.add('static');staticTimer=Math.max(staticTimer,.22);
-    }
-  };
-})();
-</script>
-
-
 
 <script>
 /* Out of Time: visible VR key pickup */
@@ -4991,43 +4991,17 @@ const up=update;update=(dt,t,axes,yaw)=>{
     }
     originalUse(it);
   };
-  const makeSighting=(x,z,yaw)=>{
-    const m=new Mesh();
-    m.box(-.19,0,-.10,.19,1.15,.10,T.black)
-     .box(-.25,1.05,-.12,.25,1.72,.12,T.black)
-     .box(-.32,.15,-.08,-.22,1.1,.08,T.black)
-     .box(.22,.15,-.08,.32,1.1,.08,T.black)
-     .box(-.12,1.39,.121,-.055,1.44,.14,T.red)
-     .box(.055,1.39,.121,.12,1.44,.14,T.red);
-    sighting=put('stalker_sighting',x,z,m,{y:0,yaw,life:1.45});
-  };
+
   update=function(dt,t,axes,yaw){
     originalUpdate(dt,t,axes,yaw);
     if(!playing||xrMenu||L.id==='hub')return;
     const [x,z]=headWorld(), m=L.monster;
-    // A distant figure appears briefly in a corridor, then slips away.
-    stalkIn-=dt;
-    if(stalkIn<=0&&!sighting&&m&&m.state!=='chase'&&Math.hypot(m.x-x,m.z-z)>10){
-      stalkIn=rnd(58,88);
-      const spots=near(x,z,7,13).filter(q=>{
-        const d=Math.hypot(q[0]-x,q[1]-z);
-        return d>7&&d<13&&sight(x,z,q[0],q[1])&&Math.hypot(q[0]-m.x,q[1]-m.z)>7;
-      });
-      if(spots.length){
-        const q=spots[(Math.random()*spots.length)|0];
-        makeSighting(q[0],q[1],Math.atan2(x-q[0],z-q[1]));
-        burst(1550,.045,.13,[q[0],q[1]]);
-      }
-    }
-    if(sighting){
-      sighting.life-=dt;
-      if(sighting.life<=0)clearSighting();
-    }
+
     // When hiding, the hunter deliberately checks the nearest locker occasionally.
-    if(P.hidden&&!P.hidden.under&&m&&m.state!=='chase'&&(hiddenCheck-=dt)<=0){
+    if(!net.guest&&P.hidden&&!P.hidden.under&&m&&m.state!=='chase'&&(hiddenCheck-=dt)<=0){
       hiddenCheck=rnd(5,9);
       const d=Math.hypot(m.x-P.hidden.x,m.z-P.hidden.z);
-      if(d<15){m.hear=[P.hidden.x,P.hidden.z];say('You hear it checking the lockers…',2.2);}
+      if(d<15){m.hear=[P.hidden.x,P.hidden.z];if(S.fear){burst(375,.15,.3,[m.x,m.z]);burst(1460,.06,.22,[m.x,m.z]);}}
     }
     // Hold a readable paper prop at the controller until the grip is released.
     for(const h of HS){
@@ -5099,64 +5073,6 @@ const up=update;update=(dt,t,axes,yaw)=>{
 })();
 </script>
 
-<script id="out-of-time-rare-psychological-horror">
-/* Rare, low-cost horror director: room-memory illusions and monster misdirection. */
-(()=>{
-  const rnd=(a,b)=>a+Math.random()*(b-a);
-  let nextEvent=78, anomaly=0, anomalyKind=0, lastLevel='';
-  const baseLoad=loadLevel;
-  loadLevel=function(id,seed){
-    baseLoad(id,seed);
-    lastLevel=id; nextEvent=rnd(72,112); anomaly=0; anomalyKind=0;
-  };
-  const baseUpdate=update;
-  update=function(dt,t,axes,yaw){
-    baseUpdate(dt,t,axes,yaw);
-    if(!Number.isFinite(dt)||!playing||xrMenu||!L||L.id==='hub'||P.down||P.dying>0)return;
-    const step=Math.min(dt,.08);
-    if(anomaly>0) anomaly=Math.max(0,anomaly-step);
-    nextEvent-=step;
-    if(nextEvent>0)return;
-    nextEvent=rnd(78,125);
-    const m=L.monster;
-    const [x,z]=headWorld();
-    const distance=m&&!m.sleep?Math.hypot(m.x-x,m.z-z):99;
-    if(distance<8||m&&m.state==='chase'||P.hidden)return;
-    const r=Math.random();
-    if(r<.38){
-      // A brief lighting/fog change makes a familiar room feel subtly wrong.
-      anomaly=1.15; anomalyKind=1;
-      const a=P.yaw+rnd(-2.6,2.6), sx=x+Math.sin(a)*6, sz=z+Math.cos(a)*6;
-      burst(1450,.055,.22,[sx,sz]);
-      say(['This room feels different.','You are sure that door was not there before.','Something has changed while you were away.'][Math.random()*3|0],2.6);
-    }else if(r<.72){
-      // Spatial knocks mimic a presence moving around the player.
-      const a=P.yaw+rnd(-Math.PI,Math.PI), sx=x+Math.sin(a)*rnd(5,9), sz=z+Math.cos(a)*rnd(5,9);
-      burst(185,.11,.32,[sx,sz]);
-      setTimeout(()=>{if(playing&&L&&L.id!=='hub')burst(185,.09,.28,[sx+Math.sin(a)*1.2,sz+Math.cos(a)*1.2]);},430);
-    }else if(m&&!net.guest&&distance>11&&distance<36){
-      // A false lead: the hunter investigates a sound just behind the player.
-      const a=(inXR?(yaw??P.yaw):P.yaw)+Math.PI+rnd(-.55,.55);
-      const tx=x+Math.sin(a)*rnd(4,7), tz=z+Math.cos(a)*rnd(4,7);
-      if(at(Math.floor(tx/CS),Math.floor(tz/CS))!=='#'){
-        m.hear=[tx,tz]; m.path=[];
-        if(Math.random()<.55)say('Footsteps… right behind you.',2.3);
-      }
-    }
-  };
-  const baseRender=render;
-  render=function(...args){
-    if(anomaly>0&&L&&L.def){
-      const lamp=L.def.lamp, fog=L.def.fogD;
-      const wave=.28+.72*Math.abs(Math.sin(performance.now()*.021));
-      L.def.lamp=lamp*(anomalyKind===1?wave:.7);
-      L.def.fogD=fog*(1+(1-wave)*.35);
-      try{return baseRender(...args);}finally{L.def.lamp=lamp;L.def.fogD=fog;}
-    }
-    return baseRender(...args);
-  };
-})();
-</script>
 
 <script id="out-of-time-ceiling-crawler-ai">
 /* Ceiling crawler, doorway ambushes, drop attacks and VR landing feedback. */
@@ -5263,154 +5179,6 @@ const up=update;update=(dt,t,axes,yaw)=>{
 })();
 </script>
 
-<style id="github-horror-enhancements">
-/* Optional atmospheric layer: no external assets, safe for static GitHub Pages hosting. */
-#horrorfx{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .35s ease;
- background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.28) 72%,rgba(0,0,0,.78) 115%)}
-#horrorfx.near{opacity:1;background:radial-gradient(ellipse at center,transparent 24%,rgba(35,0,0,.18) 58%,rgba(0,0,0,.82) 112%)}
-#horrorfx.panic{animation:horrorPanic .22s steps(2,end) 3}
-#horrorfx.whisper:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(190,0,0,.08),transparent);animation:horrorSweep .8s ease-out}
-#horrorfx .edge-shape{position:absolute;right:5%;top:24%;width:clamp(22px,4vw,54px);height:clamp(100px,25vh,220px);opacity:0;
- background:radial-gradient(ellipse at 50% 16%,#030303 0 12%,transparent 13%),linear-gradient(90deg,transparent 10%,#020202 28% 72%,transparent 90%);
- filter:blur(2px);transform:scaleX(.7);transition:opacity .08s}
-#horrorfx.glance .edge-shape{opacity:.72}
-@keyframes horrorPanic{0%,100%{filter:none}35%{filter:brightness(.35) contrast(1.8)}70%{filter:brightness(1.6) saturate(.3)}}
-@keyframes horrorSweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
-@media(prefers-reduced-motion:reduce){#horrorfx,#horrorfx .edge-shape{animation:none;transition:none}}
-</style>
-<div id="horrorfx" aria-hidden="true"><i class="edge-shape"></i></div>
-<script id="out-of-time-github-horror-director">
-/* Extra psychological horror, built entirely from the game's existing audio and state.
-   No external files, server APIs, or extra 3D geometry are required. */
-(()=>{
-  const fx=document.getElementById('horrorfx');
-  if(!fx||typeof update!=='function'||typeof loadLevel!=='function')return;
-  const rnd=(a,b)=>a+Math.random()*(b-a);
-  const pick=a=>a[Math.random()*a.length|0];
-  let eventClock=55, heartbeatClock=0, glanceClock=0, flashTime=0, lastLevel='';
-  let originalLoad=loadLevel;
-  loadLevel=function(id,seed){
-    const result=originalLoad(id,seed);
-    lastLevel=id;eventClock=rnd(42,72);heartbeatClock=0;glanceClock=rnd(18,32);flashTime=0;
-    fx.classList.remove('near','panic','whisper','glance');
-    return result;
-  };
-  const originalUpdate=update;
-  update=function(dt,t,axes,yaw){
-    originalUpdate(dt,t,axes,yaw);
-    if(!Number.isFinite(dt)||!playing||xrMenu||!L||L.id==='hub'||P.down||P.dying>0){
-      fx.classList.remove('near','panic','whisper','glance');return;
-    }
-    const step=Math.min(dt,.08),m=L.monster,[px,pz]=headWorld();
-    const distance=m&&!m.sleep?Math.hypot(m.x-px,m.z-pz):99;
-    const chasing=!!(m&&m.state==='chase');
-    fx.classList.toggle('near',distance<10);
-    heartbeatClock-=step;eventClock-=step;glanceClock-=step;flashTime=Math.max(0,flashTime-step);
-    if(flashTime<=0)fx.classList.remove('panic','whisper');
-
-    // A heartbeat grows quicker and louder as the hunter closes in.
-    if(distance<13&&heartbeatClock<=0){
-      heartbeatClock=Math.max(.48,1.65-distance*.075);
-      const volume=Math.max(.025,Math.min(.14,(13-distance)*.012));
-      try{tone(42,.11,volume);}catch(e){}
-    }
-
-    // A fleeting shape at the edge of vision: deliberately never a real enemy.
-    if(glanceClock<=0){
-      glanceClock=rnd(24,43);
-      if(distance>12&&!chasing&&!P.hidden&&Math.random()<.52){
-        fx.classList.add('glance');
-        setTimeout(()=>fx.classList.remove('glance'),420);
-        if(Math.random()<.45){
-          const a=(inXR?(yaw??P.yaw):P.yaw)+Math.PI+rnd(-.8,.8);
-          const sx=px+Math.sin(a)*rnd(5,8),sz=pz+Math.cos(a)*rnd(5,8);
-          try{burst(260,.045,.16,[sx,sz]);}catch(e){}
-        }
-      }
-    }
-
-    // Sparse environmental events. The player is not told whether they are real.
-    if(eventClock<=0){
-      eventClock=rnd(48,86);
-      if(distance<8||chasing||P.hidden)return;
-      const r=Math.random();
-      if(r<.34){
-        const a=P.yaw+rnd(-Math.PI,Math.PI),sx=px+Math.sin(a)*rnd(7,12),sz=pz+Math.cos(a)*rnd(7,12);
-        try{burst(115,.13,.25,[sx,sz]);}catch(e){}
-        if(Math.random()<.5)say(pick(['A door just closed.','You hear breathing in the next room.','Something tapped on the wall.']),2.2);
-      }else if(r<.68){
-        fx.classList.add('whisper');flashTime=1.1;
-        try{tone(rnd(68,95),.42,.055);}catch(e){}
-        if(Math.random()<.6)say(pick(['Do not turn around.','You were not alone in that room.','Keep moving.']),2.1);
-      }else if(m&&!net.guest&&distance>10&&distance<32){
-        // A distant sound can redirect the existing hunter without teleporting it.
-        const a=P.yaw+Math.PI+rnd(-.65,.65),sx=px+Math.sin(a)*rnd(6,10),sz=pz+Math.cos(a)*rnd(6,10);
-        try{if(at(Math.floor(sx/CS),Math.floor(sz/CS))!=='#'){m.hear=[sx,sz];m.path=[];}}catch(e){}
-      }
-    }
-    
-  };
-})();
-</script>
-
-
-
-
-
-
-
-<style id="oot-horror-expansion">
-#oot-fear-v4{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.28) 72%,rgba(0,0,0,.78) 115%)}
-#oot-fear-v4.active{opacity:1}
-#oot-grain-v4{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,transparent 0 2px,rgba(210,220,190,.08) 3px,transparent 4px);mix-blend-mode:screen;transition:opacity .12s}
-#oot-grain-v4.on{opacity:.22}
-#oot-stalker-v4{position:fixed;z-index:3;pointer-events:none;width:clamp(55px,8vw,105px);height:clamp(150px,31vh,260px);left:50%;top:50%;opacity:0;transform:translate(-50%,-50%);filter:blur(2px) drop-shadow(0 0 18px #000);background:radial-gradient(ellipse at 50% 15%,#030302 0 13%,transparent 14%),radial-gradient(ellipse at 50% 58%,#030302 0 28%,transparent 29%)}
-#oot-stalker-v4.show{animation:oot-stalk-v4 2.1s ease-out forwards}
-#oot-radio-v4{position:fixed;z-index:4;left:50%;bottom:18%;transform:translateX(-50%);max-width:82vw;text-align:center;color:#c9c5a7;font:12px monospace;letter-spacing:2px;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .5s;pointer-events:none}
-#oot-radio-v4.on{opacity:.78}
-@keyframes oot-stalk-v4{0%{opacity:0;transform:translate(-50%,-50%) scale(.86)}12%{opacity:.48}38%{opacity:.3}65%{opacity:.38}100%{opacity:0;transform:translate(-50%,-50%) scale(1.04)}}
-@media(prefers-reduced-motion:reduce){#oot-fear-v4,#oot-grain-v4,#oot-radio-v4{transition:none}#oot-stalker-v4.show{animation:none;opacity:0}}
-</style>
-<div id="oot-fear-v4" aria-hidden="true"></div><div id="oot-grain-v4" aria-hidden="true"></div><div id="oot-stalker-v4" aria-hidden="true"></div><div id="oot-radio-v4" aria-live="polite"></div>
-<script id="oot-horror-expansion-v4">
-(()=>{'use strict';
- const fear=document.getElementById('oot-fear-v4'),grain=document.getElementById('oot-grain-v4'),stalker=document.getElementById('oot-stalker-v4'),radio=document.getElementById('oot-radio-v4');
- if(!fear||typeof update!=='function'||typeof headWorld!=='function')return;
- const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[(Math.random()*a.length)|0];
- const whispers=['...hello?','DON’T FOLLOW THE LIGHTS','IT HEARD THAT','YOU LEFT THE DOOR OPEN','I CAN SEE YOU','THAT IS NOT YOUR FOOTSTEP','STAY QUIET','TURN AROUND'];
- let previous=update,level='',ambient=rnd(9,16),stalk=rnd(48,75),radioWait=rnd(34,55),heartbeat=0,grainTime=0,radioTime=0,breath=0,stepEcho=0,wasChasing=false;
- function noiseAt(px,pz,yaw,near=6,far=13,vol=.05){const a=yaw+Math.PI+rnd(-.9,.9),d=rnd(near,far);try{burst(pick([85,125,180,240,410,760]),vol,rnd(.22,.65),[px+Math.sin(a)*d,pz+Math.cos(a)*d]);}catch(e){}}
- function showRadio(line){radio.textContent=line;radio.classList.add('on');radioTime=2.6;}
- function showStalker(){if(inXR||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;stalker.classList.remove('show');void stalker.offsetWidth;stalker.style.left=(Math.random()<.5?rnd(7,19):rnd(81,93))+'%';stalker.style.top=rnd(40,57)+'%';stalker.classList.add('show');}
- function reset(id){level=id;ambient=rnd(8,15);stalk=rnd(42,68);radioWait=rnd(30,50);heartbeat=0;breath=0;stepEcho=0;fear.classList.remove('active');grain.classList.remove('on');stalker.classList.remove('show');radio.classList.remove('on');}
- const oldLoad=typeof loadLevel==='function'?loadLevel:null;
- if(oldLoad)loadLevel=function(id,...args){const r=oldLoad(id,...args);reset(id);return r;};
- update=function(dt,t,axes,yaw){
-  previous(dt,t,axes,yaw);
-  if(!Number.isFinite(dt)||!playing||xrMenu||!L||L.id==='hub'||P.down||document.hidden){fear.classList.remove('active');return;}
-  const d=Math.min(dt,.05);if(level!==L.id)reset(L.id);
-  const [px,pz]=headWorld(),m=L.monster,active=!!(m&&!m.sleep&&Number.isFinite(m.x)&&Number.isFinite(m.z));
-  const dist=active?Math.hypot(m.x-px,m.z-pz):99,chase=!!(active&&m.state==='chase'),danger=active?Math.max(0,Math.min(1,(17-dist)/13)):0;
-  fear.classList.toggle('active',danger>.12);
-  // Threat grows through subtle peripheral darkness, never a heavy post-process.
-  fear.style.opacity=String(Math.min(.9,.18+danger*.7));
-  ambient-=d; if(ambient<=0){ambient=rnd(8,17);if(dist>7&&!P.hidden){const r=Math.random();if(r<.34){noiseAt(px,pz,yaw??P.yaw,7,15,.045);if(Math.random()<.35)showRadio(pick(['* static *','...is somebody there?','* distant breathing *']));}else if(r<.67){try{tone(rnd(38,65),.025,.7);}catch(e){}}else{try{burst(110,.06,.9,[px+Math.sin(P.yaw+Math.PI)*9,pz+Math.cos(P.yaw+Math.PI)*9]);}catch(e){}}}}
-  // A rare silhouette appears far to the side, never directly in the player's face or in VR.
-  stalk-=d;if(stalk<=0){stalk=rnd(48,82);if(dist>9&&!P.hidden&&Math.random()<.62){showStalker();if(Math.random()<.55)try{tone(rnd(95,145),.025,.5);}catch(e){}}}
-  radioWait-=d;if(radioWait<=0){radioWait=rnd(36,65);if(dist>8&&!P.hidden&&Math.random()<.55)showRadio(pick(whispers));}
-  radioTime-=d;if(radioTime<=0)radio.classList.remove('on');
-  // Uneven breathing and a heartbeat that only intensify when the hunter is genuinely close.
-  breath-=d;if(dist<10&&breath<=0){breath=rnd(.8,1.7)+dist*.05;try{burst(250,.018+danger*.045,.28,[m.x,m.z]);}catch(e){}}
-  heartbeat-=d;if(chase&&dist<12&&heartbeat<=0){heartbeat=Math.max(.42,1.12-dist*.045);try{tone(43,.025+danger*.055,.13);setTimeout(()=>{try{tone(39,.018+danger*.04,.11);}catch(e){}},145);}catch(e){}}
-  // Rare false footstep behind the player; not a real enemy or damage event.
-  stepEcho-=d;if(stepEcho<=0){stepEcho=rnd(17,29);if(dist>12&&!P.hidden&&Math.random()<.48){noiseAt(px,pz,yaw??P.yaw,3.5,6,.035);if(Math.random()<.2)showRadio('...');}}
-  grainTime-=d;if(chase&&dist<6&&grainTime<=0){grainTime=.7;grain.classList.add('on');setTimeout(()=>grain.classList.remove('on'),110);} 
-  // A brief low sound when a chase starts, without repeated loud jumpscares.
-  if(chase&&!wasChasing&&dist<15){try{tone(58,.075,.32);}catch(e){}}
-  wasChasing=chase;
- };
-})();
-</script>
 
 <script id="oot-release-survival-story-update">
 /* OUT OF TIME — RELEASE SURVIVAL, STORY & IMMERSION UPDATE
@@ -5521,17 +5289,6 @@ const up=update;update=(dt,t,axes,yaw)=>{
   distortion=composure<48?Math.min(.42,(48-composure)/75):Math.max(0,distortion-d*.12);
   veil.classList.toggle('on',distortion>.04&&!inXR);veil.style.opacity=String(distortion);
   warning.classList.toggle('on',threat>.62&&!inXR);warning.style.opacity=String(Math.min(.42,(threat-.62)*.8));
-  // The game occasionally lies through environmental cues, never fake UI/system errors.
-  eventIn-=d;if(eventIn<=0){eventIn=rnd(27,49);if(distance>8&&!hidden&&Math.random()<.68){say(pick(messages));if(Math.random()<.45){const a=(yaw??P.yaw)+Math.PI+rnd(-.8,.8),r=rnd(6,11);sound(pick([95,140,210,330]),.035,.55,[x+Math.sin(a)*r,z+Math.cos(a)*r]);}}}
-  eventLife-=d;if(eventLife<=0)event.classList.remove('show');
-  // A quiet, irregular heartbeat is limited to close pursuit and has a volume ceiling.
-  heartbeat-=d;if(chasing&&distance<9&&heartbeat<=0){heartbeat=Math.max(.58,1.3-distance*.06);const v=Math.min(.075,.018+threat*.045);sound(48,v,.13);setTimeout(()=>sound(43,v*.7,.12),170);}
-  // Hidden players must manage silence; a rare distant sound creates uncertainty without revealing position.
-  if(hidden&&!wasHidden&&Math.random()<.45)say('HOLD YOUR BREATH.');
-  wasHidden=hidden;
-  // Occasional harmless false footstep from behind; never spawns an enemy or causes damage.
-  if(!window.__ootFalseStep)window.__ootFalseStep=0;
-  window.__ootFalseStep-=d;if(window.__ootFalseStep<=0){window.__ootFalseStep=rnd(22,38);if(distance>12&&!hidden&&!P.crouch&&Math.random()<.36){const a=(yaw??P.yaw)+Math.PI+rnd(-.35,.35),r=rnd(2.5,4.5);sound(125,.022,.09,[x+Math.sin(a)*r,z+Math.cos(a)*r]);}}
  };
  // Clean up when the tab is hidden; no background audio timers or expensive loops.
  document.addEventListener('visibilitychange',()=>{if(document.hidden){veil.classList.remove('on');warning.classList.remove('on');event.classList.remove('show');}});
@@ -5540,176 +5297,80 @@ const up=update;update=(dt,t,axes,yaw)=>{
 
 
 
-<style id="oot-horror-director-v3">
-/* Atmospheric horror: DOM-only effects, no additional 3D meshes or render passes. */
-#oot-dread-v3{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;
- background:radial-gradient(ellipse at center,transparent 43%,rgba(0,0,0,.38) 76%,rgba(0,0,0,.82) 120%);
- transition:opacity .8s ease}
-#oot-dread-v3.near{opacity:.82}
-#oot-apparition-v3{position:fixed;z-index:3;pointer-events:none;left:50%;top:50%;
- width:clamp(65px,11vw,150px);height:clamp(170px,34vh,310px);
- opacity:0;transform:translate(-50%,-50%) scale(.9);
- filter:blur(1.5px) drop-shadow(0 0 22px rgba(0,0,0,.9));
- background:radial-gradient(ellipse at 50% 18%,rgba(0,0,0,.92) 0 13%,transparent 14%),
- radial-gradient(ellipse at 50% 57%,rgba(0,0,0,.94) 0 27%,transparent 28%);
-}
-#oot-apparition-v3.show{animation:ootApparition 1.35s ease-out forwards}
-#oot-whisper-v3{position:fixed;z-index:4;left:50%;top:22%;transform:translateX(-50%);
- color:#d8d0b0;font:12px/1.4 "Courier New",monospace;letter-spacing:3px;text-align:center;
- text-shadow:0 2px 8px #000;opacity:0;pointer-events:none;transition:opacity .4s}
-#oot-whisper-v3.show{opacity:.75}
-@keyframes ootApparition{0%{opacity:0;transform:translate(-50%,-48%) scale(.7)}
- 18%{opacity:.62}55%{opacity:.34}100%{opacity:0;transform:translate(-50%,-51%) scale(1.06)}}
-@media(prefers-reduced-motion:reduce){#oot-dread-v3,#oot-whisper-v3{transition:none}#oot-apparition-v3.show{animation:none;opacity:0}}
-</style>
-<div id="oot-dread-v3" aria-hidden="true"></div>
-<div id="oot-apparition-v3" aria-hidden="true"></div>
-<div id="oot-whisper-v3" aria-hidden="true"></div>
-<script id="oot-horror-director-v3-script">
+<script id="oot-spatial-tension">
+/* Spatial tension. A travelling light dip moves out from the actual creature.
+   No extra enemies, position changes, camera movement or network writes. */
 (()=>{
- 'use strict';
- const dread=document.getElementById('oot-dread-v3');
- const apparition=document.getElementById('oot-apparition-v3');
- const whisper=document.getElementById('oot-whisper-v3');
- if(!dread||typeof update!=='function')return;
- const rand=(a,b)=>a+Math.random()*(b-a);
- const pick=a=>a[(Math.random()*a.length)|0];
- let prior=update, ambient=22, apparitionWait=48, whisperWait=31;
- let heartbeat=0, whisperLife=0, apparitionLife=0, lastLevel='';
- const lines=[
-  'DID YOU HEAR THAT?','KEEP MOVING.','YOU ARE NOT ALONE.',
-  'IT KNOWS YOU ARE HERE.','THE SILENCE IS WORSE.','DON’T LOOK BACK.'
- ];
- function safeSound(fn){try{fn();}catch(e){}}
- function showWhisper(text){
-  whisper.textContent=text;whisper.classList.add('show');whisperLife=2.3;
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ let level,trail=[],age=0,cool=0,lastStep=0,walked=0,quiet=0,echo=0,wasChase=false,wasSeen=false,wasMoving=false,phase=-1,radius=0,previous=99,knocks=[],heat=0;
+ function clear(){
+  level=L;trail=[];age=walked=lastStep=quiet=echo=heat=0;previous=99;phase=-1;
+  wasChase=wasSeen=wasMoving=false;knocks=[];dreadWave.fill(0);threatShadow.fill(0);
+  cool=8+Math.random()*6;
  }
- function showApparition(){
-  if(inXR||!playing||document.hidden)return;
-  apparition.classList.remove('show');void apparition.offsetWidth;
-  // Brief peripheral shape; deliberately avoids a full-screen flash.
-  const side=Math.random()<.5?-1:1;
-  apparition.style.left=(50+side*rand(27,37))+'%';
-  apparition.style.top=rand(43,56)+'%';
-  apparition.classList.add('show');apparitionLife=1.4;
+ function textureSound(x,z,h,start,end,length,volume){
+  if(!AC||!noiseBuf||!master||S.vol<=0||AC.state!=='running')return;
+  const t=AC.currentTime,g=AC.createGain(),src=AC.createBufferSource(),f=AC.createBiquadFilter(),pan=AC.createPanner();
+  pan.panningModel='HRTF';pan.distanceModel='inverse';pan.refDistance=2.8;pan.rolloffFactor=.68;
+  pan.setPosition(x,h,z);src.buffer=noiseBuf;src.loop=true;f.type='bandpass';f.Q.value=2.2;
+  f.frequency.setValueAtTime(start,t);f.frequency.exponentialRampToValueAtTime(end,t+length);
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(volume,t+Math.min(.09,length*.16));
+  g.gain.exponentialRampToValueAtTime(.0001,t+length);
+  src.connect(f).connect(g).connect(pan).connect(master);src.start(t,Math.random()*.45);src.stop(t+length+.01);
  }
- function reset(id){
-  lastLevel=id;ambient=rand(18,30);apparitionWait=rand(42,70);
-  whisperWait=rand(26,46);heartbeat=0;dread.classList.remove('near');
-  apparition.classList.remove('show');whisper.classList.remove('show');
+ function emit(x,z,kind){
+  if(kind===0){textureSound(x,z,.15,390,90,.32,.30);textureSound(x,z,.08,1190,380,.15,.072);}
+  else if(kind===1){textureSound(x,z,1.6,680,1940,.68,.082);textureSound(x,z,1.4,1240,355,1.22,.088);}
+  else if(kind===2){textureSound(x,z,2.2,1150,220,.38,.135);textureSound(x,z,2.1,285,110,.82,.24);}
+  else {textureSound(x,z,.16,1790,510,.43,.095);textureSound(x,z,.28,620,1170,.66,.06);}
  }
- const oldLoad=typeof loadLevel==='function'?loadLevel:null;
- if(oldLoad)loadLevel=function(id,...args){const result=oldLoad(id,...args);reset(id);return result;};
+ const prev=update;
  update=function(dt,t,axes,yaw){
-  prior(dt,t,axes,yaw);
-  if(!Number.isFinite(dt)||!playing||xrMenu||!L||L.id==='hub'||P.down||document.hidden){
-   dread.classList.remove('near');return;
-  }
-  const dtime=Math.min(dt,.05);
-  if(lastLevel!==L.id)reset(L.id);
+  const result=prev(dt,t,axes,yaw);
+  if(level!==L)clear();
+  if(!playing||xrMenu||document.hidden||!L||L.id==='hub'||P.down||P.dying>0||!Number.isFinite(dt)||dt<=0)return result;
   const m=L.monster;
-  const alive=m&&Number.isFinite(m.x)&&Number.isFinite(m.z)&&!m.sleep;
-  const [px,pz]=headWorld();
-  const distance=alive?Math.hypot(m.x-px,m.z-pz):99;
-  const chasing=!!(alive&&m.state==='chase');
-  const threat=alive?Math.max(0,Math.min(1,(13-distance)/10)):0;
-  dread.classList.toggle('near',threat>.15);
-  // The heartbeat is audio-only in VR and never vibrates continuously.
-  heartbeat-=dtime;
-  if(chasing&&heartbeat<=0){
-   heartbeat=Math.max(.38,1.05-distance*.035);
-   const volume=Math.min(.14,.035+threat*.075);
-   safeSound(()=>tone(48+threat*9,volume,.12));
-   if(threat>.7)safeSound(()=>tone(42,volume*.55,.16));
+  if(!S.fear||!S.mon||!m||m.sleep||!Number.isFinite(m.x)||!Number.isFinite(m.z)){
+   dreadWave[3]=threatShadow[3]=0;phase=-1;knocks.length=0;return result;
   }
-  ambient-=dtime;
-  if(ambient<=0){
-   ambient=rand(19,34);
-   if(distance>10&&!P.hidden&&Math.random()<.72){
-    const a=rand(-Math.PI,Math.PI),r=rand(8,15);
-    safeSound(()=>burst(pick([130,190,280,520]),rand(.035,.075),rand(.3,.8),
-      [px+Math.sin(a)*r,pz+Math.cos(a)*r]));
-   }
+  dt=Math.min(.05,dt);age+=dt;cool-=dt;
+  const [x,z]=headWorld(),dx=m.x-x,dz=m.z-z,d=Math.hypot(dx,dz),chase=m.state==='chase',heading=inXR?yaw:P.yaw;
+  const gaze=-(dx*Math.sin(heading)+dz*Math.cos(heading))/Math.max(d,.01);
+  const seen=d<18&&gaze>.61&&sight(x,z,m.x,m.z);
+  const speed=Math.hypot(P.vx,P.vz),moving=speed>.52&&!P.hidden&&P.y<.08;
+  const target=Math.max(0,1-d/17);
+  heat+=(target-heat)*(1-Math.exp(-dt*3.2));
+  threatShadow[0]=m.x;threatShadow[1]=m.z;
+  threatShadow[2]=Math.atan2(m.x-(Math.floor(m.x/3)+.5)*3,m.z-(Math.floor(m.z/3)+.5)*3);
+  threatShadow[3]=Math.min(1,heat*1.65);
+  // Echo the player's cadence, then take one extra step from the last passage after they stop.
+  if(moving){
+   walked+=speed*dt;quiet=0;
+   if(walked>=1.35){walked-=1.35;trail.push([x,z]);if(trail.length>6)trail.shift();lastStep=age;}
+  }else quiet+=dt;
+  if(!keeperLight[3]&&!moving&&wasMoving&&trail.length>=4&&age-lastStep<1.1&&cool<2&&!chase&&d>6&&!P.hidden){
+   const p=trail[trail.length-4];knocks.push([age+.41,p[0],p[1],L.def.floor===T.poolWater?3:0]);echo=1;cool=9+Math.random()*7;
   }
-  apparitionWait-=dtime;
-  if(apparitionWait<=0){
-   apparitionWait=rand(48,85);
-   if(distance>8&&!P.hidden&&Math.random()<.58){
-    showApparition();
-    safeSound(()=>tone(rand(180,260),.025,.35));
-   }
+  if(echo&&quiet>.94){echo=0;if(quiet<1.12&&d>5&&!chase&&trail.length>2){const q=trail[trail.length-2];emit(q[0],q[1],1);}}
+  if(moving)echo=0;
+  if(!keeperLight[3]&&!encounter.showing&&age>3&&phase<0&&((chase&&!wasChase&&cool<5)||(cool<=0&&d<19&&d>3.3)||(!seen&&wasSeen&&d<10&&cool<2))){
+   phase=0;radius=Math.min(18,d);dreadWave[0]=m.x;dreadWave[1]=m.z;
+   cool=chase?14:19+Math.random()*12;
+   const wet=L.def.floor===T.poolWater;
+   emit(m.x,m.z,wet?3:2);
+   if(!chase)knocks.push([age+.64,m.x,m.z,0],[age+1.16,m.x,m.z,wet?3:0]);
+  }else if(cool<=0&&d>=19&&age>8&&trail.length>1&&quiet>1.2){
+   const p=trail[0];emit(p[0],p[1],2);knocks.push([age+.34,p[0],p[1],0]);cool=13+Math.random()*8;
   }
-  whisperWait-=dtime;
-  if(whisperWait<=0){
-   whisperWait=rand(36,58);
-   if(distance>7&&!P.hidden&&Math.random()<.5)showWhisper(pick(lines));
+  if(phase>=0){
+   phase+=dt;const f=phase/3.5;
+   dreadWave[2]=(radius+4)*f;
+   dreadWave[3]=reduce.matches||encounter.showing?0:Math.max(0,Math.min(1,phase*2,(3.5-phase)*1.5))*.9;
+   if(f>=1){phase=-1;dreadWave[3]=0;}
   }
-  whisperLife-=dtime;if(whisperLife<=0)whisper.classList.remove('show');
-  apparitionLife-=dtime;if(apparitionLife<=0)apparition.classList.remove('show');
- };
-})();
-/* OUT OF TIME — THE DIRECTOR: adaptive, lightweight horror events */
-(function(){
- 'use strict';
- if(typeof update!=='function'||typeof headWorld!=='function'||!document.body)return;
- const style=document.createElement('style');
- style.textContent=`
- #oot-director-vignette{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at center,transparent 35%,rgba(0,0,0,.88) 100%)}
- #oot-director-flash{position:fixed;inset:0;z-index:71;pointer-events:none;opacity:0;background:#050509;transition:opacity .18s}
- #oot-director-message{position:fixed;left:50%;top:17%;transform:translate(-50%,-8px);z-index:90;max-width:85vw;padding:10px 16px;border:1px solid rgba(190,205,220,.22);border-radius:8px;background:rgba(3,5,9,.82);color:#d8dce2;font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.22em;text-align:center;text-shadow:0 0 12px #aab;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
- #oot-director-message.show{opacity:1;transform:translate(-50%,0)}
- #oot-director-shadow{position:fixed;z-index:69;top:20%;width:24px;height:112px;opacity:0;pointer-events:none;filter:blur(3px);background:radial-gradient(ellipse at 50% 20%,#050506 0 16%,transparent 18%),linear-gradient(90deg,transparent,#020203 35% 65%,transparent);transition:opacity .16s}
- @media (prefers-reduced-motion:reduce){#oot-director-vignette,#oot-director-flash,#oot-director-message,#oot-director-shadow{transition:none}}
- `;
- document.head.appendChild(style);
- const vignette=document.createElement('div');vignette.id='oot-director-vignette';
- const blackout=document.createElement('div');blackout.id='oot-director-flash';
- const message=document.createElement('div');message.id='oot-director-message';message.setAttribute('aria-live','polite');
- const shadow=document.createElement('div');shadow.id='oot-director-shadow';
- document.body.append(vignette,blackout,shadow,message);
- const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[(Math.random()*a.length)|0];
- const lines=['THE BUILDING HEARD THAT.','YOU ARE NOT ALONE.','DON’T LOOK BEHIND YOU.','THE CLOCK IS WRONG.','IT KNOWS YOU ARE HERE.','THAT WAS NOT YOUR TEAMMATE.','SOMETHING JUST MOVED.'];
- let previous=update,levelId='',elapsed=0,nextEvent=30,eventLeft=0,shadowLeft=0,blackoutLeft=0,messageLeft=0,lastKind='',directorHeat=0;
- function say(text,duration=3.1){message.textContent=text;message.classList.add('show');messageLeft=duration;}
- function reset(id){levelId=id;elapsed=0;nextEvent=rnd(24,39);eventLeft=shadowLeft=blackoutLeft=messageLeft=0;directorHeat=0;vignette.style.opacity='0';blackout.style.opacity='0';shadow.style.opacity='0';message.classList.remove('show');}
- const oldLoad=typeof loadLevel==='function'?loadLevel:null;
- if(oldLoad)loadLevel=function(id,...args){const result=oldLoad(id,...args);reset(id);return result;};
- function playNoise(kind,x,z){try{if(typeof burst!=='function'||typeof tone!=='function')return;const [px,pz]=headWorld();const a=rnd(-Math.PI,Math.PI),r=rnd(7,13);const pos=[x??px+Math.sin(a)*r,z??pz+Math.cos(a)*r];if(kind==='knock'){burst(240,.09,.55,pos);setTimeout(()=>{if(!document.hidden)burst(190,.065,.42,pos);},240);}else if(kind==='steps'){burst(360,.045,.18,pos);setTimeout(()=>{if(!document.hidden)burst(290,.04,.16,pos);},360);setTimeout(()=>{if(!document.hidden)burst(330,.035,.17,pos);},740);}else if(kind==='scrape'){burst(115,.07,.9,pos);}else{tone(145,.025,.5);}}catch(e){}}
- function runEvent(kind,px,pz){
-  lastKind=kind;
-  if(kind==='blackout'&&!inXR){blackoutLeft= rnd(.22,.42);blackout.style.opacity='.78';say('POWER FAILURE',2.1);}
-  else if(kind==='shadow'&&!inXR&&!P.hidden){shadow.style.left=(Math.random()<.5?'12%':'84%');shadow.style.opacity='.82';shadowLeft=1.05;say('DID YOU SEE THAT?',2.4);playNoise('scrape',px+rnd(-8,8),pz+rnd(-8,8));}
-  else if(kind==='knock'){say(pick(['THREE KNOCKS. THEN SILENCE.','SOMEBODY IS AT THE DOOR.','IT CAME FROM THE WRONG SIDE.']),2.8);playNoise('knock');}
-  else if(kind==='steps'){say('FOOTSTEPS… BUT NOBODY IS THERE.',2.6);playNoise('steps');}
-  else if(kind==='clock'){say(pick(['THE CLOCK STOPPED.','TIME IS RUNNING BACKWARDS.','YOU ARE RUNNING OUT OF TIME.']),3);playNoise('scrape');}
-  else if(kind==='whisper'){say(pick(lines),3.2);playNoise('whisper');}
-  else if(kind==='silence'){say('…',1.8);}
-  else {say('SOMETHING IS WATCHING.',2.8);playNoise('scrape');}
- }
- update=function(dt,t,axes,yaw){
-  previous(dt,t,axes,yaw);
-  if(!Number.isFinite(dt)||dt<=0||!playing||xrMenu||!L||L.id==='hub'||P.down||document.hidden){return;}
-  const d=Math.min(dt,.05);if(levelId!==L.id)reset(L.id);elapsed+=d;
-  const [px,pz]=headWorld(),m=L.monster;
-  const monsterAlive=!!(m&&!m.sleep&&Number.isFinite(m.x)&&Number.isFinite(m.z));
-  const distance=monsterAlive?Math.hypot(m.x-px,m.z-pz):99;
-  const threat=monsterAlive?Math.max(0,Math.min(1,(17-distance)/14)):0;
-  // The Director raises tension gradually, but schedules fewer scripted events during an active chase.
-  directorHeat=Math.max(0,Math.min(1,directorHeat+d*(threat>.2?.055:-.012)));
-  const chased=!!(monsterAlive&&m.state==='chase');
-  vignette.style.opacity=String(Math.min(.5,threat*.34+(P.torch?0:.035)));
-  nextEvent-=d;
-  if(nextEvent<=0){
-   const safe=!chased&&distance>8&&!P.hidden;
-   const kinds=safe?['knock','steps','shadow','clock','whisper','blackout','silence']:['knock','steps','whisper','silence'];
-   const kind=pick(kinds);
-   // Keep events sparse; never trigger a second event while a chase is at its peak.
-   if(!chased||Math.random()<.22)runEvent(kind,px,pz);
-   nextEvent=rnd(31,54)*(1-directorHeat*.22);
-  }
-  if(messageLeft>0){messageLeft-=d;if(messageLeft<=0)message.classList.remove('show');}
-  if(shadowLeft>0){shadowLeft-=d;if(shadowLeft<=0)shadow.style.opacity='0';}
-  if(blackoutLeft>0){blackoutLeft-=d;if(blackoutLeft<=0)blackout.style.opacity='0';}
+  if(!chase&&previous>=5.8&&d<5.8&&!seen&&age>4&&cool>1)emit(m.x,m.z,1);
+  for(let i=knocks.length-1;i>=0;i--){const q=knocks[i];if(age>=q[0]){if(!encounter.showing&&!chase)emit(q[1],q[2],q[3]);knocks.splice(i,1);}}
+  previous=d;wasSeen=seen;wasChase=chase;wasMoving=moving;return result;
  };
 })();
 
@@ -5749,16 +5410,10 @@ const up=update;update=(dt,t,axes,yaw)=>{
   }
   return oldMon(dt);
  };
- function watcher(){if(!L||L.id==='hub'||!playing||P.down||P.hidden||xrMenu||document.hidden||!L.monster)return;
-  const [x,z]=headWorld(),yaw=P.yaw;let wx=x-Math.sin(yaw)*rand(8,12),wz=z-Math.cos(yaw)*rand(8,12);
-  const cx=Math.floor(wx/CS),cz=Math.floor(wz/CS);if(at(cx,cz)==='#'||at(cx,cz)==='c')return;
-  const mesh=new Mesh().box(-.25,0,-.16,.25,1.95,.16,T.black).box(-.19,1.85,-.16,-.08,1.94,-.13,T.red).box(.08,1.85,-.16,.19,1.94,-.13,T.red);
-  try{watchObj=put('apparition',wx,wz,mesh,{yaw:P.yaw+Math.PI,ttl:2.1});title.classList.add('on');titleLife=1.4;burst(180,.12,.25,[wx,wz]);if(!net.guest&&typeof share==='function')share({kind:'appear',x:wx,z:wz,yaw:P.yaw+Math.PI});}catch(e){watchObj=null;}
- }
+
  update=function(dt,t,axes,yaw){oldUpdate(dt,t,axes,yaw);if(!Number.isFinite(dt)||dt<=0||!playing||!L||L.id==='hub'||xrMenu||document.hidden){hud.classList.remove('on');return;}
   const d=Math.min(dt,.05),m=L.monster;watchTimer-=d;watchLife-=d;titleLife-=d;if(titleLife<=0)title.classList.remove('on');
-  if(watchTimer<=0){watchTimer=rand(55,92);if(m&&m.state!=='chase'&&!P.hidden&&!P.down&&Math.random()<.72)watcher();}
-  if(watchObj&&watchLife<=-1.5)clearWatcher();
+
   let text='';if(L.obj){const o=L.obj,labels={gen:'REPAIR GENERATORS',term:'UPLOAD DATA',lever:'ACTIVATE LEVERS'};text=(labels[o.type]||'OBJECTIVE')+'  '+o.done.length+'/'+o.need;}
   else if(L.id==='l1')text='RESTORE POWER  '+(L.have||0)+'/'+(L.need||2);
   else if(L.id==='l2')text=(L.have||0)>=(L.need||1)?'FIND THE EXIT':'FIND THE KEY';
@@ -5865,7 +5520,7 @@ const up=update;update=(dt,t,axes,yaw)=>{
  const start=Date.now();let audioCtx=null,ambient=false;
  function update(){const elapsed=Math.floor((Date.now()-start)/1000);$('abyss-time').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');$('abyss-sanity').textContent=Math.round(data.sanity)+'%';$('abyss-fragments').textContent=data.fragments.length+' / 8';$('abyss-discoveries').textContent=data.discoveries;}
  function unlock(id,label){if(!data.achievements.includes(id)){data.achievements.push(id);save();toast('ACHIEVEMENT UNLOCKED: '+label)}}
- function event(){const events=['The fluorescent lights briefly fall out of rhythm.','A distant door closes. You cannot tell which direction it came from.','Your footsteps seem to continue for a moment after you stop.','A clock ticks somewhere behind the walls.','A faint radio tone fades into static.','For a second, the corridor feels much longer.','Something knocks three times. Then silence.','The air grows still. Even the building seems to be listening.'];const msg=events[Math.floor(Math.random()*events.length)];data.sanity=Math.max(15,data.sanity-(4+Math.random()*5));log(msg);if(data.events.length>=1)unlock('first_event','FIRST DISTURBANCE');if(data.events.length>=5)unlock('listener','THE LISTENER');if(data.comfort){$('abyss-vignette').style.opacity='.55';setTimeout(()=>$('abyss-vignette').style.opacity='0',1600)}if(Math.random()<.35){$('abyss-static').style.opacity='.35';setTimeout(()=>$('abyss-static').style.opacity='0',180)}}
+ function event(){if(!playing||!S.fear||xrMenu||!L||L.id==='hub'||keeperLight[3]||L.monster?.state==='chase'||document.hidden)return;const events=['The fluorescent lights briefly fall out of rhythm.','A distant door closes. You cannot tell which direction it came from.','Your footsteps seem to continue for a moment after you stop.','A clock ticks somewhere behind the walls.','A faint radio tone fades into static.','For a second, the corridor feels much longer.','Something knocks three times. Then silence.','The air grows still. Even the building seems to be listening.'];const msg=events[Math.floor(Math.random()*events.length)];data.sanity=Math.max(15,data.sanity-(4+Math.random()*5));log(msg);if(data.events.length>=1)unlock('first_event','FIRST DISTURBANCE');if(data.events.length>=5)unlock('listener','THE LISTENER');if(data.comfort){$('abyss-vignette').style.opacity='.55';setTimeout(()=>$('abyss-vignette').style.opacity='0',1600)}if(Math.random()<.35){$('abyss-static').style.opacity='.35';setTimeout(()=>$('abyss-static').style.opacity='0',180)}}
  $('abyss-launch').onclick=()=>{$('abyss-panel').style.display='block';update()};$('abyss-close').onclick=()=>{$('abyss-panel').style.display='none'};document.addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const p=$('abyss-panel');p.style.display=p.style.display==='block'?'none':'block';update()}if(e.code==='Escape')$('abyss-panel').style.display='none'});
  $('abyss-journal').onclick=()=>{$('abyss-content').innerHTML='<b>EXPEDITION JOURNAL</b><br>'+data.fragments.map((f,i)=>'<p><small>MEMORY '+(i+1)+'</small><br>'+f+'</p>').join('')+'<hr>'+data.events.map(x=>'<p><small>'+x.t+'</small> — '+x.m+'</p>').join('')||'No entries yet. Search for fragments and watch for anomalies.'};
  $('abyss-objectives').onclick=()=>{$('abyss-content').innerHTML='<b>FIELD OBJECTIVES</b><ol>'+objectives.map(x=>'<li>'+x+'</li>').join('')+'</ol><small>Objectives are guidance for exploration; they do not change the main story route.</small>'};
@@ -5928,7 +5583,7 @@ by('ln-heal').onclick=()=>{if(!saveData.med){toast('No first-aid kits left.');re
 by('ln-battery').onclick=()=>{if(!saveData.batt){toast('No spare batteries left.');return}saveData.batt--;save();refresh();toast('Spare battery used. Torch reserve recorded.');try{if(typeof P!=='undefined')P.battery=Math.min(100,(P.battery||0)+35)}catch(e){}};
 by('ln-record').onclick=()=>{by('ln-report').innerHTML='<b>INCIDENT LOG</b><br>'+ (saveData.log.length?saveData.log.map(x=>'<p><small>'+x.at+'</small><br>'+x.text.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</p>').join(''):'No incidents recorded yet.')};
 by('ln-comfort').onclick=()=>{saveData.visual=!saveData.visual;save();toast('Visual horror '+(saveData.visual?'enabled':'reduced'))};
-setInterval(()=>{if(!active())return;eventTimer-=1;footTimer-=1;if(eventTimer<=0){randomEvent();eventTimer=65+Math.random()*65}if(footTimer<=0&&Math.random()<.15){footTimer=25+Math.random()*25;try{if(typeof tone==='function'&&saveData.visual)tone(75,.035,.5)}catch(e){}}},1000);
+setInterval(()=>{if(!active()||!S.fear||xrMenu||keeperLight[3]||L.monster?.state==='chase'||document.hidden)return;eventTimer-=1;footTimer-=1;if(eventTimer<=0){randomEvent();eventTimer=65+Math.random()*65}if(footTimer<=0&&Math.random()<.15){footTimer=25+Math.random()*25;try{if(typeof tone==='function'&&saveData.visual)tone(75,.035,.5)}catch(e){}}},1000);
 refresh();save();
 })();
 </script>
@@ -5977,7 +5632,7 @@ refresh();save();
  function objectives(){try{const goal=L&&L.def&&L.def.goal?L.def.goal:'Explore the hub and choose a level.';$('hunt-objectives').textContent=goal+' Your main objective and exit conditions remain unchanged.'}catch(e){}}
  function team(){try{const n=typeof net!=='undefined'?Object.values(net.mates||{}):[];const peers=typeof net!=='undefined'?net.conns.length:0;if(!n.length&&!peers){$('hunt-team').textContent='No teammates connected.';return}const rows=n.map((p,i)=>'<p>Teammate '+(i+1)+': '+(p.down?'DOWN':'ACTIVE')+(p.hidden?' • HIDING':'')+'</p>');$('hunt-team').innerHTML='<p>Connected peers: '+peers+'</p>'+rows.join('')}catch(e){$('hunt-team').textContent='Team status unavailable.'}}
  function updatePanel(){ $('hunt-time').textContent=fmt(runSeconds);$('hunt-events').textContent=data.events;$('hunt-escapes').textContent=data.escapes;$('hunt-fails').textContent=data.fails;$('hunt-difficulty').value=data.difficulty;$('hunt-events-toggle').checked=data.eventsOn;$('hunt-flash-toggle').checked=data.extraVisual;$('hunt-achievements').textContent=data.awards.length?data.awards.map(x=>({'first-run':'First Steps','one-minute':'One Minute Alive','five-minute':'Five Minutes in Hell','first-event':'Witness to the Unknown','escape':'Back to the Surface','nightmare':'Against the Odds'}[x]||x)).join(' • '):'No expedition awards yet.';team();objectives();}
- function sharedEvent(){if(!isActive()||!data.eventsOn)return;const choices=[['knock','Three heavy knocks echo through the building.'],['blackout','THE LIGHTS HAVE FAILED. Stay calm.'],['red','The corridor lights turn an unnatural red.'],['voice','A distant voice calls for help.']];const e=choices[Math.floor(Math.random()*choices.length)];try{if(typeof net!=='undefined'&&!net.guest&&typeof scare==='function'){scare(e[0]);net.send({t:'event',e:e[0]});}else if(typeof scare==='function')scare(e[0]);}catch(err){}log(e[1]);toast(e[1]);}
+ function sharedEvent(){if(!isActive()||!data.eventsOn||net.guest||!S.fear||xrMenu||keeperLight[3]||L.monster?.state==='chase'||document.hidden)return;const choices=[['knock','Three heavy knocks echo through the building.'],['blackout','THE LIGHTS HAVE FAILED. Stay calm.'],['red','The corridor lights turn an unnatural red.'],['voice','A distant voice calls for help.']];const e=choices[Math.floor(Math.random()*choices.length)];try{if(typeof net!=='undefined'&&!net.guest&&typeof scare==='function'){scare(e[0]);net.send({t:'event',e:e[0]});}else if(typeof scare==='function')scare(e[0]);}catch(err){}log(e[1]);toast(e[1]);}
  function threatUpdate(){try{if(!isActive()||!L.monster){threat=0;$('hunt-threat').textContent='No active threat detected.';$('hunt-threatnote').textContent='Explore carefully.';$('hunt-threatbar').style.width='0%';return;}const [x,z]=headWorld();const d=Math.hypot(L.monster.x-x,L.monster.z-z);threat=Math.max(0,Math.min(100,100-d*5));const state=L.monster.state||'patrol';$('hunt-threat').textContent=state==='chase'?'HUNTING YOU':state==='search'?'SEARCHING NEARBY':'PATROLLING';$('hunt-threatnote').textContent=d<5?'DANGER: very close. Move carefully.':d<12?'The threat is nearby. Listen carefully.':'The threat is somewhere in the level.';$('hunt-threatbar').style.width=threat+'%';}catch(e){}}
  $('hunt-launch').onclick=()=>{$('hunt-panel').style.display='block';updatePanel()};$('hunt-close').onclick=()=>{$('hunt-panel').style.display='none'};
  document.addEventListener('keydown',e=>{if(e.code==='KeyH'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const p=$('hunt-panel');p.style.display=p.style.display==='block'?'none':'block';if(p.style.display==='block')updatePanel()}if(e.code==='Escape')$('hunt-panel').style.display='none'});
@@ -6312,6 +5967,58 @@ body::before{display:none!important}
   }
   return m;
  }
+ // Five reusable parts. Keep the hands and pendulum independent of the coat.
+ window.makeHourkeeper=()=>{
+  const coat=new Mesh(),face=new Mesh(),needle=new Mesh(),pend=new Mesh(),arms=[new Mesh(),new Mesh()];
+  const ink=T.black,cloth=44,metal=T.metal,ivory=47;
+  const rod=(m,a,b,u,v,l=cloth)=>limb(m,a,b,u,v,l,7);
+  const disk=(m,p,r,s,l)=>oval(m,p,[r,s,r],l,[0,0,1],32,5);
+  const ring=(m,z,r,width,l,n)=>{
+   const point=i=>[Math.sin(i*2*Math.PI/n)*r,Math.cos(i*2*Math.PI/n)*r,z];
+   for(let j=0;j<n;j++)rod(m,point(j),point(j+1),width,width,l);
+  };
+  // Overlong tailored coat. Separate hanging slats catch the light as it folds.
+  oval(coat,[0,1.59,0],[.225,.34,.127],cloth,[0,1,0],14,8);
+  rod(coat,[0,.94,-.06],[0,1.55,0],.09,.18,ink);
+  for(let j=0;j<16;j++){
+   const a=j*Math.PI/8,s=Math.sin(a),c=Math.cos(a);
+   if(c>.65)continue;
+   const top=[s*.185,1.57,c*.11],waist=[s*.133,1.18,c*.087-.035],tip=[s*.26,.31+.26*(j*7%5)/4,c*.16-.07];
+   rod(coat,top,waist,.048,.037,cloth);rod(coat,waist,tip,.039,.008,j%3?cloth:ink);
+  }
+  for(const side of [-1,1]){
+   const hip=[side*.081,1.09,-.052],knee=[side*.115,.58,side*.10],ankle=[side*.166,.078,-.015];
+   link(coat,hip,knee,.073,.041,ink);rod(coat,knee,ankle,.046,.015,cloth);
+   oval(coat,[ankle[0],.052,.042],[.049,.054,.131],ink);
+   rod(coat,[side*.262,1.82,0],[side*.018,1.89,0],.086,.096,cloth);
+   rod(coat,[side*.17,1.82,.089],[0,1.43,.15],.042,.014,metal);
+   const a=arms[side<0?0:1];
+   link(a,[0,0,0],[side*.212,-.51,-.10],.08,.043,cloth);
+   rod(a,[side*.212,-.51,-.10],[side*.11,-1.04,.135],.049,.022,ink);
+   oval(a,[side*.11,-1.089,.155],[.062,.098,.043],metal);
+   for(let k=0;k<5;k++){
+    const x=side*(.105+.024*(k-2)),y=-1.29-.055*Math.sin(k*.78);
+    rod(a,[x,-1.13,.16],[x+side*.018*(k-2),y,.215],.013,.009,metal);
+    rod(a,[x+side*.018*(k-2),y,.215],[x+side*.009*(k-2),y-.067,.267],.009,.003,45);
+   }
+  }
+  rod(coat,[0,1.8,0],[0,2.13,0],.049,.029,metal);
+  disk(face,[0,0,-.042],.242,.101,ink);disk(face,[0,0,.036],.213,.026,ivory);
+  ring(face,.045,.224,.016,metal,36);ring(face,.064,.197,.008,ink,36);
+  for(let j=0;j<12;j++){
+   const q=j*Math.PI/6,u=Math.sin(q),v=Math.cos(q);
+   rod(face,[u*.185,v*.185,.068],[u*(j%3?.145:.127),v*(j%3?.145:.127),.068],.011,.006,ink);
+  }
+  // Unbalanced winding key and over-wound dial.
+  rod(face,[0,.225,0],[0,.29,0],.015,.015,metal);
+  for(const s of [-1,1])oval(face,[s*.029,.292,0],[.037,.028,.015],metal);
+  rod(needle,[0,-.069,.078],[0,.181,.078],.013,.004,ink);
+  rod(needle,[0,0,.079],[.094,-.064,.079],.016,.007,ink);joint(needle,[0,0,.089],.021,ink);
+  rod(pend,[0,0,0],[0,-.665,0],.011,.007,metal);
+  disk(pend,[0,-.671,0],.078,.021,metal);disk(pend,[0,-.671,.018],.034,.014,ivory);
+  return [coat,face,needle,pend,...arms].map(m=>m.build());
+ };
+
  const makers={hound,faceling,smiler,moth};
  // Fixed 8 pose frames per creature: stable CPU/GPU cost, no skinning or external
  // fetches. The initial Bacteria instance remains exactly as supplied.
@@ -6788,9 +6495,15 @@ body::before{display:none!important}
   }else{
    g.textAlign='center';g.font='bold 21px sans-serif';g.lineWidth=5;g.strokeStyle='#0b0e0a';
    const text=(s,y,c)=>{g.fillStyle=c;g.strokeText(s,256,y,480);g.fillText(s,256,y,480);};
-   let y=28;
-   for(const line of h.flatMap(s=>fit(s,480)).slice(0,7)){text(line,y,'#efe9cf');y+=25;}
-   for(const line of important.flatMap(s=>fit(s,480)).slice(0,4)){if(y>326)break;text(line,y,'#ffdb7d');y+=25;}
+   let y=148;
+   const compact=L.id==='hub'?[]:h.filter(v=>/RUN|STAMINA|HEALTH|[0-9]:[0-9]/i.test(v)).slice(0,2);
+   if(L.id!=='hub'&&!important.length){
+    const objective=h.find(v=>/REPAIR|RESTORE|FIND|VALVE|UPLOAD|BREAKER|LEVER|RELAY|SURVEY|KEY |ANCHOR|ESCAPE|SIGNAL|EXPLORE/i.test(v)&&!compact.includes(v));
+    if(objective)compact.push(objective);
+    if(P.bag?.length)compact.push('Item · '+(ITEMS[P.bag[P.sel%P.bag.length]]?.[0]||'Ready'));
+   }
+   for(const line of compact){text(line,y,'#efe9cf');y+=26;}
+   for(const line of important.flatMap(s=>fit(s,480)).slice(0,3)){if(y>326)break;text(line,y,'#ffdb7d');y+=25;}
    if(promptText){g.fillStyle='rgba(13,20,15,.9)';g.fillRect(15,338,482,39);text(promptText,365,'#ffe6a5');}
   }
   gl.bindTexture(gl.TEXTURE_2D,p.tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,p.c);
@@ -6980,5 +6693,219 @@ body::before{display:none!important}
  const panel=document.createElement('details');panel.className='oot-quick-comfort';panel.innerHTML='<summary>Discovery challenges</summary><p>Find every hidden recording and relic, then escape to earn 50 bonus coins and 40 XP. Optional solo challenge; the normal exit remains available.</p><p>Use the existing field operations and Endless Floors for additional replayability.</p>';document.querySelector('.oot-launchpad')?.append(panel);
 })();
 </script>
+<script id="oot-hourkeeper">
+(()=>{
+ 'use strict';
+ if(!gl)return;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ let level,wait=0,clock=null,models=null,transforms=[],route=[],pathDelay=0,history=[],seq=0,remoteAge=0,remote=null,heading=0,previousStride=0;
+ let walking=0,stop=0,previousBeat=-1,previousMode='',previousId=0,firstTip=true,previousSide=false;
+ const light=keeperLight,cap=x=>Math.max(0,Math.min(1,x)),smooth=x=>cap(x)**2*(3-2*cap(x));
+ const permitted=()=>S.fear&&S.mon&&L?.id!=='hub'&&!L?.inf&&L?.id!=='rail'&&!!L?.monster;
+ const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+ const cell=(x,z)=>[Math.floor(x/3),Math.floor(z/3)],open=v=>v==='.';
+ function reset(){
+  level=L;clock=remote=null;light.fill(0);wait=seq?17+Math.random()*33:10+Math.random()*4;
+  route=[];history=[];stop=walking=remoteAge=pathDelay=0;previousBeat=-1;previousMode='';previousId=0;previousSide=false;
+ }
+ function end(){clock=remote=null;light.fill(0);wait=34+Math.random()*24;route=[];history=[];walking=stop=0;}
+ // Metal winding, hollow wood, porcelain echo and cloth. All share the game's volume control.
+ function noise(c,y,hz,to,q,dur,amp,delay=0){
+  if(!AC||AC.state!=='running'||!noiseBuf||!master||!S.vol||!S.amb)return;
+  const t=AC.currentTime+delay,n=AC.createBufferSource(),bp=AC.createBiquadFilter(),g=AC.createGain(),p=AC.createPanner();
+  n.buffer=noiseBuf;n.loop=true;bp.type='bandpass';bp.Q.value=q;
+  bp.frequency.setValueAtTime(hz,t);bp.frequency.exponentialRampToValueAtTime(to,t+dur);
+  p.panningModel='HRTF';p.refDistance=3;p.rolloffFactor=.74;p.setPosition(c.x,y,c.z);
+  const peak=Math.min(.43,amp*Math.min(1,S.amb));g.gain.setValueAtTime(.0001,t);
+  g.gain.linearRampToValueAtTime(peak,t+Math.min(.075,dur*.10));g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  n.connect(bp).connect(g).connect(p).connect(master);n.start(t,.09+Math.random()*.65);n.stop(t+dur+.02);
+ }
+ function cue(c,kind){
+  const wet=L.def.floor===T.poolWater,metal=L.id==='rail'||L.id==='power'||L.id==='l1';
+  if(kind==='tick'){
+   noise(c,2,3100,1240,2,.068,.25);noise(c,2,580,330,2,.15,.27,.021);
+   if(wet||metal)noise(c,2,wet?1660:2450,wet?1410:2200,11,.38,.11,.13);
+  }else if(kind==='step'){
+   noise(c,.1,wet?1500:410,wet?710:110,1.1,.31,.39);
+   noise(c,.13,wet?3900:metal?2550:970,390,1,.25,.11,.072);
+  }else if(kind==='open'){
+   noise(c,1.8,138,540,.8,.9,.38);noise(c,1.9,3800,320,2,.64,.16,.19);
+  }else if(kind==='close'){
+   noise(c,1.9,510,2900,1,.42,.19);noise(c,1.2,275,53,.8,.83,.43,.12);
+  }else if(kind==='alarm'){
+   for(const delay of [0,.21,.6]){
+    noise(c,2,1370,1180,15,.49,.39,delay);
+    noise(c,2,3190,2540,9,.28,.22,delay+.008);
+    noise(c,1.4,370,215,5,.62,.28,delay+.03);
+   }
+  }else if(kind==='lean'){
+   noise(c,2,2100,180,2,.78,.25);noise(c,1.8,310,1050,1.3,.7,.15,.25);
+  }
+ }
+ function putAway(c,reason){
+  if(c.mode==='fold')return;
+  c.mode='fold';c.ft=0;c.reason=reason;
+  // An audible clue, not a lock on the player's position. The hunter checks the last ringing spot.
+  if(reason==='near'&&!net.guest&&L.monster&&L.monster.state!=='chase'){
+   L.monster.hear=[c.x,c.z];
+  }
+ }
+ function candidates(x,z,yaw,back){
+  const a=cell(x,z),p={x,z},spots=[];
+  for(let j=Math.max(1,a[1]-4);j<Math.min(L.h-1,a[1]+5);j++)
+   for(let i=Math.max(1,a[0]-4);i<Math.min(L.w-1,a[0]+5);i++){
+    if(!open(at(i,j)))continue;
+    const [u,v]=center(i,j),r=Math.hypot(u-x,v-z);
+    if(r<3.9||r>12||!sight(x,z,u,v))continue;
+    const q={x:u,z:v};
+    if(gap(q,L.monster)<4||L.items.some(it=>it.type!=='hand'&&gap(q,it)<.81))continue;
+    const dot=(-(u-x)*Math.sin(yaw)-(v-z)*Math.cos(yaw))/r;
+    q.score=(back?-dot:dot)*5-Math.abs(r-7)*.29+Math.random()*.65;spots.push(q);
+   }
+  return spots.sort((a,b)=>b.score-a.score)[0];
+ }
+ function start(p,back,x,z){
+  if(!models)models=window.makeHourkeeper();
+  clock={id:++seq,x:p.x,z:p.z,yaw:Math.atan2(x-p.x,z-p.z),age:0,mode:'wind',back,beam:0,beat:0,lean:0,ft:0,travel:0,seen:false,reason:''};
+  route=[];pathDelay=0;previousSide=back;
+ }
+ // Reuse the existing host's position stream. Only the host chooses a spawn, route or outcome.
+ const gaze=()=>({eyeYaw:heading,eyePitch:inXR?keeperPitch:P.pitch,eyeY:inXR?xrRigY()+headLocal[1]:P.y+P.eye,lit:!!P.torch});
+ const send=net.send.bind(net);
+ net.send=function(m,skip){
+  if(m.t==='pos'&&!skip){Object.assign(m,gaze());m.canSeeClock=!!(S.fear&&S.mon);
+   if(!net.guest)m.hour=clock&&level===L?{...clock,level:L.id,seed:L.seed}:null;}
+  return send(m,skip);
+ };
+ const receive=recv;
+ recv=function(m,c){
+  if(net.guest&&m.t==='pos'&&m.from==='host'&&Object.hasOwn(m,'hour')){
+   if(level!==L)reset();
+   const h=m.hour;
+   if(!h){if(clock)end();}
+   else if(permitted()&&h.level===L.id&&h.seed===L.seed&&['wind','walk','fold'].includes(h.mode)&&
+    [h.x,h.z,h.yaw,h.age,h.beam,h.beat,h.lean,h.ft,h.travel,h.id].every(Number.isFinite)&&open(at(...cell(h.x,h.z)))){
+     if(!models)models=window.makeHourkeeper();
+     remoteAge=0;remote=h;if(!clock||clock.id!==h.id)clock={...h};
+   }
+  }
+  return receive(m,c);
+ };
+ function advance(dt,x,z){
+  const m=L.monster,c=clock;
+  const far=Math.hypot(m.x-x,m.z-z),moving=Math.hypot(P.vx,P.vz)>.4;
+  if(moving){walking+=dt;stop=0;}else{stop+=dt;if(stop>1.7)walking=0;}
+  const last=history[history.length-1];
+  if(!last||Math.hypot(last.x-x,last.z-z)>1.15){history.push({x,z});if(history.length>10)history.shift();}
+  if(!c){
+   wait-=dt;
+   if(wait>0||P.hidden||m.state==='chase'||far<8||encounter.showing||P.hurt>0)return;
+   const retrace=!previousSide&&walking>1.3&&stop>.26;
+   let p=retrace&&history.find(q=>Math.hypot(q.x-x,q.z-z)>4.8&&open(at(...cell(q.x,q.z)))&&gap(q,m)>4&&sight(x,z,q.x,q.z));
+   if(!p)p=candidates(x,z,heading,retrace);
+   if(!p){wait=1.4;return;}
+   start(p,retrace,x,z);return;
+  }
+  c.age+=dt;
+  if(c.mode==='fold'){c.ft+=dt;if(c.ft>.8)end();return;}
+  if(m.state==='chase'||far<5.5||encounter.showing||P.hidden||P.down||c.age>15){putAway(c,'gone');return;}
+  const players=[{x,z,...gaze()},...Object.values(net.mates).filter(q=>!q.down&&!q.hidden&&q.canSeeClock&&Number.isFinite(q.eyeYaw)&&Number.isFinite(q.x)&&Number.isFinite(q.z))];
+  let watched=false,lit=false,closest=Infinity,target=players[0];
+  for(const q of players){
+   const r=gap(q,c);
+   if(r<closest){closest=r;target=q;}
+   if(r>19||!sight(q.x,q.z,c.x,c.z))continue;
+   const dot=((q.x-c.x)*Math.sin(q.eyeYaw)+(q.z-c.z)*Math.cos(q.eyeYaw))/Math.max(.01,r);
+   const pitch=Math.atan2(2.13-.16*c.lean-(Number.isFinite(q.eyeY)?q.eyeY:1.6),r);
+   const off=Math.abs(pitch-(Number.isFinite(q.eyePitch)?q.eyePitch:0));
+   if(dot>.70&&off<.81)watched=true;
+   if(q.lit&&r<13&&dot>.946&&off<.36)lit=true;
+  }
+  if(closest<1.65||closest>23){putAway(c,'gone');return;}
+  const wanted=Math.atan2(target.x-c.x,target.z-c.z),dy=wanted-c.yaw;
+  c.yaw+=Math.atan2(Math.sin(dy),Math.cos(dy))*Math.min(1,dt*6);
+  if(c.age>2.35)c.mode='walk';
+  c.beat=Math.floor(c.age/(c.back?.64:.82));
+  if(c.mode!=='walk')return;
+  if(watched)c.seen=true;
+  c.beam=cap(c.beam+(lit?dt*.87:-dt*.7));
+  if(c.beam>=1){putAway(c,'lit');return;}
+  c.lean+=((watched?1:0)-c.lean)*(1-Math.exp(-dt*2.8));
+  if(!watched&&!reduced.matches){
+   pathDelay-=dt;
+   if(pathDelay<=0){route=chaseRoute(cell(c.x,c.z),cell(target.x,target.z),open);pathDelay=.44;}
+   const point=route.length?center(...route[0]):[target.x,target.z];
+   const dx=point[0]-c.x,dz=point[1]-c.z,d=Math.hypot(dx,dz);
+   const pace=(c.back?2.35:1.64)*(c.seen?1.6:1);
+   const step=Math.min(d,dt*pace,Math.max(0,closest-2.32));
+   if(step>.00001&&sight(c.x,c.z,...point)&&open(at(...cell(c.x+dx*step/d,c.z+dz*step/d)))){
+    c.x+=dx*step/d;c.z+=dz*step/d;c.travel+=step;
+   }
+   if(step>=d&&route.length)route.shift();
+  }
+  c.hover=closest<2.62?(c.hover||0)+dt:0;
+  if(c.hover>1.35&&c.age>3.5&&!lit)putAway(c,'near');
+ }
+ function pose(c){
+  if(c.id!==previousId){previousId=c.id;previousStride=0;previousBeat=-1;previousMode='';}
+  const stride=Math.floor(c.travel/1.02);
+  if(stride>previousStride){cue(c,'step');previousStride=stride;}
+  const fold=smooth(c.ft/.72),near=c.reason==='near';
+  if(previousBeat!==c.beat&&c.mode!=='fold'){cue(c,'tick');previousBeat=c.beat;}
+  if(previousMode!==c.mode){
+   if(c.mode==='walk')cue(c,'open');
+   if(c.mode==='fold'){cue(c,near?'alarm':'close');if(near&&S.jump)cue(c,'lean');}
+   previousMode=c.mode;
+  }
+  if(c.mode==='walk'&&c.seen&&firstTip&&msgT<=0){say(inXR?'Hold your torch on the clock · X':'Hold your torch on the clock · F',2.4);firstTip=false;}
+  const drama=S.jump&&!reduced.matches;
+  const scale=reduced.matches?1:Math.max(.01,smooth((c.age-1.12)/1.32)*(1-fold));
+  const tilt=reduced.matches?0:.08*Math.sin(c.age*.85)+.56*c.lean+(near&&drama?1.27*smooth(c.ft/.3):0);
+  const swing=reduced.matches?0:Math.sin(c.age*3.85)*.48;
+  const root=trs(c.x,0,c.z,c.yaw);
+  const rz=a=>new Float32Array([Math.cos(a),Math.sin(a),0,0,-Math.sin(a),Math.cos(a),0,0,0,0,1,0,0,0,0,1]);
+  const size=(u,v,w)=>new Float32Array([u,0,0,0,0,v,0,0,0,0,w,0,0,0,0,1]);
+  const body=mul(root,size(scale,scale,scale));
+  const head=mul(mul(root,trs(.11*c.lean,2.13-.16*c.lean,.04+.18*c.lean)),rz(tilt));
+  const dial=(reduced.matches?1:smooth((c.age-1.15)/.32))*(1-fold);
+  const face=mul(head,size(dial,dial,dial));
+  const spin=reduced.matches?0:Math.floor(c.age*1.7)*.524+c.beam*6.28+fold*2.1;
+  transforms=[body,face,mul(face,rz(spin)),mul(mul(body,trs(0,1.52,.145)),rz(swing))];
+  for(const side of [-1,1]){
+   const shoulder=mul(body,trs(.237*side,1.8,0));
+   const bend=reduced.matches?0:.11+.19*Math.sin(c.age*1.22+side)+c.lean*.27+(near&&drama?1.1*smooth(c.ft/.26):0);
+   transforms.push(mul(mul(shoulder,rz(side*bend)),rotX(-.19-.35*c.lean)));
+  }
+  light[0]=c.x;light[1]=c.z;light[2]=c.beam;
+  light[3]=smooth(c.age/1.5)*(1-fold)*(reduced.matches?.25:1);
+ }
+ const prior=update;
+ update=function(dt,t,axes,yaw){
+  heading=inXR&&Number.isFinite(yaw)?yaw:P.yaw;
+  const r=prior(dt,t,axes,yaw);
+  if(level!==L)reset();
+  if(!permitted()||P.down||P.dying>0){if(clock)end();return r;}
+  if(!playing||xrMenu||document.hidden||!Number.isFinite(dt)||dt<=0)return r;
+  dt=Math.min(.05,dt);const [x,z]=headWorld();
+  if(net.guest){
+   if(clock&&remote){
+    remoteAge+=dt;if(remoteAge>2){end();return r;}
+    const a=clock.x,b=clock.z,f=1-Math.exp(-dt*20);Object.assign(clock,remote);
+    clock.x=a+(remote.x-a)*f;clock.z=b+(remote.z-b)*f;
+   }
+  }else advance(dt,x,z);
+  if(clock)pose(clock);
+  return r;
+ };
+ window.ootDrawKeeper=draw=>{
+  if(!clock||L!==level||!models||!transforms.length||encounter.showing||clock.age<1.15||clock.ft>.715||!permitted())return;
+  for(let i=0;i<models.length;i++){if(i!==1&&i!==2&&clock.age<1.42)continue;draw(models[i],transforms[i]);}
+ };
+ window.ootClockState=()=>clock?{...clock}:null;
+ const notes=document.querySelector('.oot-entity-guide');
+ if(notes){const entry=document.createElement('p');entry.textContent='The Hourkeeper · It moves when nobody watches. Hold your torch on its dial until the hands wind back. If the bell rings, leave the area. Something else heard it too.';notes.append(entry);}
+})();
+</script>
+
 </body>
 </html>
