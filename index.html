@@ -165,6 +165,7 @@ const TS=512,T={wall:0,carpet:1,ceil:2,lamp:3,concrete:4,metal:5,door:6,office:7
 const LAYERS=54;
 Object.assign(T,{poolTile:51,poolWater:52,skirting:53});
 function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let worldTextureArray=null;
 function makeTex(){
  const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d',{willReadFrequently:true});const R=rng(7);
  // All base materials are painted once into the existing 512px texture array.
@@ -219,7 +220,9 @@ function makeTex(){
  if(layer===1||layer===8||layer===50)h=.45+(lum-.5)*.45+.07*Math.sin(x*Math.PI/2)*Math.cos(y*Math.PI/2);
  a[i+3]=Math.round(255*Math.max(.05,Math.min(.95,h)));}
  g.putImageData(im,0,0);};
- const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);
+ const tex=gl.createTexture();
+ if(!tex)throw new Error("Unable to create world textures");
+ worldTextureArray=tex;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);
  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,9,gl.RGBA8,TS,TS,LAYERS);
  draw.forEach((f,i)=>{g.clearRect(0,0,TS,TS);f();if(i<9&&i!==3)packRelief(i);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,TS,TS,1,gl.RGBA,gl.UNSIGNED_BYTE,c);});
  // Original materials for the new entity meshes: woven charcoal, ash-grey, moth wing, low-key glow.
@@ -1042,7 +1045,7 @@ let xrSession=null,xrRef=null,xrFirstFrame=false,xrWatchdog=0,xrFailing=false,xr
 function xrReport(text){const el=$('xrLaunchStatus');el.hidden=false;el.textContent=text;$('vrnote').textContent=text;}
 function xrFail(session,error){if(session!==xrSession||xrFailing)return;xrFailing=true;clearTimeout(xrWatchdog);const message='VR rendering failed: '+(error?.message||error);console.error(message,error);xrReport(message);session.end().catch(()=>{inXR=false;xrSession=null;xrRef=null;setMenu(true);startFlat();});}
 function xrSafeFrame(ms,frame){if(frame.session!==xrSession||xrFailing)return;try{if(graphicsLost||gl.isContextLost())throw new Error('Graphics context lost');frame.session.requestAnimationFrame(xrSafeFrame);if(xrCoreOnly)xrCoreFrame(ms,frame);else xrFrame(ms,frame);}catch(error){if(!xrCoreOnly&&!gl.isContextLost()){xrCoreOnly=true;console.warn('Switching to basic VR renderer',error);xrReport('VR compatibility renderer active: '+error.message);try{xrCoreFrame(ms,frame);}catch(e){xrFail(frame.session,e);}}else xrFail(frame.session,error);}}
-function xrCoreFrame(ms,frame){const layer=frame.session.renderState.baseLayer,pose=xrRef&&frame.getViewerPose(xrRef);if(!layer||!pose)return;const p=pose.transform.position;headLocal=[p.x,p.y,p.z];if(recentre){const m=pose.transform.matrix;P.yaw-=Math.atan2(m[8],m[10]);const c=Math.cos(P.yaw),s=Math.sin(P.yaw);P.x-=c*p.x+s*p.z;P.z-=-s*p.x+c*p.z;recentre=false;}const dt=frameDt(ms),t=ms/1000;update(dt,t,readXR(frame.session),P.yaw);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);gl.clearColor(.22,.18,.10,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const inv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z));for(const v of pose.views){const vp=layer.getViewport(v);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);gl.useProgram(world.p);gl.uniform1i(world.u.suitSkin,0);gl.uniform1f(world.u.red,0);xrCoreRender(v.projectionMatrix,mul(v.transform.inverse.matrix,inv),t,[P.x,p.y,P.z],[-Math.sin(P.yaw),0,-Math.cos(P.yaw)]);}if(!xrFirstFrame){const err=gl.getError();if(err!==gl.NO_ERROR)throw new Error("Compatibility renderer WebGL error 0x"+err.toString(16));xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport("VR compatibility renderer running.");}}
+function xrCoreFrame(ms,frame){const layer=frame.session.renderState.baseLayer,pose=xrRef&&frame.getViewerPose(xrRef);if(!layer||!pose)return;const p=pose.transform.position;headLocal=[p.x,p.y,p.z];if(recentre){const m=pose.transform.matrix;P.yaw-=Math.atan2(m[8],m[10]);const c=Math.cos(P.yaw),s=Math.sin(P.yaw);P.x-=c*p.x+s*p.z;P.z-=-s*p.x+c*p.z;recentre=false;}const dt=frameDt(ms),t=ms/1000;update(dt,t,readXR(frame.session),P.yaw);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D_ARRAY,worldTextureArray);gl.clearColor(.22,.18,.10,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const inv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z));for(const v of pose.views){const vp=layer.getViewport(v);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);gl.useProgram(world.p);gl.uniform1i(world.u.suitSkin,0);gl.uniform1f(world.u.red,0);xrCoreRender(v.projectionMatrix,mul(v.transform.inverse.matrix,inv),t,[P.x,p.y,P.z],[-Math.sin(P.yaw),0,-Math.cos(P.yaw)]);}if(!xrFirstFrame){const err=gl.getError();if(err!==gl.NO_ERROR)throw new Error("Compatibility renderer WebGL error 0x"+err.toString(16));xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport("VR compatibility renderer running.");}}
 
 async function enterVR(){
  const status=document.getElementById('xrLaunchStatus');
