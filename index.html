@@ -1490,7 +1490,8 @@ const done=finish;let last;
 finish=k=>{const id=L.id;done(k);if(k==='win'||inXR)return;last=id;playing=false;document.exitPointerLock?.();const d=$('dead');d.querySelector('h1').textContent=k==='time'?'OUT OF TIME':'IT CAUGHT YOU';d.className=k==='caught'?'jump v'+(Math.random()*3|0):'';d.hidden=false;$('retry').hidden=net.conns.length>0;if(k==='caught'){burst(6000,1,.7);tone(740,.5,.6);tone(790,.5,.6);}};
 $('retry').onclick=()=>{$('dead').hidden=true;loadLevel(last);$('go').onclick();};
 $('tomenu').onclick=()=>{$('dead').hidden=true;setMenu(true);};
-setTimeout(()=>$('load').remove(),600);})();
+/* The primary startup script already removes #load. It may be gone by now. */
+const startupLoader=$('load');if(startupLoader)startupLoader.remove();})();
 </script>
 <script>
 "use strict";
