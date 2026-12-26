@@ -113,7 +113,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l&&getComputedStyle(l
 <div id="menu"><div class="box">
 <h1>OUT OF<br>TIME</h1>
 <p>Explore strange places, solve the route out, and survive what follows you. Every escape unlocks more of the story.</p>
-<div class="row"><button id="go">PLAY</button><button id="vr">ENTER VR</button><button id="hubbtn">RETURN TO HUB</button></div>
+<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
 <label>Name <input id="pname" maxlength="12" size="10"></label><label>Suit <select id="suit"><option value="8">Blue</option><option value="11">Red</option><option value="12">Green</option></select></label><label>Graphics <select id="gfx"><option value="0.82">Quest Balanced (recommended)</option><option value="1">High — sharper detail</option><option value="1.2">Ultra — desktop PC</option><option value="0.7">Performance — lighter GPU load</option></select></label><label>Lobby map <select id="map"><option value="l0">Yellow</option><option value="l1">Tunnels</option><option value="l2">Offices</option></select></label><div class="row"><button id="readyb">READY</button><button id="micb">MIC ON</button></div><p id="roster"></p><div class="row"><button id="hostb">HOST ROOM</button><input id="code" size="6" placeholder="CODE" aria-label="Room code"><button id="joinb">JOIN</button></div><p id="net">Join a room before entering VR.</p><p id="vrnote"></p>
 <label>Walk speed <input type="range" id="walk" min="1.5" max="4" step="0.1"></label>
 <label>Sprint speed <input type="range" id="run" min="3" max="7" step="0.1"></label>
@@ -1037,36 +1037,49 @@ function flatFrame(ms){flatRAF=0;if(inXR||graphicsLost)return;startFlat();const 
 }
 
 /* ---------- VR ---------- */
-let xrSession=null,xrRef=null;
+let xrSession=null,xrRef=null,xrFirstFrame=false,xrWatchdog=0,xrFailing=false;
+function xrReport(text){const el=$('xrLaunchStatus');el.hidden=false;el.textContent=text;$('vrnote').textContent=text;}
+function xrFail(session,error){if(session!==xrSession||xrFailing)return;xrFailing=true;clearTimeout(xrWatchdog);const message='VR rendering failed: '+(error?.message||error);console.error(message,error);xrReport(message);session.end().catch(()=>{inXR=false;xrSession=null;xrRef=null;setMenu(true);startFlat();});}
+function xrSafeFrame(ms,frame){if(frame.session!==xrSession||xrFailing)return;try{xrFrame(ms,frame);}catch(error){xrFail(frame.session,error);}}
+
 async function enterVR(){
- if(vrEntering||inXR)return;
- if(!gl||graphicsLost){$('vrnote').textContent='Graphics are unavailable. Reload the page, then try again.';return;}
- if(!window.isSecureContext){$('vrnote').textContent='Immersive VR requires HTTPS. Open your hosted game in Meta Quest Browser.';return;}
- if(!navigator.xr||typeof XRWebGLLayer==='undefined'){$('vrnote').textContent='This browser does not offer immersive WebXR. Open in Meta Quest Browser, or select PLAY for screen mode.';return;}
- vrEntering=true;const button=$('vr'),label=button.textContent;button.disabled=true;button.textContent='STARTING VR…';let session=null;
+ const status=document.getElementById('xrLaunchStatus');
+ const report=text=>{status.hidden=false;status.textContent=text;$('vrnote').textContent=text;};
+ if(vrEntering||inXR){report(inXR?'VR is already running.':'Waiting for headset permission…');return;}
+ if(!gl||graphicsLost){report('Graphics are unavailable. Reload the page, then try again.');return;}
+ if(!window.isSecureContext){report('Immersive VR requires HTTPS. Open your hosted game in Meta Quest Browser.');return;}
+ if(!navigator.xr||typeof XRWebGLLayer==='undefined'){report('This browser does not offer immersive WebXR. Open in Meta Quest Browser, or select PLAY for screen mode.');return;}
+ vrEntering=true;const button=$('vr'),label=button.textContent;button.disabled=true;button.textContent='STARTING VR…';let session=null,stage="requestSession";
  try{
-  initAudio();
+  report('Requesting headset permission…');
   // Keep this request directly in the button gesture; no preceding awaited capability check.
   session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
-  await gl.makeXRCompatible();
+  stage="graphics compatibility";report("Preparing VR graphics…");
+  if(typeof gl.makeXRCompatible==='function')await gl.makeXRCompatible();
+  stage="VR framebuffer";
   const q=graphicsChoice(),scale=isQuest?(q>=1?.92:q>=.8?.84:.73):Math.max(.70,Math.min(1,q));
   const layer=new XRWebGLLayer(session,gl,{framebufferScaleFactor:scale,antialias:!isQuest&&q===1,depth:true,stencil:true,alpha:false});
   session.updateRenderState({baseLayer:layer,depthNear:.06,depthFar:90});
+  stage="tracking reference space";
   try{xrRef=await session.requestReferenceSpace('local-floor');}catch(err){const local=await session.requestReferenceSpace('local');xrRef=local.getOffsetReferenceSpace(new XRRigidTransform({y:-1.6}));}
-  xrSession=session;inXR=true;playing=true;xrMenu=false;recentre=true;seatCalibrate=true;seatOffset=0;clearControls();resetXRPerf();
+  stage="game setup";
+  xrSession=session;xrFirstFrame=false;xrFailing=false;inXR=true;playing=true;xrMenu=false;recentre=true;seatCalibrate=true;seatOffset=0;clearControls();resetXRPerf();
   stopFlat();$('menu').hidden=true;last=performance.now();
   session.addEventListener('inputsourceschange',()=>{xrPrev={};xrSprint=false;});
   session.addEventListener('visibilitychange',()=>{if(session.visibilityState!=='visible'){clearControls();xrMenu=true;xrPerf.prev=null;xrPerf.windowAt=0;xrPerf.frames=xrPerf.ms=xrPerf.slow=0;}});
-  session.addEventListener('end',()=>{const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
+  session.addEventListener('end',()=>{clearTimeout(xrWatchdog);const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
   if(typeof session.updateTargetFrameRate==='function'&&session.supportedFrameRates?.includes(72)){try{session.updateTargetFrameRate(72).catch(()=>{});}catch(e){}}
-  $('vrnote').textContent='VR started. Press Y to open the headset menu.';
-  session.requestAnimationFrame(xrFrame);
+  report('Waiting for the first VR frame…');
+  xrWatchdog=setTimeout(()=>{if(!xrFirstFrame&&session===xrSession)xrFail(session,new Error('No rendered headset frame after 15 seconds. Check tracking and headset permissions.'));},15000);
+  try{initAudio();}catch(audioError){console.warn('VR audio unavailable',audioError);}
+  session.requestAnimationFrame(xrSafeFrame);
  }catch(e){
   if(session){try{await session.end();}catch(err){}if(xrSession===session){inXR=false;xrSession=null;xrRef=null;seatOffset=0;setMenu(true);startFlat();}}
-  $('vrnote').textContent='VR could not start: '+(e?.message||'Unknown error')+'. Try reopening the HTTPS page in Quest Browser, or use PLAY.';
+  report('VR failed at '+stage+': '+(e?.name||'Error')+' — '+(e?.message||'Unknown error')+'. Reopen the HTTPS page in Quest Browser and retry.');
+  console.error('VR launch failed',stage,e);
  }finally{vrEntering=false;button.disabled=false;button.textContent=label;}
 }
-function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||graphicsLost)return;session.requestAnimationFrame(xrFrame);const dt=frameDt(ms),t=ms/1000;
+function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||graphicsLost)return;session.requestAnimationFrame(xrSafeFrame);const dt=frameDt(ms),t=ms/1000;
  const layer=session.renderState.baseLayer;if(!layer||!xrRef||session.visibilityState==='hidden')return;
  const pose=frame.getViewerPose(xrRef);if(!pose)return;xrSample(ms,session,pose,layer);const p=pose.transform.position,o=pose.transform.orientation;
  headLocal=[p.x,p.y,p.z];
@@ -1077,13 +1090,14 @@ function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||g
  moveBy(0,0); /* keeps a physically walking player out of walls */
  encounter.tick(dt,P.yaw+localYaw,Math.asin(Math.max(-1,Math.min(1,-hm[9]))));
  update(dt,t,readXR(session),P.yaw+localYaw);window.updateSuitPose?.(dt,frame,P.yaw+localYaw,hm,resetSuit);listen(P.yaw+localYaw);drawPanel();
- gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.depthRange(0,1);gl.depthFunc(gl.LESS);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
  const rigInv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z));
  const rig=mul(trs(P.x,xrRigY(),P.z),trs(0,0,0,P.yaw));
  const head=mul(rig,hm),torchPos=[head[12],head[13]-.15,head[14]],torchDir=[-head[8],-head[9],-head[10]];
  const panelModel=mul(head,new Float32Array([.42,0,0,0,0,.315,0,0,0,0,1,0,0,xrMenu?0:-.12,-1.1,1]));
- for(const view of pose.views){const vp=layer.getViewport(view);gl.viewport(vp.x,vp.y,vp.width,vp.height);
-  const V=mul(view.transform.inverse.matrix,rigInv);render(view.projectionMatrix,V,t,torchPos,torchDir);encounter.draw(view.projectionMatrix,V);if(xrMenu||!encounter.caught)renderPanel(view.projectionMatrix,V,panelModel);}
+ for(const view of pose.views){const vp=layer.getViewport(view);if(!vp||!vp.width||!vp.height)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);
+  const V=mul(view.transform.inverse.matrix,rigInv);render(view.projectionMatrix,V,t,torchPos,torchDir);encounter.draw(view.projectionMatrix,V);if(xrMenu||!encounter.caught)renderPanel(view.projectionMatrix,V,panelModel);
+  if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport("VR frame rendered. Press Y for menu.");}}
 }
 
 /* ---------- menu ---------- */
@@ -2693,7 +2707,7 @@ function clip(proj,V){const n=[-V[0],-V[1],-V[2]],p=[V[0]*X+V[12],V[1]*X+V[13],V
  const k=2/(C[0]*q[0]+C[1]*q[1]+C[2]*q[2]+C[3]*q[3]);P2[2]=C[0]*k;P2[6]=C[1]*k;P2[10]=C[2]*k+1;P2[14]=C[3]*k;return P2;}
 let mirrorYaw=[0,-1],stencil,depthFn;
 const draw=render;render=(proj,view,t,tp,td)=>{draw(proj,view,t,tp,td);
- if(L.id!=='hub'||!(stencil??=gl.getParameter(gl.STENCIL_BITS)))return;
+ if(inXR||L.id!=='hub'||!(stencil??=gl.getParameter(gl.STENCIL_BITS)))return;
  const[x,z]=headWorld();if(x>X-.05||Math.hypot(x-X,z-(Z0+Z1)/2)>(inXR?4.5:resQ<.9?6:10))return;
  mirrorYaw=[-view[2],-view[10]];
  gl.useProgram(world.p);gl.uniformMatrix4fv(world.u.P,false,proj);gl.uniformMatrix4fv(world.u.V,false,view);
