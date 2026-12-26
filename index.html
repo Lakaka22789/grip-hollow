@@ -903,6 +903,7 @@ function render(proj,view,t,torchPos,torchDir){const d=L.def,u=world.u;gl.usePro
   const M=propMatrix,angle=(it.yaw||0)+(frames?0:sway),c=Math.cos(angle),sn=Math.sin(angle);
   M[0]=M[10]=c;M[2]=-sn;M[8]=sn;M[12]=it.x;M[13]=(it.y||0)+(frames?floatY:bob);M[14]=it.z;drawMesh(pose,M);if(it.lamp)drawMesh(it.lamp,M);}
 }
+const xrCoreRender=render;
 function renderPanel(proj,view,model){gl.useProgram(panelProg.p);gl.uniformMatrix4fv(panelProg.u.P,false,proj);gl.uniformMatrix4fv(panelProg.u.V,false,view);gl.uniformMatrix4fv(panelProg.u.M,false,model);
  gl.bindTexture(gl.TEXTURE_2D,hudPanel.tex);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
  gl.bindVertexArray(quadVAO);gl.drawArrays(gl.TRIANGLES,0,6);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);}
@@ -1037,10 +1038,11 @@ function flatFrame(ms){flatRAF=0;if(inXR||graphicsLost)return;startFlat();const 
 }
 
 /* ---------- VR ---------- */
-let xrSession=null,xrRef=null,xrFirstFrame=false,xrWatchdog=0,xrFailing=false;
+let xrSession=null,xrRef=null,xrFirstFrame=false,xrWatchdog=0,xrFailing=false,xrCoreOnly=false;
 function xrReport(text){const el=$('xrLaunchStatus');el.hidden=false;el.textContent=text;$('vrnote').textContent=text;}
 function xrFail(session,error){if(session!==xrSession||xrFailing)return;xrFailing=true;clearTimeout(xrWatchdog);const message='VR rendering failed: '+(error?.message||error);console.error(message,error);xrReport(message);session.end().catch(()=>{inXR=false;xrSession=null;xrRef=null;setMenu(true);startFlat();});}
-function xrSafeFrame(ms,frame){if(frame.session!==xrSession||xrFailing)return;try{xrFrame(ms,frame);}catch(error){xrFail(frame.session,error);}}
+function xrSafeFrame(ms,frame){if(frame.session!==xrSession||xrFailing)return;try{if(graphicsLost||gl.isContextLost())throw new Error('Graphics context lost');frame.session.requestAnimationFrame(xrSafeFrame);if(xrCoreOnly)xrCoreFrame(ms,frame);else xrFrame(ms,frame);}catch(error){if(!xrCoreOnly&&!gl.isContextLost()){xrCoreOnly=true;console.warn('Switching to basic VR renderer',error);xrReport('VR compatibility renderer active: '+error.message);try{xrCoreFrame(ms,frame);}catch(e){xrFail(frame.session,e);}}else xrFail(frame.session,error);}}
+function xrCoreFrame(ms,frame){const layer=frame.session.renderState.baseLayer,pose=xrRef&&frame.getViewerPose(xrRef);if(!layer||!pose)return;const p=pose.transform.position;headLocal=[p.x,p.y,p.z];if(recentre){const m=pose.transform.matrix;P.yaw-=Math.atan2(m[8],m[10]);const c=Math.cos(P.yaw),s=Math.sin(P.yaw);P.x-=c*p.x+s*p.z;P.z-=-s*p.x+c*p.z;recentre=false;}const dt=frameDt(ms),t=ms/1000;update(dt,t,readXR(frame.session),P.yaw);gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.clearColor(.22,.18,.10,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const inv=mul(trs(0,0,0,-P.yaw),trs(-P.x,-xrRigY(),-P.z));for(const v of pose.views){const vp=layer.getViewport(v);if(!vp)continue;gl.viewport(vp.x,vp.y,vp.width,vp.height);xrCoreRender(v.projectionMatrix,mul(v.transform.inverse.matrix,inv),t,[P.x,p.y,P.z],[-Math.sin(P.yaw),0,-Math.cos(P.yaw)]);}if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);}}
 
 async function enterVR(){
  const status=document.getElementById('xrLaunchStatus');
@@ -1053,7 +1055,7 @@ async function enterVR(){
  try{
   report('Requesting headset permission…');
   // Keep this request directly in the button gesture; no preceding awaited capability check.
-  session=await navigator.xr.requestSession('immersive-vr');
+  session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
   stage="graphics compatibility";report("Preparing VR graphics…");
   if(typeof gl.makeXRCompatible==='function'&&!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible();
   stage="VR framebuffer";
@@ -1063,7 +1065,7 @@ async function enterVR(){
   stage="tracking reference space";
   try{xrRef=await session.requestReferenceSpace('local-floor');}catch(err){const local=await session.requestReferenceSpace('local');xrRef=local.getOffsetReferenceSpace(new XRRigidTransform({y:-1.6}));}
   stage="game setup";
-  xrSession=session;xrFirstFrame=false;xrFailing=false;inXR=true;playing=true;xrMenu=false;recentre=true;seatCalibrate=true;seatOffset=0;clearControls();resetXRPerf();
+  xrSession=session;xrFirstFrame=false;xrFailing=false;xrCoreOnly=false;for(let i=0;i<16&&gl.getError()!==gl.NO_ERROR;i++){};inXR=true;playing=true;xrMenu=false;recentre=true;seatCalibrate=true;seatOffset=0;clearControls();resetXRPerf();
   stopFlat();$('menu').hidden=true;last=performance.now();
   session.addEventListener('inputsourceschange',()=>{xrPrev={};xrSprint=false;});
   session.addEventListener('visibilitychange',()=>{if(session.visibilityState!=='visible'){clearControls();xrMenu=true;xrPerf.prev=null;xrPerf.windowAt=0;xrPerf.frames=xrPerf.ms=xrPerf.slow=0;}});
@@ -1079,7 +1081,7 @@ async function enterVR(){
   console.error('VR launch failed',stage,e);
  }finally{vrEntering=false;button.disabled=false;button.textContent=label;}
 }
-function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||graphicsLost)return;session.requestAnimationFrame(xrSafeFrame);const dt=frameDt(ms),t=ms/1000;
+function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||graphicsLost)return;const dt=frameDt(ms),t=ms/1000;
  const layer=session.renderState.baseLayer;if(!layer||!xrRef||session.visibilityState==='hidden')return;
  const pose=frame.getViewerPose(xrRef);if(!pose)return;xrSample(ms,session,pose,layer);const p=pose.transform.position,o=pose.transform.orientation;
  headLocal=[p.x,p.y,p.z];
@@ -1541,9 +1543,9 @@ function capture(t,tp,td){const c=L.cams[L.cam%L.cams.length],prev=gl.getParamet
 render=(proj,view,t,tp,td)=>{if(!redU){redU=gl.getUniformLocation(world.p,'red');tcU=gl.getUniformLocation(world.p,'tc');}
  const i=+$('torchc').value||0;gl.useProgram(world.p);gl.uniform3fv(tcU,[[1,1,1],[1,.25,.2],[.6,.4,1]][rank()>=[1,2,4][i]?i:0]);gl.uniform1f(redU,P.dying>0?0:P.down?.22:0);
  const mons=(L.monitorList??=L.items.filter(i=>i.type==='monitor')),[hx,hz]=headWorld();
- if(mons.length&&!fbo)initCam();if(playing&&!xrMenu&&!encounter.showing&&!P.dying&&L.cams?.length&&t-capT>(inXR?.45:.25)&&mons.some(m=>Math.hypot(m.x-hx,m.z-hz)<(inXR?6:9))){capT=t;capture(t,tp,td);}
+ if(!inXR&&mons.length&&!fbo)initCam();if(!inXR&&playing&&!xrMenu&&!encounter.showing&&!P.dying&&L.cams?.length&&t-capT>(inXR?.45:.25)&&mons.some(m=>Math.hypot(m.x-hx,m.z-hz)<(inXR?6:9))){capT=t;capture(t,tp,td);}
  rend5(proj,view,t,tp,td);
- if(!mons.length)return;gl.useProgram(panelProg.p);gl.uniformMatrix4fv(panelProg.u.P,false,proj);gl.uniformMatrix4fv(panelProg.u.V,false,view);gl.bindTexture(gl.TEXTURE_2D,camT);gl.bindVertexArray(quadVAO);
+ if(inXR||!mons.length)return;gl.useProgram(panelProg.p);gl.uniformMatrix4fv(panelProg.u.P,false,proj);gl.uniformMatrix4fv(panelProg.u.V,false,view);gl.bindTexture(gl.TEXTURE_2D,camT);gl.bindVertexArray(quadVAO);
  for(const m of mons){gl.uniformMatrix4fv(panelProg.u.M,false,mul(trs(m.x,1.45,m.z,Math.atan2(hx-m.x,hz-m.z)),SC));gl.drawArrays(gl.TRIANGLES,0,6);}};
 const load5=loadLevel;loadLevel=(id,seed)=>{const old=L;load5(id,seed);if(L===old)return;P.dying=0;encounter.reset();carry=null;L.cam=0;L.cams=[];if(id==='hub')return;
  const R=rng(L.seed+99),all=spawnCells(),free=all.slice(10).filter(c=>{const[x,z]=center(...c);return at(...c)==='.'&&!L.items.some(i=>i.type!=='mon'&&Math.hypot(i.x-x,i.z-z)<2);});
