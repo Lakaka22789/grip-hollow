@@ -1047,13 +1047,13 @@ async function enterVR(){
  const report=text=>{status.hidden=false;status.textContent=text;$('vrnote').textContent=text;};
  if(vrEntering||inXR){report(inXR?'VR is already running.':'Waiting for headset permission…');return;}
  if(!gl||graphicsLost){report('Graphics are unavailable. Reload the page, then try again.');return;}
- if(!window.isSecureContext){report('Immersive VR requires HTTPS. Open your hosted game in Meta Quest Browser.');return;}
+ if(!window.isSecureContext||location.protocol==='content:'||location.protocol==='file:'){report('Immersive VR requires HTTPS. Open your hosted game in Meta Quest Browser.');return;}
  if(!navigator.xr||typeof XRWebGLLayer==='undefined'){report('This browser does not offer immersive WebXR. Open in Meta Quest Browser, or select PLAY for screen mode.');return;}
  vrEntering=true;const button=$('vr'),label=button.textContent;button.disabled=true;button.textContent='STARTING VR…';let session=null,stage="requestSession";
  try{
   report('Requesting headset permission…');
   // Keep this request directly in the button gesture; no preceding awaited capability check.
-  session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+  session=await navigator.xr.requestSession('immersive-vr');
   stage="graphics compatibility";report("Preparing VR graphics…");
   if(typeof gl.makeXRCompatible==='function')await gl.makeXRCompatible();
   stage="VR framebuffer";
@@ -1075,7 +1075,7 @@ async function enterVR(){
   session.requestAnimationFrame(xrSafeFrame);
  }catch(e){
   if(session){try{await session.end();}catch(err){}if(xrSession===session){inXR=false;xrSession=null;xrRef=null;seatOffset=0;setMenu(true);startFlat();}}
-  report('VR failed at '+stage+': '+(e?.name||'Error')+' — '+(e?.message||'Unknown error')+'. Reopen the HTTPS page in Quest Browser and retry.');
+  report((stage==='requestSession'&&e?.name==='NotSupportedError'?'Headset rejected basic immersive VR. Close other VR tabs, restart Quest Browser and check headset tracking. ': '')+'VR failed at '+stage+': '+(e?.name||'Error')+' — '+(e?.message||'Unknown error')+'. Reopen the HTTPS page in Quest Browser and retry.');
   console.error('VR launch failed',stage,e);
  }finally{vrEntering=false;button.disabled=false;button.textContent=label;}
 }
@@ -1106,7 +1106,7 @@ $('go').onclick=()=>{initAudio();if(matchMedia('(pointer:coarse)').matches)docum
 $('hubbtn').onclick=()=>{loadLevel('hub');$('go').onclick();};
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing&&!inXR&&!window.tabletOpen&&!matchMedia('(pointer:coarse)').matches)setMenu(true);});
 $('vr').onclick=enterVR;
-if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)$('vrnote').textContent='No VR headset detected. You can play on screen.';}).catch(()=>{$('vrnote').textContent='VR is blocked in this view. You can still play on screen.';});
+if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok)$('vrnote').textContent='Browser reports immersive VR unavailable. Open the HTTPS site in Quest Browser, close other VR tabs and restart the browser.';}).catch(()=>{$('vrnote').textContent='VR is blocked in this view. You can still play on screen.';});
 else{$('vrnote').textContent='No VR in this browser. You can play on screen.';}
 
 /* ---------- start ---------- */
