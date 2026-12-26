@@ -69,6 +69,34 @@ body:has(#menu[hidden]) #crosshair{opacity:.7}
 
 </head>
 <body>
+<!-- Quest recovery: release stale service-worker control once, then retry fresh. -->
+<script>
+(()=>{
+  try {
+    if ('serviceWorker' in navigator && !sessionStorage.getItem('oot_sw_recovery')) {
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        const here = new URL('.', location.href).href;
+        const relevant = regs.filter(r => location.href.startsWith(r.scope) || r.scope.startsWith(here));
+        if (relevant.length) {
+          sessionStorage.setItem('oot_sw_recovery','1');
+          return Promise.all(relevant.map(r => r.unregister())).then(() => location.reload());
+        }
+      }).catch(()=>{});
+    }
+  } catch(e) {}
+})();
+</script>
+<div id="oot-startup-error" style="display:none;position:fixed;z-index:100000;inset:12px;overflow:auto;background:#100e08;color:#fff1bd;border:2px solid #c9a94b;border-radius:10px;padding:16px;font:14px/1.5 monospace;white-space:pre-wrap">
+<h2 style="margin-top:0">OUT OF TIME — STARTUP ERROR</h2><div id="oot-startup-error-text"></div>
+<p>Take a screenshot of this message and send it to the developer.</p>
+</div>
+<script>
+(()=>{const show=(msg)=>{const p=document.getElementById('oot-startup-error'),t=document.getElementById('oot-startup-error-text');if(p&&t){p.style.display='block';t.textContent=String(msg).slice(0,1800);}};
+addEventListener('error',e=>show((e.message||'Script error')+'\n'+(e.filename||'')+':'+(e.lineno||'')));
+addEventListener('unhandledrejection',e=>show('Promise rejection: '+(e.reason&&e.reason.stack||e.reason||'unknown')));
+setTimeout(()=>{const l=document.getElementById('load');if(l&&getComputedStyle(l).display!=='none')show('The game did not finish startup within 25 seconds. The last JavaScript error, if any, should appear above.');},25000);
+})();
+</script>
 <div id="load" style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0e0c04;color:#f3e9b0;font:bold 28px monospace">OUT OF TIME<br>Loading…</div>
 <canvas id="gl"></canvas>
 <div id="hud"></div>
@@ -2766,7 +2794,7 @@ MENU.push({n:'Go to Shop',a:go(36,19.5)},{n:'Go to Arcade',a:go(39,8.8)},{n:'Go 
 </script>
 <script>
 /* installed app: save for offline play and go straight into VR */
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* Quest diagnostic build: service-worker registration disabled while startup/cache issue is isolated. */
 if(matchMedia('(display-mode: standalone)').matches&&navigator.xr)addEventListener('load',()=>navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(ok)enterVR();}));
 </script>
 <script>
@@ -5601,5 +5629,80 @@ const btn=document.createElement('button');btn.type='button';btn.textContent='TE
 window.OUT_OF_TIME_HORROR={triggerArmGrab:trigger,setAtmosphere:on=>{enabled=!!on;if(!enabled)vignette.style.opacity='0'},get enabled(){return enabled}};
 })();
 </script>
+
+<!-- OUT OF TIME: Quest release diagnostics and stability guard -->
+<style id="oot-release-stability-css">
+#oot-stability{position:fixed;z-index:100005;right:12px;top:12px;width:min(330px,calc(100vw - 24px));max-height:70vh;overflow:auto;
+display:none;padding:12px;border:1px solid #9b8847;border-radius:9px;background:rgba(8,9,7,.94);color:#f4e9bb;
+font:12px/1.5 system-ui,sans-serif;box-shadow:0 8px 30px #000b;backdrop-filter:blur(5px)}
+#oot-stability.open{display:block}#oot-stability h2{font:700 15px system-ui;margin:0 0 8px;color:#f0d66a}
+#oot-stability .oot-stat{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #ffffff18;padding:4px 0}
+#oot-stability button{margin:8px 5px 0 0;padding:7px 9px;background:#292515;color:#fff0b0;border:1px solid #8d793c;border-radius:5px}
+#oot-stability .oot-good{color:#9be0a0}#oot-stability .oot-warn{color:#ffd17a}#oot-stability .oot-bad{color:#ff9999}
+#oot-stability small{display:block;color:#c5bd9b;margin-top:7px}
+</style>
+<section id="oot-stability" aria-label="Release diagnostics" aria-live="polite">
+<h2>OUT OF TIME • QUEST STABILITY</h2>
+<div class="oot-stat"><span>Frame rate</span><b id="oot-fps">Measuring…</b></div>
+<div class="oot-stat"><span>Connection</span><b id="oot-online">Checking…</b></div>
+<div class="oot-stat"><span>WebGL</span><b id="oot-webgl">Checking…</b></div>
+<div class="oot-stat"><span>Runtime errors</span><b id="oot-errors">0</b></div>
+<div class="oot-stat"><span>Page state</span><b id="oot-state">Active</b></div>
+<p id="oot-advice">Keep the headset cool and close unused browser tabs for the best performance.</p>
+<button id="oot-copy-report" type="button">COPY DIAGNOSTICS</button>
+<button id="oot-close-report" type="button">CLOSE</button>
+<small>Diagnostics only. This panel does not change gameplay, camera movement, multiplayer authority or saved progress. Press F9 to open or close.</small>
+</section>
+<script id="oot-release-stability-script">
+(()=>{
+'use strict';
+if(window.__ootStabilityGuard)return;window.__ootStabilityGuard=true;
+const $=id=>document.getElementById(id),panel=$('oot-stability'),fpsEl=$('oot-fps'),
+onlineEl=$('oot-online'),webglEl=$('oot-webgl'),errorsEl=$('oot-errors'),stateEl=$('oot-state'),adviceEl=$('oot-advice');
+if(!panel)return;
+const errors=[],started=Date.now();let frames=0,last=performance.now(),fps=0,webglLost=false;
+function addError(message){if(errors.length<20)errors.push(String(message).slice(0,240));errorsEl.textContent=String(errors.length);errorsEl.className=errors.length?'oot-warn':'oot-good';}
+addEventListener('error',e=>addError((e.message||'Script error')+' '+(e.filename||'')+':'+(e.lineno||'')));
+addEventListener('unhandledrejection',e=>addError('Promise: '+(e.reason&&e.reason.message||e.reason||'unknown rejection')));
+const canvas=document.querySelector('canvas#gl');
+if(canvas){
+ canvas.addEventListener('webglcontextlost',e=>{webglLost=true;webglEl.textContent='Context lost';webglEl.className='oot-bad';addError('WebGL context lost');},{passive:true});
+ canvas.addEventListener('webglcontextrestored',()=>{webglLost=false;webglEl.textContent='Restored';webglEl.className='oot-warn';});
+}
+function setStatus(el,text,kind){el.textContent=text;el.className='oot-'+kind;}
+function sample(now){
+ frames++;
+ if(now-last>=1000){
+  fps=Math.round(frames*1000/(now-last));frames=0;last=now;
+  setStatus(fpsEl,fps+' FPS',fps>=50?'good':fps>=35?'warn':'bad');
+  adviceEl.textContent=fps>=50?'Performance looks healthy. Keep monitoring during multiplayer and monster encounters.':
+   fps>=35?'Frame rate is dipping. Try the Balanced/Low graphics setting and close other Quest Browser tabs.':
+   'Low frame rate detected. Switch to Low graphics, reload the game if it persists, and retest with fewer browser tabs.';
+ }
+ requestAnimationFrame(sample);
+}
+document.addEventListener('visibilitychange',()=>{stateEl.textContent=document.hidden?'Backgrounded':'Active';});
+addEventListener('online',()=>setStatus(onlineEl,'Online','good'));
+addEventListener('offline',()=>setStatus(onlineEl,'Offline','bad'));
+setStatus(onlineEl,navigator.onLine?'Online':'Offline',navigator.onLine?'good':'bad');
+setStatus(webglEl,webglLost?'Context lost':canvas?'Canvas available':'Canvas missing',webglLost?'bad':canvas?'good':'bad');
+if(!canvas)addError('Main WebGL canvas #gl was not found');
+requestAnimationFrame(sample);
+function toggle(){panel.classList.toggle('open');}
+addEventListener('keydown',e=>{if(e.code==='F9'&&!e.repeat){e.preventDefault();toggle();}});
+$('oot-close-report').addEventListener('click',()=>panel.classList.remove('open'));
+$('oot-copy-report').addEventListener('click',async()=>{
+ const report=['OUT OF TIME QUEST DIAGNOSTICS','Runtime: '+Math.round((Date.now()-started)/1000)+'s','FPS: '+fps,
+ 'Connection: '+(navigator.onLine?'online':'offline'),'WebGL: '+(webglLost?'context lost':canvas?'canvas available':'missing'),
+ 'Visibility: '+(document.hidden?'backgrounded':'active'),'User agent: '+navigator.userAgent,
+ 'Errors:',...(errors.length?errors:['None recorded'])].join('\n');
+ try{await navigator.clipboard.writeText(report);$('oot-copy-report').textContent='COPIED';}
+ catch(e){$('oot-copy-report').textContent='CLIPBOARD UNAVAILABLE';}
+ setTimeout(()=>$('oot-copy-report').textContent='COPY DIAGNOSTICS',1800);
+});
+window.OUT_OF_TIME_DIAGNOSTICS={get fps(){return fps},get errors(){return errors.slice()},get webglLost(){return webglLost},open:()=>panel.classList.add('open')};
+})();
+</script>
+
 </body>
 </html>
