@@ -113,7 +113,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l&&getComputedStyle(l
 <div id="menu"><div class="box">
 <h1>OUT OF<br>TIME</h1>
 <p>Explore strange places, solve the route out, and survive what follows you. Every escape unlocks more of the story.</p>
-<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><small style="color:#c6b584;font-size:12px;align-self:center" id="vrVersion">VR 23</small><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
+<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><small style="color:#c6b584;font-size:12px;align-self:center" id="vrVersion">VR 25</small><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
 <label>Name <input id="pname" maxlength="12" size="10"></label><label>Suit <select id="suit"><option value="8">Blue</option><option value="11">Red</option><option value="12">Green</option></select></label><label>Graphics <select id="gfx"><option value="0.82">Quest Balanced (recommended)</option><option value="1">High — sharper detail</option><option value="1.2">Ultra — desktop PC</option><option value="0.7">Performance — lighter GPU load</option></select></label><label>Lobby map <select id="map"><option value="l0">Yellow</option><option value="l1">Tunnels</option><option value="l2">Offices</option></select></label><div class="row"><button id="readyb">READY</button><button id="micb">MIC ON</button></div><p id="roster"></p><div class="row"><button id="hostb">HOST ROOM</button><input id="code" size="6" placeholder="CODE" aria-label="Room code"><button id="joinb">JOIN</button></div><p id="net">Join a room before entering VR.</p><p id="vrnote"></p>
 <label>Walk speed <input type="range" id="walk" min="1.5" max="4" step="0.1"></label>
 <label>Sprint speed <input type="range" id="run" min="3" max="7" step="0.1"></label>
@@ -1270,7 +1270,7 @@ function xrCoreFrame(ms,frame){
   if(xrMenu||L.id!=='hub'||promptText||msgT>0)renderPanel(v.projectionMatrix,view,mul(head,new Float32Array([.47,0,0,0,0,.353,0,0,0,0,1,0,0,xrMenu?0:-.35,-1.1,1])));
   xrCheck(xrStage+' props');eyes++;
  }
- if(eyes===pose.views.length){xrProbe++;if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 23 · Basic graphics active. Press Y for menu.');}}
+ if(eyes===pose.views.length){xrProbe++;if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 25 · Basic graphics active. Press Y for menu.');}}
 }
 
 async function enterVR(){
@@ -1310,7 +1310,7 @@ async function enterVR(){
   stopFlat();$('menu').hidden=true;last=performance.now();
   session.addEventListener('inputsourceschange',()=>{xrPrev={};xrSprint=false;});
   session.addEventListener('visibilitychange',()=>{if(session.visibilityState==='visible'){xrProbe=0;}else{clearControls();xrMenu=true;xrPerf.prev=null;xrPerf.windowAt=0;xrPerf.frames=xrPerf.ms=xrPerf.slow=0;}});
-  session.addEventListener('end',()=>{if(xrSession!==session)return;clearTimeout(xrWatchdog);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(xrProjection){gl.deleteFramebuffer(xrProjection.framebuffer);xrProjection=null;}gl.bindVertexArray(null);if(!xrFailing)xrReport('VR 23 · Session ended. You can enter VR again.');const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;xrMenu=false;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
+  session.addEventListener('end',()=>{if(xrSession!==session)return;clearTimeout(xrWatchdog);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(xrProjection){gl.deleteFramebuffer(xrProjection.framebuffer);xrProjection=null;}gl.bindVertexArray(null);if(!xrFailing)xrReport('VR 25 · Session ended. You can enter VR again.');const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;xrMenu=false;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
   // Keep the headset default refresh rate during compatibility startup.
   report('Waiting for the first VR frame…');
   xrWatchdog=setTimeout(()=>{if(!xrFirstFrame&&session===xrSession)xrFail(session,new Error('No rendered headset frame after 15 seconds. Check tracking and headset permissions.'));},15000);
@@ -1318,9 +1318,9 @@ async function enterVR(){
   session.requestAnimationFrame(xrSafeFrame);
  }catch(e){
   if(session){try{await session.end();}catch(err){}if(xrSession===session){inXR=false;xrSession=null;xrRef=null;seatOffset=0;setMenu(true);startFlat();}}
-  if(stage==='requestSession'&&e?.name==='NotSupportedError')report('VR 23 · This browser could not start a headset session. Open the game directly in Meta Quest Browser, or use PLAY for screen mode.');
-  else if(e?.name==='NotAllowedError'||e?.name==='SecurityError')report('VR 23 · VR permission was declined or blocked. Check site permissions in Quest Browser and try again.');
-  else report('VR 23 · '+stage+' failed — '+(e?.message||e?.name||'Unknown error'));
+  if(stage==='requestSession'&&e?.name==='NotSupportedError')report('VR 25 · This browser could not start a headset session. Open the game directly in Meta Quest Browser, or use PLAY for screen mode.');
+  else if(e?.name==='NotAllowedError'||e?.name==='SecurityError')report('VR 25 · VR permission was declined or blocked. Check site permissions in Quest Browser and try again.');
+  else report('VR 25 · '+stage+' failed — '+(e?.message||e?.name||'Unknown error'));
   console.error('VR launch failed',stage,e);
  }finally{vrEntering=false;if(!inXR)startFlat();button.disabled=false;button.textContent=label;}
 }
@@ -1350,7 +1350,7 @@ function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||g
  }
  if(rendered&&rendered===pose.views.length){
   xrProbe++;
-  if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 23 · Both views ready. Press Y for menu.');}
+  if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 25 · Both views ready. Press Y for menu.');}
  }
 }
 
@@ -2584,8 +2584,7 @@ function paint(n,t,layer){if(n<0||!(layer===21||Object.values(window.SUIT||{}).i
  if((n===1||n===2)&&y<300)return dark;
  if(n>2&&t.every(v=>v[1]<885))return dark;
  if(n>2&&y<950)return trim;
- if(n===0){if(y>1605&&y<1668&&Math.abs(x)>14&&Math.abs(x)<68&&z<-62)return trim;
-  if(y>1495&&y<1685&&Math.abs(x)<98&&z<-48)return dark;
+ if(n===0){ // Face hardware is now separate geometry, not painted hood triangles.
   if(t.every(v=>v[1]>930&&v[1]<1045)||t.every(v=>v[1]>865&&v[1]<1055&&v[0]<-95&&v[2]<-35))return dark;}
  return layer;}
 function tank(a,layer){const cap=layer===T.black?T.metal:T.black;
@@ -2595,10 +2594,21 @@ function tank(a,layer){const cap=layer===T.black?T.metal:T.black;
    for(const[y,d]of[[cy1,1],[cy0,-1]]){const top=e=>[[e.x,y,e.z],[0,d,0],[e.u,0]],mid=[[0,y,.21],[0,d,0],[0,0]];d>0?tri(l,mid,top(p),top(w)):tri(l,mid,top(w),top(p));}}};
  tube(1.08,1.43,.085,T.metal);tube(1.43,1.47,.05,cap);tube(1.47,1.52,.022,cap);tube(1.14,1.18,.092,cap);tube(1.33,1.37,.092,cap);}
 window.hazPaint=paint;window.hazTank=tank;
+// Separate rounded respirator shell and lenses, entirely ahead of the hood surface.
+function faceHardware(m,layer){
+ const dark=T.black,trim=T.metal;
+ function oval(cx,cy,cz,rx,ry,rz,mat){const N=20,R=12;
+ const v=(i,j)=>{const a=2*Math.PI*i/N,b=Math.PI*j/R,n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)],q=[n[0]/rx,n[1]/ry,n[2]/rz],l=Math.hypot(...q)||1;return [cx+rx*n[0],cy+ry*n[1],cz+rz*n[2],...q.map(x=>x/l),i/N,j/R,mat,1];};
+ for(let j=0;j<R;j++)for(let i=0;i<N;i++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);m.a.push(...a,...b,...c,...a,...c,...d);}}
+ oval(0,1.600,-.139,.090,.095,.038,dark);
+ for(const x of [-.041,.041]){oval(x,1.635,-.168,.038,.035,.020,dark);oval(x,1.635,-.185,.028,.025,.009,trim);}
+ oval(0,1.558,-.175,.050,.040,.033,dark);
+ oval(0,1.550,-.205,.027,.024,.012,trim);
+}
 function model(parts,layer){const m=new Mesh();for(const p of parts){const v=ints(p.v),ix=new Uint16Array(ints(p.i).buffer),n=D.haz.indexOf(p);
  for(let j=0;j<ix.length;j+=3){const t=[0,1,2].map(q=>v.subarray(ix[j+q]*8,ix[j+q]*8+8)),l=paint(n,t,layer);
   for(const w of t)m.a.push(w[0]/1000,w[1]/1000,w[2]/1000,w[3]/32767,w[4]/32767,w[5]/32767,w[6]/32767,w[7]/32767,l,1);}
- if(n===0)tank(m.a,layer);}return Object.assign(m.build(),{a:m.a});}
+ if(n===0){tank(m.a,layer);faceHardware(m,layer);}}return Object.assign(m.build(),{a:m.a});}
 const tex=gl.getParameter(gl.TEXTURE_BINDING_2D_ARRAY),img=new Image();
 img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=TS;const g=c.getContext('2d');gl.bindTexture(gl.TEXTURE_2D_ARRAY,tex);
  const put1=i=>gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,i,TS,TS,1,gl.RGBA,gl.UNSIGNED_BYTE,c);
@@ -4215,17 +4225,17 @@ function build(layer,glove){[...parts,...arms,...hands].forEach(m=>m&&free(m));c
   if(n>2){centers[n-3]=c;arms[n]=done(arm);hands[n-3]=done(hand);wrist[n-3]=[(wn?wx/wn:c[0])-c[0],WRIST-c[1],(wn?wz/wn:c[2])-c[2]];}});
  // Closed, smooth meshes for the local tracked suit; no shared wrist triangles.
  [solidTorso,...solidSleeves,...solidGloves,...digits.flat().flatMap(d=>d.meshes)].forEach(free);digits=[[],[]];
- function oval(m,c,r,mat){const small=Math.max(...r)<.045,N=small?10:20,R=small?6:12;const v=(i,j)=>{const a=2*Math.PI*i/N,b=Math.PI*j/R,n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)],q=n.map((x,k)=>x/r[k]),l=Math.hypot(...q)||1;return [...n.map((x,k)=>c[k]+x*r[k]),...q.map(x=>x/l),i/N,j/R,mat,1];};for(let j=0;j<R;j++)for(let i=0;i<N;i++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);m.a.push(...a,...b,...c,...a,...c,...d);}}
+ function oval(m,c,r,mat){const small=Math.max(...r)<.045,N=small?8:20,R=small?5:12;const v=(i,j)=>{const a=2*Math.PI*i/N,b=Math.PI*j/R,n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)],q=n.map((x,k)=>x/r[k]),l=Math.hypot(...q)||1;return [...n.map((x,k)=>c[k]+x*r[k]),...q.map(x=>x/l),i/N,j/R,mat,1];};for(let j=0;j<R;j++)for(let i=0;i<N;i++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);m.a.push(...a,...b,...c,...a,...c,...d);}}
  const finish=m=>Object.assign(m,m.build());
- let m=new Mesh();oval(m,[0,1.12,.056],[.245,.315,.16],layer);oval(m,[0,.87,.055],[.205,.15,.145],layer);solidTorso=finish(m);
- for(let i=0;i<2;i++){const side=i?1:-1,mat=glove||T.black,c=centers[i],w=wrist[i];m=new Mesh();oval(m,[side*.25,1.29,.058],[.078,.205,.078],layer);oval(m,[side*.29,1.02,.053],[.060,.175,.060],layer);oval(m,[side*.317,.902,.046],[.046,.047,.046],layer);solidSleeves[i]=finish(m);
- m=new Mesh();const x=w[0],y=w[1],z=w[2];oval(m,[x,y-.043,z],[.045,.049,.024],mat);oval(m,[x,y-.006,z],[.037,.029,.025],mat);oval(m,[x,y-.071,z],[.043,.019,.022],mat);solidGloves[i]=finish(m);
+ let m=new Mesh();oval(m,[0,1.12,.056],[.245,.315,.16],layer);oval(m,[0,.87,.055],[.205,.15,.145],layer);oval(m,[0,1.34,.056],[.105,.115,.105],layer);oval(m,[0,1.10,-.105],[.012,.19,.012],T.metal);for(const side of [-1,1]){oval(m,[side*.115,1.03,-.086],[.067,.079,.028],layer);oval(m,[side*.115,1.08,-.106],[.063,.012,.014],T.black);}solidTorso=finish(m);
+ for(let i=0;i<2;i++){const side=i?1:-1,mat=glove||T.black,c=centers[i],w=wrist[i];m=new Mesh();oval(m,[side*.232,1.385,.056],[.087,.092,.083],layer);oval(m,[side*.25,1.29,.058],[.078,.205,.078],layer);oval(m,[side*.29,1.02,.053],[.060,.175,.060],layer);oval(m,[side*.317,.902,.046],[.046,.047,.046],layer);solidSleeves[i]=finish(m);
+ m=new Mesh();const x=w[0],y=w[1],z=w[2];oval(m,[x,y-.043,z],[.045,.049,.024],mat);oval(m,[x,y-.006,z],[.037,.029,.025],mat);oval(m,[x,y-.071,z],[.043,.019,.022],mat);oval(m,[x,y+.012,z],[.039,.018,.028],T.metal);oval(m,[x,y-.044,z+.018],[.038,.039,.012],mat);solidGloves[i]=finish(m);
  for(let f=0;f<5;f++){const thumb=f===4,dx=thumb?-side*.039:side*(f-1.5)*.023,base=[x+dx,y-(thumb?.038:.078),z],length=thumb?.049:[.064,.073,.068,.053][f],rad=thumb?.013:.0108,meshes=[];
  for(let j=0;j<3;j++){const l=length*[.43,.33,.24][j];m=new Mesh();oval(m,[0,-l*.48,0],[rad*(1-j*.07),l*.72,rad*(1-j*.07)],mat);meshes.push(finish(m));}digits[i].push({base,length,thumb,meshes});}}
  worn=layer+'|'+glove;}
 function ready(){const layer=window.SUIT[$('suit').value]??21,glove=+$('glv').value||0;if(worn!==layer+'|'+glove)build(layer,glove);}
 /* world matrix of a hand: controller rotation at the controller position */
-// VR 23: roll glove 180 degrees about its local finger axis, preserving finger direction.
+// VR 25: roll glove 180 degrees about its local finger axis, preserving finger direction.
 const gloveBasis=new Float32Array([-1,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1]);
 const handM=h=>{const r=h.r;return mul(new Float32Array([r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,h.w[0],h.w[1],h.w[2],1]),gloveBasis);};
 /* Local VR avatar. The headset is the camera; the suit follows tracking without moving it.
@@ -4283,7 +4293,7 @@ window.updateSuitPose=(dt,frame,heading,hm,reset=false)=>{
  const targets=[-1,1].map(s=>[hip[0]+right[0]*s*.124+forward[0]*.03,floor+.105,hip[2]+right[2]*s*.124+forward[2]*.03]);
  // Bounded alternating gait in body coordinates: never leave feet behind the moving hips.
  const dx=hx-r.head[0],dz=hz-r.head[2],travel=Math.hypot(dx,dz);
- const moving=speed>.22||travel>dt*.15;
+ const motion=Math.max(speed,dt>0?travel/dt:0);r.motion=(r.motion??motion)+(motion-(r.motion??motion))*(1-Math.exp(-dt*12));const moving=r.motion>(r.gaitBlend>.3?.12:.22);
  const pace=Math.min(4,Math.max(speed,dt>0?travel/dt:0));
  r.gait=(r.gait||0)+(moving&&!air?Math.min(travel,.18)*Math.PI/.42:0);
  r.gaitBlend=(r.gaitBlend||0)+((moving&&!air?1:0)-(r.gaitBlend||0))*(1-Math.exp(-dt*14));
@@ -4293,7 +4303,7 @@ window.updateSuitPose=(dt,frame,heading,hm,reset=false)=>{
   const phase=r.gait+i*Math.PI,amp=Math.min(.19,.065+pace*.035)*r.gaitBlend;
   const stride=Math.sin(phase)*amp,lift=Math.max(0,Math.cos(phase))*.075*r.gaitBlend;
   const foot=add(p,scale(dir,stride));foot[1]+=lift;
-  if(air>.02){foot[1]+=.06*air;}
+  if(air>.02){foot[1]+=.12*air;foot[0]-=forward[0]*.07*air;foot[2]-=forward[2]*.07*air;}
   r.feet[i]={p:foot,yaw};
  });
  r.mat=[[torso,helmet]];
@@ -4302,17 +4312,17 @@ window.updateSuitPose=(dt,frame,heading,hm,reset=false)=>{
   r.mat[i+1]=[affine(hips[i],knees[i],a,k,yaw),affine(knees[i],ankles[i],k,b,yaw),anchor(ankles[i],b,r.feet[i].yaw)];
  }
  // Re-read after locomotion / snap turning. Missing controllers do not leave ghost hands.
- ready();const seen=[false,false];r.tracked=[false,false];r.fingers=[[0,0,0],[0,0,0]];
+ ready();const seen=[false,false];r.tracked=[false,false];r.fingers??=[[0,0,0],[0,0,0]];
  for(const src of frame.session.inputSources){
   const i=src.handedness==='left'?0:src.handedness==='right'?1:-1;if(i<0||!src.gripSpace)continue;
   const g=frame.getPose(src.gripSpace,xrRef);if(!g?.transform?.matrix)continue;
-  const buttons=src.gamepad?.buttons||[];r.fingers[i]=[clamp(buttons[0]?.value||0,0,1),clamp(buttons[1]?.value||0,0,1),buttons.slice(2).some(b=>b.touched)?.65:0];
+  const buttons=src.gamepad?.buttons||[];const target=[clamp(buttons[0]?.value||0,0,1),clamp(buttons[1]?.value||0,0,1),buttons.slice(2).some(b=>b.touched)?.65:0];r.fingers[i]=mix(r.fingers[i],target,1-Math.exp(-dt*24));
   const raw=mul(root,g.transform.matrix),side=i?1:-1, H=mul(raw,gloveBasis),h=HS[i];seen[i]=r.tracked[i]=true;h.w=[H[12],H[13],H[14]];h.r=[0,4,8].flatMap(o=>[raw[o],raw[o+1],raw[o+2]]);
   const a=transform(torso,shoulders[i]),w=transform(H,wrist[i]),pole=add(scale(right,(i?1:-1)*.45),[forward[0]*-.35,-1,forward[2]*-.35]),k=joint(a,w,pole,.305,.30);
   r.mat[3+i]=[affine(shoulders[i],elbows[i],a,k,yaw),affine(elbows[i],wrists[i],k,w,yaw),H];
  }
  for(let i=0;i<2;i++)if(!seen[i]){
-  const h=HS[i];h.w=h.r=h.v=null;h.grip=h.was=h.used=false;h.drag=null;
+  r.fingers[i]=[0,0,0];const h=HS[i];h.w=h.r=h.v=null;h.grip=h.was=h.used=false;h.drag=null;
   const a=transform(torso,shoulders[i]),w=add(a,turn(yaw,[(i?1:-1)*.11,-.51,.01])),k=joint(a,w,turn(yaw,[(i?1:-1)*.6,-.2,.6]),.305,.30),fore=affine(elbows[i],wrists[i],k,w,yaw);
   const glove=new Float32Array(fore),rel=sub(w,transform(glove,wrist[i]));for(let j=0;j<3;j++)glove[12+j]+=rel[j];
   r.mat[3+i]=[affine(shoulders[i],elbows[i],a,k,yaw),fore,glove];
