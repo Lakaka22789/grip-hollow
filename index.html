@@ -113,7 +113,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l&&getComputedStyle(l
 <div id="menu"><div class="box">
 <h1>OUT OF<br>TIME</h1>
 <p>Explore strange places, solve the route out, and survive what follows you. Every escape unlocks more of the story.</p>
-<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><small style="color:#c6b584;font-size:12px;align-self:center" id="vrVersion">VR 18</small><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
+<div class="row"><button id="go">PLAY</button><button id="vr" type="button">ENTER VR</button><small style="color:#c6b584;font-size:12px;align-self:center" id="vrVersion">VR 20</small><p id="xrLaunchStatus" role="status" aria-live="polite" style="flex-basis:100%;color:#f5d78b;overflow-wrap:anywhere" hidden></p><button id="hubbtn">RETURN TO HUB</button></div>
 <label>Name <input id="pname" maxlength="12" size="10"></label><label>Suit <select id="suit"><option value="8">Blue</option><option value="11">Red</option><option value="12">Green</option></select></label><label>Graphics <select id="gfx"><option value="0.82">Quest Balanced (recommended)</option><option value="1">High — sharper detail</option><option value="1.2">Ultra — desktop PC</option><option value="0.7">Performance — lighter GPU load</option></select></label><label>Lobby map <select id="map"><option value="l0">Yellow</option><option value="l1">Tunnels</option><option value="l2">Offices</option></select></label><div class="row"><button id="readyb">READY</button><button id="micb">MIC ON</button></div><p id="roster"></p><div class="row"><button id="hostb">HOST ROOM</button><input id="code" size="6" placeholder="CODE" aria-label="Room code"><button id="joinb">JOIN</button></div><p id="net">Join a room before entering VR.</p><p id="vrnote"></p>
 <label>Walk speed <input type="range" id="walk" min="1.5" max="4" step="0.1"></label>
 <label>Sprint speed <input type="range" id="run" min="3" max="7" step="0.1"></label>
@@ -1270,7 +1270,7 @@ function xrCoreFrame(ms,frame){
   if(xrMenu||L.id!=='hub'||promptText||msgT>0)renderPanel(v.projectionMatrix,view,mul(head,new Float32Array([.47,0,0,0,0,.353,0,0,0,0,1,0,0,xrMenu?0:-.35,-1.1,1])));
   xrCheck(xrStage+' props');eyes++;
  }
- if(eyes===pose.views.length){xrProbe++;if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 18 · Basic graphics active. Press Y for menu.');}}
+ if(eyes===pose.views.length){xrProbe++;if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 20 · Basic graphics active. Press Y for menu.');}}
 }
 
 async function enterVR(){
@@ -1310,7 +1310,7 @@ async function enterVR(){
   stopFlat();$('menu').hidden=true;last=performance.now();
   session.addEventListener('inputsourceschange',()=>{xrPrev={};xrSprint=false;});
   session.addEventListener('visibilitychange',()=>{if(session.visibilityState==='visible'){xrProbe=0;}else{clearControls();xrMenu=true;xrPerf.prev=null;xrPerf.windowAt=0;xrPerf.frames=xrPerf.ms=xrPerf.slow=0;}});
-  session.addEventListener('end',()=>{if(xrSession!==session)return;clearTimeout(xrWatchdog);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(xrProjection){gl.deleteFramebuffer(xrProjection.framebuffer);xrProjection=null;}gl.bindVertexArray(null);if(!xrFailing)xrReport('VR 18 · Session ended. You can enter VR again.');const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;xrMenu=false;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
+  session.addEventListener('end',()=>{if(xrSession!==session)return;clearTimeout(xrWatchdog);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(xrProjection){gl.deleteFramebuffer(xrProjection.framebuffer);xrProjection=null;}gl.bindVertexArray(null);if(!xrFailing)xrReport('VR 20 · Session ended. You can enter VR again.');const[x,z]=headWorld();inXR=false;xrSession=null;xrRef=null;xrMenu=false;seatOffset=0;P.x=x;P.z=z;clearControls();setMenu(true);last=performance.now();startFlat();},{once:true});
   // Keep the headset default refresh rate during compatibility startup.
   report('Waiting for the first VR frame…');
   xrWatchdog=setTimeout(()=>{if(!xrFirstFrame&&session===xrSession)xrFail(session,new Error('No rendered headset frame after 15 seconds. Check tracking and headset permissions.'));},15000);
@@ -1318,9 +1318,9 @@ async function enterVR(){
   session.requestAnimationFrame(xrSafeFrame);
  }catch(e){
   if(session){try{await session.end();}catch(err){}if(xrSession===session){inXR=false;xrSession=null;xrRef=null;seatOffset=0;setMenu(true);startFlat();}}
-  if(stage==='requestSession'&&e?.name==='NotSupportedError')report('VR 18 · This browser could not start a headset session. Open the game directly in Meta Quest Browser, or use PLAY for screen mode.');
-  else if(e?.name==='NotAllowedError'||e?.name==='SecurityError')report('VR 18 · VR permission was declined or blocked. Check site permissions in Quest Browser and try again.');
-  else report('VR 18 · '+stage+' failed — '+(e?.message||e?.name||'Unknown error'));
+  if(stage==='requestSession'&&e?.name==='NotSupportedError')report('VR 20 · This browser could not start a headset session. Open the game directly in Meta Quest Browser, or use PLAY for screen mode.');
+  else if(e?.name==='NotAllowedError'||e?.name==='SecurityError')report('VR 20 · VR permission was declined or blocked. Check site permissions in Quest Browser and try again.');
+  else report('VR 20 · '+stage+' failed — '+(e?.message||e?.name||'Unknown error'));
   console.error('VR launch failed',stage,e);
  }finally{vrEntering=false;if(!inXR)startFlat();button.disabled=false;button.textContent=label;}
 }
@@ -1350,7 +1350,7 @@ function xrFrame(ms,frame){const session=frame.session;if(session!==xrSession||g
  }
  if(rendered&&rendered===pose.views.length){
   xrProbe++;
-  if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 18 · Both views ready. Press Y for menu.');}
+  if(!xrFirstFrame){xrFirstFrame=true;clearTimeout(xrWatchdog);xrReport('VR 20 · Both views ready. Press Y for menu.');}
  }
 }
 
@@ -4215,7 +4215,7 @@ function build(layer,glove){[...parts,...arms,...hands].forEach(m=>m&&free(m));c
   if(n>2){centers[n-3]=c;arms[n]=done(arm);hands[n-3]=done(hand);wrist[n-3]=[(wn?wx/wn:c[0])-c[0],WRIST-c[1],(wn?wz/wn:c[2])-c[2]];}});
  // Closed, smooth meshes for the local tracked suit; no shared wrist triangles.
  [solidTorso,...solidSleeves,...solidGloves,...digits.flat().flatMap(d=>d.meshes)].forEach(free);digits=[[],[]];
- function oval(m,c,r,mat){const N=20,R=12;const v=(i,j)=>{const a=2*Math.PI*i/N,b=Math.PI*j/R,n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)],q=n.map((x,k)=>x/r[k]),l=Math.hypot(...q)||1;return [...n.map((x,k)=>c[k]+x*r[k]),...q.map(x=>x/l),i/N,j/R,mat,1];};for(let j=0;j<R;j++)for(let i=0;i<N;i++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);m.a.push(...a,...b,...c,...a,...c,...d);}}
+ function oval(m,c,r,mat){const small=Math.max(...r)<.045,N=small?10:20,R=small?6:12;const v=(i,j)=>{const a=2*Math.PI*i/N,b=Math.PI*j/R,n=[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)],q=n.map((x,k)=>x/r[k]),l=Math.hypot(...q)||1;return [...n.map((x,k)=>c[k]+x*r[k]),...q.map(x=>x/l),i/N,j/R,mat,1];};for(let j=0;j<R;j++)for(let i=0;i<N;i++){const a=v(i,j),b=v(i+1,j),c=v(i+1,j+1),d=v(i,j+1);m.a.push(...a,...b,...c,...a,...c,...d);}}
  const finish=m=>Object.assign(m,m.build());
  let m=new Mesh();oval(m,[0,1.12,.056],[.245,.315,.16],layer);oval(m,[0,.87,.055],[.205,.15,.145],layer);solidTorso=finish(m);
  for(let i=0;i<2;i++){const side=i?1:-1,mat=glove||T.black,c=centers[i],w=wrist[i];m=new Mesh();oval(m,[side*.25,1.29,.058],[.078,.205,.078],layer);oval(m,[side*.29,1.02,.053],[.060,.175,.060],layer);oval(m,[side*.317,.902,.046],[.046,.047,.046],layer);solidSleeves[i]=finish(m);
@@ -4225,7 +4225,8 @@ function build(layer,glove){[...parts,...arms,...hands].forEach(m=>m&&free(m));c
  worn=layer+'|'+glove;}
 function ready(){const layer=window.SUIT[$('suit').value]??21,glove=+$('glv').value||0;if(worn!==layer+'|'+glove)build(layer,glove);}
 /* world matrix of a hand: controller rotation at the controller position */
-const handM=h=>{const r=h.r;return new Float32Array([r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,h.w[0],h.w[1],h.w[2],1]);};
+const gloveBasis=new Float32Array([1,0,0,0,0,0,1,0,0,-1,0,0,0,0,0,1]);
+const handM=h=>{const r=h.r;return mul(new Float32Array([r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,h.w[0],h.w[1],h.w[2],1]),gloveBasis);};
 /* Local VR avatar. The headset is the camera; the suit follows tracking without moving it.
    Solve a single pose per frame, share it with both eyes and the hub mirror.
    Standing/seated height, feet, elbows and gloves use the same world coordinates. */
@@ -4240,7 +4241,7 @@ function basis(y,x){let u=sub(x,scale(y,dot(x,y)));if(len(u)<.001){const f=Math.
  const X=unit(u);return [X,y,unit(cross(X,y))];}
 function affine(A,B,a,b,yaw){
  // Map both rest endpoints onto their solved endpoints. Only longitudinal length can vary.
- const r=sub(A,B),d=sub(a,b),R=basis(unit(r),[1,0,0]),W=basis(unit(d),turn(yaw,[1,0,0]));
+ const r=sub(A,B),delta=sub(a,b),d=len(delta)<.005?scale(unit(r),.005):delta,R=basis(unit(r),[1,0,0]),W=basis(unit(d),turn(yaw,[1,0,0]));
  const ratio=len(d)/Math.max(.01,len(r));
  const col=i=>add(add(scale(W[0],R[0][i]),scale(W[1],R[1][i]*ratio)),scale(W[2],R[2][i]));
  const X=col(0),Y=col(1),Z=col(2),p=sub(a,add(add(scale(X,A[0]),scale(Y,A[1])),scale(Z,A[2])));
@@ -4251,7 +4252,7 @@ function joint(a,b,pole,l1,l2){
  let p=sub(pole,scale(n,dot(pole,n)));if(len(p)<.02){let f=Math.abs(n[0])<.8?[1,0,0]:[0,0,1];p=sub(f,scale(n,dot(f,n)));}
  // Close reaches bend sharply; extension beyond the inferred arm length is shared by both bones.
  const factor=Math.max(1,d/(l1+l2-.008));l1*=factor;l2*=factor;
- const m=clamp((l1*l1-l2*l2+d*d)/(2*d),d*.18,d*.82),h=clamp(Math.sqrt(Math.max(0,l1*l1-m*m)),.008,Math.min(l1,l2)*.98);
+ const m=clamp((l1*l1-l2*l2+d*d)/(2*d),0,d),h=Math.sqrt(Math.max(0,l1*l1-m*m));
  return add(add(a,scale(n,m)),scale(unit(p),h));
 }
 const shoulders=[[-.232,1.406,.056],[.232,1.406,.056]],elbows=[[-.266,1.15,.060],[.266,1.15,.060]],wrists=[[-.317,.885,.046],[.317,.885,.046]],
@@ -4259,6 +4260,7 @@ const shoulders=[[-.232,1.406,.056],[.232,1.406,.056]],elbows=[[-.266,1.15,.060]
 function anchor(p,a,yaw){const m=trs(a[0],a[1],a[2],yaw);const q=turn(yaw,p);m[12]-=q[0];m[13]-=q[1];m[14]-=q[2];return m;}
 window.updateSuitPose=(dt,frame,heading,hm,reset=false)=>{
  if(!inXR||!frame||!hm)return;
+ dt=Number.isFinite(dt)?clamp(dt,0,.05):0;
  const root=trs(P.x,xrRigY(),P.z,P.yaw),head=mul(root,hm),pos=[head[12],head[13],head[14]],floor=P.y;
  const hx=pos[0],hz=pos[2],height=clamp(pos[1]-floor,.60,2.16),speed=Math.hypot(P.vx,P.vz),air=P.y>0?clamp(P.y/.25,0,1):0;
  if(!rig||rig.level!==L||rig.session!==frame.session||reset||Math.hypot(hx-rig.head[0],hz-rig.head[2])>1.45){
@@ -4298,9 +4300,9 @@ window.updateSuitPose=(dt,frame,heading,hm,reset=false)=>{
  for(const src of frame.session.inputSources){
   const i=src.handedness==='left'?0:src.handedness==='right'?1:-1;if(i<0||!src.gripSpace)continue;
   const g=frame.getPose(src.gripSpace,xrRef);if(!g?.transform?.matrix)continue;
-  const buttons=src.gamepad?.buttons||[];r.fingers[i]=[buttons[0]?.value||0,buttons[1]?.value||0,buttons.slice(2).some(b=>b.touched)?.65:0];
-  const H=mul(root,g.transform.matrix),h=HS[i];seen[i]=r.tracked[i]=true;h.w=[H[12],H[13],H[14]];h.r=[0,4,8].flatMap(o=>[H[o],H[o+1],H[o+2]]);
-  const a=transform(torso,shoulders[i]),w=transform(H,wrist[i]),k=joint(a,w,add(scale(right,i?1:-1),[forward[0]*-.25,-.8,forward[2]*-.25]),.305,.30);
+  const buttons=src.gamepad?.buttons||[];r.fingers[i]=[clamp(buttons[0]?.value||0,0,1),clamp(buttons[1]?.value||0,0,1),buttons.slice(2).some(b=>b.touched)?.65:0];
+  const raw=mul(root,g.transform.matrix),side=i?1:-1, H=mul(raw,gloveBasis),h=HS[i];seen[i]=r.tracked[i]=true;h.w=[H[12],H[13],H[14]];h.r=[0,4,8].flatMap(o=>[raw[o],raw[o+1],raw[o+2]]);
+  const a=transform(torso,shoulders[i]),w=transform(H,wrist[i]),pole=add(scale(right,(i?1:-1)*.45),[forward[0]*-.35,-1,forward[2]*-.35]),k=joint(a,w,pole,.305,.30);
   r.mat[3+i]=[affine(shoulders[i],elbows[i],a,k,yaw),affine(elbows[i],wrists[i],k,w,yaw),H];
  }
  for(let i=0;i<2;i++)if(!seen[i]){
