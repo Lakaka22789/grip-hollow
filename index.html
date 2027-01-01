@@ -3728,12 +3728,6 @@ window.apePlayerNotice='';
 let menuAllowed=false,menuVerifiedUntil=0,menuOpen=false,menuDrawn='';
 const mayOpenMenu=()=>menuAllowed&&Date.now()<menuVerifiedUntil&&lobby;
 const ownerHUD=new THREE.Group();ownerHUD.name='Private owner menu';camera.add(ownerHUD);
-const menuToggle=text(.10,.085);menuToggle.name='Owner menu toggle';menuToggle.position.set(.38,-.27,-1.06);ownerHUD.add(menuToggle);
-const toggleCanvas=menuToggle.material.map.image,toggleInk=toggleCanvas.getContext('2d');
-toggleInk.fillStyle='#211536';toggleInk.fillRect(0,0,toggleCanvas.width,toggleCanvas.height);
-toggleInk.strokeStyle='#ffc93c';toggleInk.lineWidth=12;toggleInk.strokeRect(6,6,toggleCanvas.width-12,toggleCanvas.height-12);
-toggleInk.fillStyle='#fff';for(const y of [.29,.50,.71])toggleInk.fillRect(toggleCanvas.width*.24,toggleCanvas.height*y-10,toggleCanvas.width*.52,20);
-menuToggle.material.map.needsUpdate=true;
 const ownerPanel=new THREE.Group();ownerPanel.position.set(0,-.035,-1.12);ownerHUD.add(ownerPanel);
 const pad=(w,h,x,y,lines,bg)=>{const m=text(w,h);m.position.set(x,y,0);m.userData.draw(lines,bg);ownerPanel.add(m);return m;};
 const title=pad(.76,.092,0,.22,['OWNER MENU'],'#4e2680');
@@ -3741,7 +3735,7 @@ const details=pad(.76,.235,0,.048,['CHECKING ACCESS…'],'#1d1632');
 const refreshMenu=pad(.36,.088,-.19,-.132,['REFRESH ACCESS'],'#4a2781');
 const visitComputer=pad(.36,.088,.19,-.132,['COMPUTER'],'#4a2781');
 const closeMenu=pad(.76,.085,0,-.232,['CLOSE'],'#342247');
-for(const g of [menuToggle,title,details,refreshMenu,visitComputer,closeMenu]){
+for(const g of [title,details,refreshMenu,visitComputer,closeMenu]){
  g.material.depthTest=false;g.material.depthWrite=false;g.material.fog=false;g.renderOrder=220;
 }
 ownerHUD.visible=false;ownerPanel.visible=false;
@@ -3753,26 +3747,62 @@ function ownerMenuStatus(){
 }
 function updateOwnerMenu(){
  const allowed=mayOpenMenu();if(!allowed)closeOwnerMenu();
- ownerHUD.visible=allowed&&renderer.xr.isPresenting;ownerPanel.visible=ownerHUD.visible&&menuOpen;
+ ownerHUD.visible=allowed&&renderer.xr.isPresenting&&menuOpen;ownerPanel.visible=ownerHUD.visible;
  if(menuOpen){const lines=ownerMenuStatus(),sig=lines.join('|');if(menuDrawn!==sig){menuDrawn=sig;details.userData.draw(lines,'#1d1632');}}
 }
 function handleOwnerClick(src,pulled){
- if(!mayOpenMenu()||!renderer.xr.isPresenting)return false;
+ if(!menuOpen||!mayOpenMenu()||!renderer.xr.isPresenting)return false;
  camera.updateWorldMatrix(true,true);
  ownerRay.set(gun.position,ownerDir.set(0,0,-1).applyQuaternion(gun.quaternion).normalize());
  ownerRay.far=2.5;
- const targets=menuOpen?[menuToggle,refreshMenu,visitComputer,closeMenu,title,details]:[menuToggle];
+ const targets=[refreshMenu,visitComputer,closeMenu,title,details];
  const hit=ownerRay.intersectObjects(targets,false)[0];if(!hit)return menuOpen; // consume lobby trigger while the owner panel is open
  if(!pulled)return true;
- if(hit.object===menuToggle){menuOpen=!menuOpen;if(menuOpen){menuDrawn='';void sync();}}
- else if(hit.object===closeMenu)closeOwnerMenu();
+ if(hit.object===closeMenu)closeOwnerMenu();
  else if(hit.object===refreshMenu)void sync();
  else if(hit.object===visitComputer){closeOwnerMenu();terminal?.open();}
  updateOwnerMenu();return true;
 }
 const ownerFire=fire;fire=(src,pulled)=>{if(!handleOwnerClick(src,pulled))ownerFire(src,pulled);};
-const ownerStep=step;step=(dt,frame)=>{ownerStep(dt,frame);updateOwnerMenu();};
-renderer.xr.addEventListener('sessionend',()=>{closeOwnerMenu();updateOwnerMenu();});
+// The physical left-controller Menu (three lines) is exposed as button 7
+// on the documented Quest Touch v3 / Touch Plus v2 WebXR profiles.
+// Older browsers may reserve Menu for the system, so a deliberate long press
+// of the physical left thumbstick is a fallback. Never use the right Meta button.
+const menuProfiles=new Set(['oculus-touch','oculus-touch-v2','oculus-touch-v3','meta-quest-touch-plus','meta-quest-touch-plus-v2']);
+let lastLeft=null,menuHeld=false,stickHeldSince=0,stickConsumed=false;
+function resetOwnerController(){lastLeft=null;menuHeld=false;stickHeldSince=0;stickConsumed=false;}
+function toggleOwnerMenu(){
+ if(!mayOpenMenu()||!renderer.xr.isPresenting)return;
+ if(menuOpen){closeOwnerMenu();}
+ else{menuOpen=true;menuDrawn='';void sync();}
+ updateOwnerMenu();
+}
+function pollOwnerController(frame){
+ if(!renderer.xr.isPresenting){resetOwnerController();return;}
+ const left=Array.from(frame?.session?.inputSources||[]).find(src=>src.handedness==='left'&&src.gamepad);
+ if(!left){resetOwnerController();return;}
+ const gp=left.gamepad,profiles=left.profiles||[];
+ // Touch Pro exposes sensor data at extra indices in some versions. Don't
+ // misinterpret a stylus sensor as the menu button; use the thumbstick fallback.
+ const primary=String(profiles[0]||'');
+ const menuMapped=gp.mapping==='xr-standard'&&menuProfiles.has(primary)&&!!gp.buttons[7];
+ const pressed=menuMapped&&!!gp.buttons[7].pressed;
+ const stickDown=gp.mapping==='xr-standard'&&!!gp.buttons[3]?.pressed;
+ const now=performance.now();
+ if(left!==lastLeft){
+  lastLeft=left;menuHeld=pressed;stickHeldSince=0;stickConsumed=stickDown;
+  return; // Never open on attachment or reconnect while a button is held.
+ }
+ let toggle=pressed&&!menuHeld;menuHeld=pressed;
+ if(!stickDown){stickHeldSince=0;stickConsumed=false;}
+ else if(!stickConsumed){
+  if(!stickHeldSince)stickHeldSince=now||.001;
+  if(now-stickHeldSince>=600){stickConsumed=true;toggle=true;}
+ }
+ if(toggle)toggleOwnerMenu();
+}
+const ownerStep=step;step=(dt,frame)=>{pollOwnerController(frame);updateOwnerMenu();ownerStep(dt,frame);updateOwnerMenu();};
+renderer.xr.addEventListener('sessionend',()=>{resetOwnerController();closeOwnerMenu();updateOwnerMenu();});
 function repaint(){
  window.apePlayerId=currentId;window.apePlayerBadge=badge;window.apePlayerStatus=status;
  window.apePlayerNotice=lastGift&&Date.now()-lastGiftAt<12000?'+'+lastGift+' MONK COINS RECEIVED':'';
