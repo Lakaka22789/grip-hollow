@@ -96,12 +96,12 @@ for(const s of [1,-1]){                    // mirrored halves, fair for both tea
 }
 
 // Original ape characters in the three starter looks
-function ape(x,z,fur,look){
-  ball(x,.55,z,.32,fur); ball(x,.53,z+.17,.2,0xe8e2d8);
-  ball(x,1.05,z,.25,fur); ball(x,1,z+.14,.16,0xd8a878);
+function ape(x,z,fur,look,face=0xd8a878,belly=0xe8e2d8){
+  ball(x,.55,z,.32,fur); ball(x,.53,z+.17,.2,belly);
+  ball(x,1.05,z,.25,fur); ball(x,1,z+.14,.16,face);
   for(const a of [-1,1]){
     ball(x+a*.08,1.08,z+.27,.035,0x111111);
-    ball(x+a*.25,1.06,z,.08,0xd8a878);
+    ball(x+a*.25,1.06,z,.08,face);
     box(x+a*.4,.15,z,.16,.6,.18,fur,false); ball(x+a*.4,.14,z+.05,.14,fur);
     box(x+a*.16,0,z,.2,.3,.25,fur,false);
   }
@@ -368,7 +368,7 @@ function lobbyMap(){ // military hangar
     for(const x of [-14,-7,7,14])box(x,0,21.85*s,.3,8,.3,0xb14bff,false);
     box(0,7.5,8*s,44,.3,.5,0x4c4a66,false); box(15*s,0,8,3,1.2,3,0x4f6b3a); box(6*s,0,-6,.3,1,8,0xffc93c);
   });
-  ape(4.4,0,0x2b2b33,0); ape(5.5,0,0x2456d6,1); ape(6.6,0,0xc8262b,2);
+  
 }
 
 /* ---------- Rifle ---------- */
@@ -456,12 +456,128 @@ const hud=text(.22,.09); hud.position.set(-.03,.22,.04); gun.add(hud);
 
 /* ---------- Lobby menu and practice range ---------- */
 let mode='TEAM DEATHMATCH', chosen='MILITARY BASE', skin=0, lobby=true, match=null, bots=[], hits=0;
-const SKINS=[['DEFAULT',0x2b2b33],['CAP APE',0x2456d6],['HEADPHONE',0xc8262b]];
-function setSkin(i){
-  const old=SKINS[skin][1];
-  for(const g of [hands.left.mesh,hands.right.mesh,torso])g.traverse(o=>{if(o.material&&o.material.color.getHex()===old)o.material.color.setHex(SKINS[i][1]);});
-  skin=i;
+const SKINS=[
+  {name:'DEFAULT',fur:0x2b2b33,dark:0x15151b},
+  {name:'CAP APE',fur:0x2456d6,dark:0x163a96},
+  {name:'HEADPHONE',fur:0xc8262b,dark:0x86191d},
+  {name:'NEON APE',fur:0x1c1236,dark:0x0c0818,face:0x2a1a4a,belly:0x1c1236,cost:2000},
+  {name:'ICE KING',fur:0xe6f2ff,dark:0xa5cbec,face:0xcfe6fa,belly:0xffffff,cost:2000},
+  {name:'ROYAL APE',fur:0xf0b21e,dark:0xb9830d,cost:2000}];
+const lit=new THREE.MeshBasicMaterial({vertexColors:true});
+const Ico=(x,y,z,r,c,sx=1,sy=1,sz=1)=>{const g=new THREE.IcosahedronGeometry(r,0);g.scale(sx,sy,sz);part(g,x,y,z,c);};
+const CYAN=0x26e6ff, PURPLE=0xc02bff, ICE=0x8fdcff, GOLD=0xffc93c, RED=0xc0202b, WHITE=0xf5f0e8;
+function glowOn(m,draw){draw(); const g=mesh(); g.material=lit; m.add(g); return m;}
+function handMesh(i,s){ // chunky ape hand; s is the thumb side (1 = left hand)
+  const {fur,dark}=SKINS[i];
+  Ico(0,0,.005,.08,fur,1.05,.72,1);
+  for(let k=0;k<4;k++){const x=(k-1.5)*.035; Bx(x,.004,-.078,.032,.04,.064,fur); Bx(x,-.025,-.113,.03,.035,.046,dark,-.8);}
+  Bx(s*.08,-.012,-.008,.038,.038,.064,fur); Bx(s*.09,-.028,-.053,.032,.032,.045,dark,-.5);
+  Cy(0,.14,.05,.078,.18,fur,6);
+  if(i===4){Spike(0,.07,0,.024,.075,ICE,.4); Spike(-.036,.06,.045,.018,.055,ICE,.5); Spike(.03,.08,.13,.022,.075,ICE,.5);}
+  if(i===5){Cy(0,.11,.064,.069,.03,RED,6); Cy(0,.135,.069,.072,.02,WHITE,6); Bx(0,.028,-.068,.14,.008,.016,GOLD);}
+  const m=mesh();
+  return i===3?glowOn(m,()=>{Bx(0,.028,-.068,.14,.006,.012,PURPLE); Cy(0,.1,.061,.064,.012,CYAN,6); Cy(0,.18,.073,.077,.012,PURPLE,6);}):m;
 }
+function torsoMesh(i){
+  const {fur,belly=0xe8e2d8}=SKINS[i];
+  Ico(0,0,.08,.17,fur,1.25,1.15,.8); Ico(0,0,-.02,.11,belly);
+  if(i===4)for(const a of [-1,1])Spike(a*.17,.18,.08,.05,.13,ICE);
+  if(i===5){Ico(0,.14,.06,.15,WHITE,1.3,.3,1.1); Bx(0,-.02,.22,.36,.34,.03,RED);}
+  const m=mesh();
+  return i===3?glowOn(m,()=>{for(const a of [-1,1])Bx(a*.16,0,-.04,.012,.24,.012,a<0?CYAN:PURPLE);}):m;
+}
+function skinApe(i){ // full ape, for the line-up and for other players
+  const {fur,dark,face,belly}=SKINS[i];
+  ape(0,0,fur,i,face,belly);
+  if(i)for(const a of [-1,1])Bx(a*.085,1.135,.28,.1,.028,.04,dark,0,a*.35);
+  if(i===2)for(const a of [-1,1])Disc(a*.34,1.06,0,.085,.03,RED);
+  if(i===3){Spike(0,1.33,0,.06,.18,dark); Spike(0,1.27,-.13,.05,.15,dark,-.7);}
+  if(i===4){
+    for(let k=-2;k<3;k++)Spike(k*.085,1.36-Math.abs(k)*.04,0,.045,.24-Math.abs(k)*.05,ICE);
+    for(const a of [-1,1]){Spike(a*.33,.92,0,.07,.22,ICE); Spike(a*.44,.8,0,.05,.14,ICE);}
+  }
+  if(i===5){
+    part(new THREE.CylinderGeometry(.17,.14,.08,8),0,1.31,0,GOLD);
+    for(let k=0;k<5;k++){const x=Math.sin(k*1.257)*.14, z=Math.cos(k*1.257)*.14; Spike(x,1.4,z,.035,.12,GOLD); ball(x,1.47,z,.02,RED);}
+    box(0,.18,-.34,.76,.7,.05,RED,false); Ico(0,.84,0,.27,WHITE,1.25,.32,1.05); ball(0,.83,.3,.04,GOLD);
+  }
+  const m=mesh();
+  if(i===3)return glowOn(m,()=>{for(const a of [-1,1]){const c=a<0?CYAN:PURPLE; ball(a*.085,1.08,.29,.042,PURPLE); Bx(a*.49,.45,.02,.014,.56,.04,c); Bx(a*.07,.6,.37,.02,.2,.02,c,0,a*.6);}});
+  if(i===4)return glowOn(m,()=>{for(const a of [-1,1])ball(a*.085,1.08,.29,.042,CYAN);});
+  return m;
+}
+
+/* ---------- Your arms: the character model's arms, reaching from your shoulders to your hands ---------- */
+const ARM_SIZE=.7; // 1 = as big as on the lobby apes
+function digit(parent,x,y,z,w,a,b,c1,c2){ // a two-joint finger pointing forward (-z)
+  const base=new THREE.Group(), tip=new THREE.Group();
+  Bx(0,0,-a/2,w,w,a,c1); base.add(mesh()); Bx(0,0,-b/2,w*.9,w*.9,b,c2); tip.add(mesh());
+  base.position.set(x,y,z); tip.position.z=-a; base.add(tip); parent.add(base);
+  return [base,tip];
+}
+function armMesh(i,s){ // s: 1 = left, -1 = right. The arm runs up +y from the hand to the shoulder
+  const {fur,dark}=SKINS[i], k=ARM_SIZE, all=new THREE.Group(), arm=new THREE.Group(), limb=new THREE.Group(), top=new THREE.Group(), hand=new THREE.Group();
+  Ico(0,0,0,.115*k,fur,1,.75,1); hand.add(mesh()); // palm
+  const fingers=[0,1,2,3].map(j=>digit(hand,s*(1.5-j)*.05*k,-.016*k,-.085*k,.044*k,.08*k,.07*k,fur,dark)); // 0 = index
+  const thumb=digit(hand,s*.1*k,-.02*k,-.02*k,.052*k,.07*k,.06*k,fur,dark);
+  Bx(0,.5,-.05*k,.16*k,1,.18*k,fur); limb.add(mesh()); // 1 long, stretched to fit
+  if(i===3)glowOn(limb,()=>Bx(s*.08*k,.5,.04*k,.022*k,.93,.022*k,s<0?CYAN:PURPLE));
+  if(i===4){Spike(s*.04*k,.05*k,-.05*k,.05*k,.14*k,ICE); top.add(mesh());}
+  arm.add(limb,top); all.add(arm,hand);
+  all.userData={arm,limb,top,hand,fingers,thumb,curl:[0,0]};
+  return all;
+}
+const ARM_REST=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V(-1,0,0),new V(0,0,1),new V(0,1,0)));
+function poseArms(dt,frame){ // visuals only: reads hands, body and buttons, never moves them
+  const ref=renderer.xr.getReferenceSpace(), turn=new THREE.Quaternion().setFromAxisAngle(UP,yaw);
+  for(const [g,s,side] of [[hands.left.mesh,1,'left'],[hands.right.mesh,-1,'right']]){
+    const {arm,limb,top,hand,fingers,thumb,curl}=g.userData.skin.userData;
+    const to=new V(-s*.24,.1,.08).applyQuaternion(torso.quaternion).add(torso.position).sub(g.position), len=to.length();
+    to.normalize().applyQuaternion(torso.quaternion.clone().invert());
+    const aim=torso.quaternion.clone().multiply(new THREE.Quaternion().setFromUnitVectors(new V(0,0,1),to)).multiply(ARM_REST);
+    arm.quaternion.copy(g.quaternion).invert().multiply(aim);
+    limb.visible=top.visible=len<2.5; // no map-long arm if a controller loses tracking
+    limb.scale.y=len; top.position.y=len;
+
+    const src=Array.from(frame.session.inputSources).find(c=>c.handedness===side);
+    if(!src||!src.gamepad)continue;
+    const ray=src.targetRaySpace&&frame.getPose(src.targetRaySpace,ref); // hands point the same way as the gun
+    if(ray){const q=ray.transform.orientation; hand.quaternion.copy(g.quaternion).invert().multiply(turn).multiply(new THREE.Quaternion(q.x,q.y,q.z,q.w));}
+    const press=n=>src.gamepad.buttons[n]?src.gamepad.buttons[n].value:0, ease=Math.min(1,dt*25);
+    curl[0]+=(press(0)-curl[0])*ease; // trigger: index finger and thumb
+    curl[1]+=(Math.max(press(0),press(1))-curl[1])*ease; // trigger or grip: the other three
+    fingers.forEach(([base,tip],j)=>{const c=curl[j?1:0]; base.rotation.x=-.1-c*1.1; tip.rotation.x=-.15-c*1.4;});
+    thumb[0].rotation.set(-curl[0]*.5,s*(curl[0]*1.1-.5),0); thumb[1].rotation.y=s*curl[0]*.8;
+  }
+}
+const physicsStep=step; step=(dt,frame)=>{physicsStep(dt,frame); poseArms(dt,frame);};
+
+/* ---------- Monk Coins: earned from kills, saved on this device ---------- */
+let coins=0, owned=[], paid=0;
+try{const v=JSON.parse(localStorage.getItem('apewarfare'))||{}; coins=+v.coins||0; owned=v.owned||[]; skin=SKINS[v.skin]?v.skin:0;}catch(e){}
+const has=i=>!SKINS[i].cost||owned.includes(i);
+const save=()=>{try{localStorage.setItem('apewarfare',JSON.stringify({coins,owned,skin}));}catch(e){}};
+function setSkin(i){
+  skin=i;
+  for(const [g,m] of [[hands.left.mesh,armMesh(i,1)],[hands.right.mesh,armMesh(i,-1)],[torso,torsoMesh(i)]]){
+    if(g.userData.skin){g.remove(g.userData.skin); g.userData.skin.traverse(o=>o.geometry&&o.geometry.dispose());}
+    else g.remove(...g.children);
+    g.add(m); g.userData.skin=m;
+  }
+}
+function pick(i){
+  const s=SKINS[i];
+  if(!has(i)){
+    if(coins<s.cost)return result.userData.draw(['NOT ENOUGH MONK COINS: '+coins+' / '+s.cost]);
+    coins-=s.cost; owned.push(i); result.userData.draw([s.name+' UNLOCKED']);
+  }
+  setSkin(i); save();
+}
+function earn(){ // 100 Monk Coins per kill
+  if(me.kills>paid){coins+=(me.kills-paid)*100; save(); for(const b of buttons)b.draw();}
+  paid=me.kills;
+}
+setSkin(skin);
 const buttons=[];
 function button(label,x,y,w,click,on){
   const m=text(w,.42); m.position.set(x,y,0); scene.add(m);
@@ -469,7 +585,16 @@ function button(label,x,y,w,click,on){
 }
 ['TEAM DEATHMATCH','FREE FOR ALL'].forEach((n,i)=>button(n,-2.35,2.4-i*.5,2,()=>mode=n,()=>mode===n));
 Object.keys(MAPS).forEach((n,i)=>button(n,0,2.9-i*.5,2.2,()=>chosen=n,()=>chosen===n));
-SKINS.forEach(([n],i)=>button(n,2.35,2.4-i*.5,2,()=>setSkin(i),()=>skin===i));
+SKINS.forEach((s,i)=>{ // line-up: shoot an ape to wear it, or to buy it
+  const x=[-6.3,-5.2,-4.1,4.1,5.2,6.3][i], m=new THREE.Group(), a=skinApe(i), label=text(1.02,.34);
+  a.position.set(x,0,0); label.position.set(x,1.8,0); a.rotation.y=label.rotation.y=Math.atan2(-x,5);
+  m.add(a,label); scene.add(m);
+  buttons.push({m,b:[x-.5,0,-.35,x+.5,1.97,.35],click:()=>pick(i),draw:()=>label.userData.draw([s.name,skin===i?'EQUIPPED':has(i)?(s.cost?'OWNED':'FREE'):s.cost+' MONK COINS'],skin===i?'#9b30ff':'#2a1650')});
+});
+for(const x of [-5.2,5.2]){ // headings
+  const m=text(2.4,.46); m.position.set(x,2.35,0); m.rotation.y=Math.atan2(-x,5); scene.add(m);
+  buttons.push({m,b:[0,-9,0,0,-9,0],click(){},draw:()=>m.userData.draw(x<0?['STARTER SKINS','FREE']:['BUYABLE SKINS','YOU HAVE '+coins+' MONK COINS'],'#5a2fb0')});
+}
 button('START MATCH',-2.35,.9,2,()=>start(),()=>true);
 function equip(i){weapon=i; gun.geometry.dispose(); gun.geometry=model(i).geometry; flash.material.color.setHex(GUNS[i][1]);}
 GUNS.forEach(([name],i)=>{ // weapon shelf: shoot a gun to equip it
@@ -625,6 +750,7 @@ step=function(dt,frame){
   }
   flash.visible=muzzle>0; laser.visible=lobby; red.visible=hurtT>0||me.dead>0;
   for(let i=tracers.length-1;i>=0;i--){const l=tracers[i]; if((l.userData.t-=dt)<=0){scene.remove(l);l.geometry.dispose();l.material.dispose();tracers.splice(i,1);}}
+  earn();
   const lines=['HP '+Math.max(0,me.hp)+'   AMMO '+(reload>0?'--':ammo)+'/30',
     !match?'RANGE HITS '+hits:mode==='FREE FOR ALL'?'YOU '+me.kills+'  BEST BOT '+Math.max(0,...bots.map(b=>b.kills))+'  (TO 10)':'BLUE '+match.score[0]+'  RED '+match.score[1]+'  (TO 15)'];
   netHud(lines);
@@ -642,7 +768,7 @@ const conns={}, avatars={}, tv=new V();
 const say=t=>{$('net').textContent=t;};
 const myName=()=>($('name').value.trim()||'APE').slice(0,12).toUpperCase();
 const xyz=v=>[v.x,v.y,v.z];
-const myState=()=>renderer.xr.isPresenting?[...xyz(torso.position),torso.rotation.y,...xyz(hands.left.mesh.position),...xyz(hands.right.mesh.position),gun.quaternion.x,gun.quaternion.y,gun.quaternion.z,gun.quaternion.w,weapon].map(n=>+n.toFixed(3)):null;
+const myState=()=>renderer.xr.isPresenting?[...xyz(torso.position),torso.rotation.y,...xyz(hands.left.mesh.position),...xyz(hands.right.mesh.position),gun.quaternion.x,gun.quaternion.y,gun.quaternion.z,gun.quaternion.w,weapon,skin].map(n=>+n.toFixed(3)):null;
 const fresh=n=>({n,t:0,hp:100,k:0,d:0,s:null,at:Date.now(),back:0});
 const board=text(.36,.26); board.position.set(0,.18,0); board.rotation.x=-.5; board.visible=false; hands.left.mesh.add(board);
 
@@ -738,14 +864,15 @@ function applySnap(m){
   const lines=['ROOM '+m.room+'  (K / D)',...Object.values(m.p).sort((a,b)=>b.k-a.k).map(p=>(m.live&&m.mode!=='FREE FOR ALL'?(p.t?'RED ':'BLUE '):'')+p.n+'  '+p.k+' / '+p.d)];
   if(lines.join()!==boardText){boardText=lines.join(); board.userData.draw(lines);}
 }
-function drop(id){const a=avatars[id]; if(!a)return; scene.remove(a.all); a.body.geometry.dispose(); a.gun.geometry.dispose(); delete avatars[id];}
+function drop(id){const a=avatars[id]; if(!a)return; scene.remove(a.all); a.all.traverse(o=>o.geometry&&o.geometry.dispose()); delete avatars[id];}
 function show(id,p){
-  const teams=snap.live&&snap.mode!=='FREE FOR ALL', color=teams?(p.t?0xc8262b:0x2456d6):0x2b2b33, key=p.n+color+p.s[14];
+  const teams=snap.live&&snap.mode!=='FREE FOR ALL', look=SKINS[p.s[15]]?p.s[15]:0, key=[p.n,teams&&p.t,look,p.s[14]].join();
   let a=avatars[id];
   if(!a||a.key!==key){
-    drop(id); ape(0,0,color,teams?p.t+1:0);
-    a=avatars[id]={key,s:p.s,all:new THREE.Group(),body:mesh(),L:new THREE.Group(),R:new THREE.Group(),gun:model(p.s[14]),tag:text(.7,.16)};
-    blob(.075,color,a.L); blob(.075,color,a.R); a.tag.userData.draw([p.n],teams?(p.t?'#c8262b':'#2456d6'):'#2a1650');
+    drop(id);
+    a=avatars[id]={key,s:p.s,all:new THREE.Group(),body:skinApe(look),L:new THREE.Group(),R:new THREE.Group(),gun:model(p.s[14]),tag:text(.7,.16)};
+    a.L.add(handMesh(look,1)); a.R.add(handMesh(look,-1));
+    a.tag.userData.draw([p.n],teams?(p.t?'#c8262b':'#2456d6'):'#2a1650');
     a.all.add(a.body,a.L,a.R,a.gun,a.tag); scene.add(a.all); netFrame(1);
   }
   a.s=p.s; a.all.visible=p.hp>0;
@@ -755,7 +882,7 @@ function netFrame(k=.35){
     const a=avatars[id], s=a.s;
     a.body.position.lerp(tv.set(s[0],s[1]-.6,s[2]),k); a.body.rotation.y=s[3]+Math.PI;
     a.L.position.lerp(tv.set(s[4],s[5],s[6]),k); a.R.position.lerp(tv.set(s[7],s[8],s[9]),k);
-    a.gun.position.copy(a.R.position); a.gun.quaternion.set(s[10],s[11],s[12],s[13]);
+    a.L.rotation.y=a.R.rotation.y=s[3]; a.gun.position.copy(a.R.position); a.gun.quaternion.set(s[10],s[11],s[12],s[13]);
     a.tag.position.copy(a.body.position).y+=1.55; a.tag.lookAt(torso.position.x,torso.position.y+.45,torso.position.z);
   }
 }
