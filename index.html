@@ -644,10 +644,10 @@ function poseArms(dt,frame){ // visuals only: reads hands, body and buttons, nev
 const physicsStep=step; step=(dt,frame)=>{physicsStep(dt,frame); poseArms(dt,frame);};
 
 /* ---------- Monk Coins: earned from kills, saved on this device ---------- */
-let coins=0, owned=[], paid=0;
-try{const v=JSON.parse(localStorage.getItem('apewarfare'))||{}; coins=+v.coins||0; owned=v.owned||[]; skin=SKINS[v.skin]?v.skin:0;}catch(e){}
+let coins=0, owned=[], paid=0, ownerGiftTotal=0, ownerGiftId='';
+try{const v=JSON.parse(localStorage.getItem('apewarfare'))||{}; coins=+v.coins||0; owned=v.owned||[]; skin=SKINS[v.skin]?v.skin:0; ownerGiftTotal=Number.isSafeInteger(v.ownerGiftTotal)&&v.ownerGiftTotal>=0?v.ownerGiftTotal:0; ownerGiftId=typeof v.ownerGiftId==='string'?v.ownerGiftId:'';}catch(e){}
 const has=i=>!SKINS[i].cost||owned.includes(i);
-const save=()=>{try{localStorage.setItem('apewarfare',JSON.stringify({coins,owned,skin}));}catch(e){}};
+const save=()=>{try{localStorage.setItem('apewarfare',JSON.stringify({coins,owned,skin,ownerGiftTotal,ownerGiftId}));}catch(e){}};
 function setSkin(i){
   skin=i;
   for(const [g,m] of [[hands.left.mesh,armMesh(i,1)],[hands.right.mesh,armMesh(i,-1)],[torso,torsoMesh(i)]]){
@@ -686,7 +686,7 @@ for(const x of [-5.2,5.2]){ // headings
   const m=text(2.4,.46); m.position.set(x,2.35,0); m.rotation.y=Math.atan2(-x,5); scene.add(m);
   buttons.push({m,b:[0,-9,0,0,-9,0],click(){},draw:()=>m.userData.draw(x<0?['STARTER SKINS','FREE']:['BUYABLE SKINS','YOU HAVE '+coins+' MONK COINS'],'#5a2fb0')});
 }
-button('START MATCH',-2.35,.9,2,()=>start(),()=>true);
+
 function equip(i){weapon=i; gun.geometry.dispose(); gun.geometry=model(i).geometry; flash.material.color.setHex(GUNS[i][1]);}
 GUNS.forEach(([name],i)=>{ // weapon shelf: shoot a gun to equip it
   const x=-2.75+i*1.1, m=new THREE.Group(), show=model(i), label=text(1.05,.17);
@@ -934,7 +934,7 @@ function dress(name){
   scene.remove(decor); decor.traverse(o=>o.geometry&&o.geometry.dispose()); decor=new THREE.Group(); scene.add(decor);
   const [low,high,floor]=THEME[name], glow=[], lamp=(x,y,z,w,h,d,c)=>glow.push(()=>box(x,y,z,w,h,d,c,false));
   setSky(low,high); logo.visible=name==='LOBBY';
-  for(let i=-8;i<8;i++)for(let j=-8;j<8;j++)box(i*2.75+1.375,-.012,j*2.75+1.375,2.68,.02,2.68,floor,false);
+  for(let i=-11;i<11;i++)for(let j=-11;j<11;j++)box(i*2.75+1.375,-.012,j*2.75+1.375,2.68,.02,2.68,floor,false);
   const edge=f=>{let n=0; for(let k=-24;k<=24;k+=8)for(const s of [-1,1]){f(k,28*s,n++); if(Math.abs(k)<24)f(28*s,k,n++);}};
   if(name==='MILITARY BASE'){
     edge((x,z,n)=>{const h=5+n%3*2; box(x,0,z,6.5,h,6.5,0x5d6178,false); box(x,h,z,7,.4,7,0x3d3f55,false); lamp(x,h-1.4,z,6.6,.5,2,0xffc96a);});
@@ -1147,7 +1147,7 @@ const THUMBS=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBA
 for(const b of buttons)scene.remove(b.m); buttons.length=0;
 
 MOOD.LOBBY=[0xfff5ff,0xb7a1e8,1.15,0xffedc7,.65]; THEME.LOBBY=[0xbfa8ff,0x79cfff,0x9c86cf];
-const HALL={z:2,r:10,wardrobe:10.35,front:3.46,side:1.58,shelfZ:-.49,mapZ:-.96};
+const HALL={z:2,r:14,wardrobe:14.35,front:3.46,side:1.58,shelfZ:-.49,mapZ:-.96};
 const shelfSlot=i=>(i-2.5)*.95;
 const teamStation={x:4.6,z:4.45,ry:-Math.PI/2};
 const skinStand=i=>{
@@ -1157,7 +1157,7 @@ const skinStand=i=>{
 lobbyMap=()=>{
   arena(0x9280c5,0x7655b5,0xaadfff,8);
   box(0,0,2.4,2.6,.2,2.6,0x2a2440); // the crown platform
-  for(let i=0;i<72;i++){const a=i/72*Math.PI*2, x=Math.sin(a)*10.2, z=HALL.z+Math.cos(a)*10.2; boxes.push([x-.5,0,z-.5,x+.5,5,z+.5]);}
+  for(let i=0;i<112;i++){const a=i/112*Math.PI*2, x=Math.sin(a)*(HALL.r+.2), z=HALL.z+Math.cos(a)*(HALL.r+.2); boxes.push([x-.5,0,z-.5,x+.5,5,z+.5]);}
 };
 
 /* one canvas panel that can be shot */
@@ -1197,7 +1197,7 @@ const mapKeys=Object.keys(MAPS).map((name,i)=>plate(.96,.72,(i%3-1)*1.01,2.22-Ma
 },()=>chosen=name));
 // customisation
 plate(1.05,1.25,CU.x,1.45,CU.z,CU.ry,(g,w,h)=>{fill(g,0,0,w,h,'#140d28','#3a2a63',10); label(g,'CUSTOMIZATION',w/2,34,30,'#fff','center',w-24);});
-[['SKINS','SELECT AN APE ALONG THE OUTER WALL'],['GUN SKINS','SELECT A GUN ON THE SHELF BELOW MAPS'],['BADGES','YOUR BADGES ARE ON THE REWARDS BOARD BEHIND YOU']].forEach(([name,tip],i)=>{
+[['SKINS','SELECT AN APE ALONG THE OUTER WALL'],['GUN SKINS','VISIT THE COLLECTION WALL OR WARDROBE'],['BADGES','YOUR BADGES ARE ON THE REWARDS BOARD BEHIND YOU']].forEach(([name,tip],i)=>{
   const [x,z]=on(CU.x,CU.z,CU.ry,0,.02);
   plate(.88,.24,x,1.7-i*.3,z,CU.ry,(g,w,h)=>{fill(g,0,0,w,h,'#4a1f96','#a23cff'); label(g,name,w/2,h/2,34);},()=>result.userData.draw([tip]));
 });
@@ -1209,14 +1209,8 @@ plate(2,2.25,TP.x,1.82,TP.z,TP.ry,(g,w,h)=>{
   label(g,'MONK COINS  '+coins,w/2,h-46,34,'#ffc93c');
 });
 // start
-plate(1.15,.227,0,.402,HALL.front+.35,0,(g,w,h)=>{fill(g,0,0,w,h,'#9b30ff','#fff',5); label(g,'START MATCH',w/2,h/2,39,'#fff','center',w-28);},()=>start());
-// gun rack under the maps
-GUNS.forEach(([name],i)=>{
-  const x=shelfSlot(i), m=new THREE.Group(), show=model(i);
-  show.scale.setScalar(1.15); show.rotation.y=-Math.PI/2; show.position.set(-.05,.14,0); m.add(show); m.position.set(x,.5,HALL.shelfZ); scene.add(m);
-  buttons.push({m,ry:0,b:[-.39,-.12,-.15,.39,.4,.15],click:()=>equip(i),draw(){}});
-  plate(.89,.155,x,.332,HALL.shelfZ+.23,0,(g,w,h)=>{fill(g,0,0,w,h,weapon===i?'#9b30ff':'#2a1650','#a23cff',3); label(g,name,w/2,h/2,24,'#fff','center',w-10);},()=>equip(i));
-});
+const countdownBoard=plate(1.15,.227,0,.402,HALL.front+.35,0,(g,w,h)=>{fill(g,0,0,w,h,'#5a2fb0','#fff',5); label(g,window.apeCountdownText||'WAITING FOR PLAYERS  0/2',w/2,h/2,28,'#fff','center',w-20);});
+window.setApeCountdown=t=>{if(window.apeCountdownText!==t){window.apeCountdownText=t; countdownBoard.draw();}};
 // skin line-up, three each side of where you stand
 SKINS.forEach((s,i)=>{
   const {x,z,ry}=skinStand(i);
@@ -1278,7 +1272,7 @@ function hall(){
     part(new THREE.BoxGeometry(w,.29,.083).rotateY(yaw),bx,.402,bz,0x201631);
   }
   frame({x:7.25,z:-.55,ry:-Math.PI/2},1.29,1.8,2.42);
-  box(0,0,HALL.shelfZ,5.84,.406,.42,0x342e52,false); glow.push(()=>box(0,.058,HALL.shelfZ+.213,5.84,.028,.018,0xb14bff,false));
+  
   box(0,3.58,HALL.mapZ-.21,6,.28,.4,0x8a849f,false);
   // Backdrop behind the central boards, with illuminated vertical accents.
   box(0,0,HALL.mapZ-.38,6.1,3.65,.28,0x29213f,false);
@@ -1310,7 +1304,7 @@ const conns={}, avatars={}, tv=new V(); let myPick=-1, tint=0, myTeam=-1, myRank
 const say=t=>{$('net').textContent=t;};
 const myName=()=>($('name').value.trim()||'APE').slice(0,12).toUpperCase();
 const xyz=v=>[v.x,v.y,v.z];
-const myState=()=>renderer.xr.isPresenting?[...xyz(torso.position),torso.rotation.y,...xyz(hands.left.mesh.position),...xyz(hands.right.mesh.position),gun.quaternion.x,gun.quaternion.y,gun.quaternion.z,gun.quaternion.w,weapon,skin,myPick,tint,myTeam,myRank,myTK,myW,myVote,myPlace].map(n=>+n.toFixed(3)):null;
+const myState=()=>renderer.xr.isPresenting?[...xyz(torso.position),torso.rotation.y,...xyz(hands.left.mesh.position),...xyz(hands.right.mesh.position),gun.quaternion.x,gun.quaternion.y,gun.quaternion.z,gun.quaternion.w,weapon,skin,myPick,tint,myTeam,myRank,myTK,myW,myVote,myPlace].map(n=>+n.toFixed(3)).concat(window.apePublicBadgeTicket||''):null;
 const fresh=n=>({n,t:0,hp:MAX_HP,k:0,d:0,s:null,at:Date.now(),back:0});
 const scoreboard=text(.36,.26); scoreboard.position.set(0,.18,0); scoreboard.rotation.x=-.5; scoreboard.visible=false; hands.left.mesh.add(scoreboard);
 
@@ -1972,7 +1966,7 @@ const screen_={draw(){
   const entry=isName?'NEW NAME':isCode?'ROOM CODE':'NEW COLOR';
   const hint=isColor?(typed?'ENTER to save   DEL to clear':'1–8 colors   9 gold   0 reset'):isCode?(typed?'DEL to edit   ENTER to join':'Type a code or ENTER for a new room'):typed?'DEL to edit   ENTER to save':'Type a name, then press ENTER';
   const status=isCode&&connection&&peer?'Connecting to '+connection+'…':msg||hint;
-  const sig=[field,typed,status,current,online,preview,tint].join('|');
+  const sig=[field,typed,status,current,online,preview,tint,window.apePlayerId,window.apePlayerBadge,window.apePlayerStatus].join('|');
   if(previous===sig)return;
   previous=sig;
   const white='#fffdf7',muted='#a5a9b2',gold='#ffcb88',green='#88ffae',rule='#35383e';
@@ -2018,7 +2012,8 @@ const screen_={draw(){
   box(356,377,752,111,'#121b1b');box(356,485,752,4,green);
   if(isColor&&typed)box(402,407,48,48,swatch(typed));
   type(value+(isColor&&typed?'':'_'),center,440,84,white,694,'center');
-  type(status,center,544,37,green,754,'center');
+  type(status,center,530,32,green,754,'center');
+  type('PRIVATE ID: '+(window.apePlayerId||'CONNECTING')+'  '+(window.apePlayerBadge==='NONE'?'':window.apePlayerBadge||''),center,577,25,gold,754,'center');
   monitorMap.needsUpdate=true;
 }};
 function travel(x,z,ry){
@@ -2272,7 +2267,9 @@ hostTick=()=>{const now=Date.now(), dt=Math.min(.5,(now-last)/1000); last=now;
   if(live&&Object.keys(P).length<2){live=false; win=null; endMsg='EVERYONE ELSE LEFT';}
   if(live)rules(now,dt);
   if(live&&now>=endsAt)byScore();
-  if(!live&&nextAt&&now>=nextAt){
+  const ready=Object.values(P).filter(q=>q.s&&now-q.at<3000).length;
+  if(!live){if(ready<2)nextAt=0; else if(!nextAt)nextAt=now+20000;}
+  if(!live&&ready>=2&&nextAt&&now>=nextAt){
     const maps=Object.keys(MAPS), counts=maps.map((_,i)=>Object.values(P).filter(q=>q.s&&q.s[16]===i).length), top=Math.max(...counts);
     if(top>0){const tied=maps.filter((_,i)=>counts[i]===top); chosen=tied[Math.floor(Math.random()*tied.length)];}
     nextAt=0; hostStart();
@@ -2282,6 +2279,7 @@ hostTick=()=>{const now=Date.now(), dt=Math.min(.5,(now-last)/1000); last=now;
   applySnap(m);
 };
 window.beginMapVote=()=>{if(live||nextAt)return; if(Object.values(P).filter(q=>q.s).length<2)return result.userData.draw(['WAITING FOR ANOTHER PLAYER TO JOIN']); nextAt=Date.now()+20000;};
+const countdownQuit=quit; quit=msg=>{nextAt=0; countdownQuit(msg); if(window.setApeCountdown)window.setApeCountdown('WAITING FOR PLAYERS  0/2');};
 const hostLeave=leave; leave=msg=>{if(isHost){nextAt=0; win=null;} hostLeave(msg);};
 /* what each player sees */
 const panel=(w,h,y)=>{const m=text(w,h); m.material.depthTest=false; m.material.fog=false; m.material.transparent=true; m.renderOrder=20; m.position.set(0,y,-1); m.visible=false; camera.add(m); return m;};
@@ -2291,6 +2289,7 @@ let was=false, seen=0, board='', nextText='', myGun=null;
 const snap0=applySnap; applySnap=m=>{
   const mine=m.p[peer.id], ended=was&&!m.live; was=m.live;
   snap0(m); if(!mine)return;
+  if(window.setApeCountdown){const n=Object.values(m.p).filter(q=>q.s).length; window.setApeCountdown(m.live?'MATCH IN PROGRESS':m.next>0?'STARTING IN '+Math.ceil(m.next)+'s':'WAITING FOR PLAYERS  '+Math.min(n,2)+'/2');}
   if(ended&&m.win){const won=m.win.includes(peer.id), draw=!m.win.length, pay=won?500:draw?300:200;
     coins+=pay; save(); pop(big,[won?'VICTORY':draw?'DRAW':'DEFEAT',m.end,'+'+pay+' MONK COINS'],won?'#1f9d45':draw?'#5a2fb0':'#c8262b',8); sfx(won?880:160,.5,.2);}
   if(m.ev&&m.ev[0]&&m.ev[0]!==seen){seen=m.ev[0]; pop(note,[m.ev[1]],'#2a1650',3); sfx(620,.06,.1);}
@@ -2659,12 +2658,12 @@ const dressUp=(group,w)=>{ // shared shapes, so nothing extra to load or free pe
   return o;
 };
 const drop1=drop; drop=id=>{const a=avatars[id]; if(a&&a.all.userData.deco)for(const o of Object.values(a.all.userData.deco))a.all.remove(o); drop1(id);};
-function tag(a,q){
+function tag(a,q,staffBadge=''){
   const rk=a.s[19]||1, place=a.s[23]||0, L=rk%1000, pr=rk/1000|0, team=snap.live&&snap.mode!=='FREE FOR ALL'&&snap.mode!=='GUN GAME';
   const c=a.tag.material.map.image, g=c.getContext('2d'), W=c.width, H=c.height;
   fill(g,0,0,W,H,team?(q.t?'#c8262b':'#2456d6'):'#2a1650',['#a23cff','#ffd700','#d8dee6','#d98a46'][place],10);
   badge(g,58,H/2,42,rankOf(L),pr);
-  label(g,(place?'#'+place+' ':'')+q.n,(W+110)/2,H*.33,44,'#fff','center',W-130); label(g,'LV '+L+' '+(pr?PRESTIGE[pr]+' ':'')+RANKS[rankOf(L)],(W+110)/2,H*.73,30,'#ffc93c','center',W-130);
+  label(g,(place?'#'+place+' ':'')+q.n,(W+110)/2,H*.33,44,'#fff','center',W-130); label(g,staffBadge?'★ '+staffBadge:'LV '+L+' '+(pr?PRESTIGE[pr]+' ':'')+RANKS[rankOf(L)],(W+110)/2,H*.73,30,staffBadge?'#ffdf6a':'#ffc93c','center',W-130);
   a.tag.material.map.needsUpdate=true;
 }
 const myDeco=new THREE.Group(); scene.add(myDeco);
@@ -2687,7 +2686,7 @@ const step1=step; step=(dt,frame)=>{
   if(ring)ring.position.set(torso.position.x,rig.position.y+FOOT+.04,torso.position.z);
   const mm=scene.getObjectByName('mirrorMe'); if(mm){const o=dressUp(mm,{crown:mineW.crown,aura:null}); if(o.crown){if(o.crown.parent!==mm)mm.add(o.crown); o.crown.position.y=1.5;}}
   for(const [id,a] of Object.entries(avatars)){const q=snap&&snap.p[id]; if(!q)continue;
-    const key=(a.s[19]||1)+':'+(a.s[23]||0); if(a.pk!==key){a.pk=key; tag(a,q);}
+    const staffBadge=window.apeVerifiedBadgeFor?.(id,a.s[24])||''; const key=(a.s[19]||1)+':'+(a.s[23]||0)+':'+staffBadge; if(a.pk!==key){a.pk=key; tag(a,q,staffBadge);}
     a.tag.position.y=a.body.position.y+1.88; // clear of the health bar and crown
     const o=dressUp(a.all,wants(a.s[19]||1,a.s[23]||0));
     if(o.crown)o.crown.position.copy(a.body.position).y+=1.5;
@@ -2910,7 +2909,7 @@ const shown=[];
 for(const b of buttons)for(const c of b.m.children)if(c.isMesh&&(c.scale.x===1.6||c.scale.x===1.2)&&Math.abs(c.rotation.y)>1.5)shown.push(c);
 const tags=[];
 const tag=(i,w,h,x,y,z,ry)=>{const m=text(w,h); m.position.set(x,y,z); m.rotation.y=ry; scene.add(m); m.userData.draw([RARITY[i][0]],RARITY[i][1]); tags.push(m);};
-GUNS.forEach((g,i)=>{tag(i,.72,.112,shelfSlot(i),.176,HALL.shelfZ+.231,0); tag(i,.4,.06,-1.16,.34+i*.36-.245,HALL.wardrobe-.03,Math.PI);
+GUNS.forEach((g,i)=>{tag(i,.4,.06,-1.16,.34+i*.36-.245,HALL.wardrobe-.03,Math.PI);
   const b=document.querySelectorAll('#pick button')[i]; if(b){const s=document.createElement('span'); s.textContent=RARITY[i][0]; s.style.cssText='display:block;color:'+RARITY[i][1]; b.append(s);}});
 const stripe=new THREE.Mesh(new THREE.BoxGeometry(.12,.008,.004),new THREE.MeshBasicMaterial({color:0xffffff,fog:false})); stripe.position.set(-.03,.17,.04); gun.add(stripe);
 
@@ -3571,18 +3570,18 @@ function orb(parent,x,y,z,r,c,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.S
 function novelty(i){const g=new THREE.Group();if(i===0){orb(g,0,0,0,.15,0xffdf24,1,.8,1.3);orb(g,0,.13,-.12,.09,0xffdf24);orb(g,0,.12,-.21,.045,0xff8020,1.3,.5,1);for(const x of [-.06,.06])orb(g,x,.16,-.16,.018,0x222222);}else if(i===1){orb(g,0,.07,-.08,.15,0xf2a5cf);orb(g,0,.07,-.21,.08,0xffd2e7,1,.8,.4);for(const x of [-.1,.1])orb(g,x,.19,-.06,.05,0xf2a5cf);for(const x of [-.05,.05])orb(g,x,.11,-.205,.015,0x222222);}else{block(g,0,-.05,0,.08,.18,.08,0xc48b53);orb(g,0,.09,0,.15,0x77e8ff);orb(g,0,.19,0,.1,0xffb5df);}return g;}
 const names=[...GUNS.map(g=>g[0]),'QUACK ATTACK','OINK-O-MATIC','ICE CREAM CHAOS'];
 // Free-standing gallery on the rear-left side of the lobby, facing the central walkway.
-const root=new THREE.Group();root.position.set(-4.5,0,6.5);root.rotation.y=Math.PI/2;gallery.add(root);
-block(root,0,1.4,-.22,4.65,2.8,.12,0x49317a);
-for(let j=0;j<14;j++)block(root,0,.13+j*.19,-.145,4.48,.025,.025,0x100b20);
-for(const x of [-2.32,2.32])block(root,x,1.4,-.12,.07,2.8,.16,0xffc93c);
-block(root,0,2.77,-.12,4.65,.06,.16,0xffc93c);
-const title=text(4.2,.30);title.position.set(0,2.51,-.12);title.userData.draw(['APE WARFARE  /  COLLECTION']);root.add(title);
-for(const x of [-2.20,2.20])block(root,x,1.42,-.025,.025,2.44,.025,0xc56bff);
-const help=text(4.2,.18);help.position.set(0,.15,-.10);help.userData.draw(['GRIP TO INSPECT  •  RELEASE TO RETURN']);root.add(help);
-names.forEach((name,i)=>{const x=(i%3-1)*1.48,y=2.02-Math.floor(i/3)*.68;
+const root=new THREE.Group();root.position.set(-12.6,0,2);root.rotation.y=Math.PI/2;gallery.add(root);
+block(root,0,1.4,-.22,6.65,2.8,.12,0x49317a);
+for(let j=0;j<14;j++)block(root,0,.13+j*.19,-.145,6.48,.025,.025,0x100b20);
+for(const x of [-3.32,3.32])block(root,x,1.4,-.12,.07,2.8,.16,0xffc93c);
+block(root,0,2.77,-.12,6.65,.06,.16,0xffc93c);
+const title=text(6.2,.30);title.position.set(0,2.51,-.12);title.userData.draw(['APE WARFARE  /  COLLECTION']);root.add(title);
+for(const x of [-3.20,3.20])block(root,x,1.42,-.025,.025,2.44,.025,0xc56bff);
+const help=text(6.2,.18);help.position.set(0,.15,-.10);help.userData.draw(['GRIP TO INSPECT  •  RELEASE TO RETURN']);root.add(help);
+names.forEach((name,i)=>{const x=(i%3-1)*2.12,y=2.02-Math.floor(i/3)*.68;
 for(const dx of [-.22,.22])block(root,x+dx,y-.09,-.04,.045,.055,.20,0x9a87b4);
-block(root,x,y-.25,-.075,1.30,.19,.06,0x100b20);
-const label=text(1.24,.16);label.position.set(x,y-.25,-.035);label.userData.draw([name]);root.add(label);
+block(root,x,y-.25,-.075,1.86,.19,.06,0x100b20);
+const label=text(1.80,.16);label.position.set(x,y-.25,-.035);label.userData.draw([name]);root.add(label);
 const mount=new THREE.Group();mount.position.set(x,y,.10);root.add(mount);const prop=i<GUNS.length?model(i):novelty(i-GUNS.length);prop.rotation.y=-Math.PI/2;mount.add(prop);items.push({mount,prop,side:null});});
 function put(it){it.mount.add(it.prop);it.prop.position.set(0,0,0);it.prop.quaternion.setFromAxisAngle(new V(0,1,0),-Math.PI/2);it.side=null;}
 const prior=step;step=(dt,frame)=>{prior(dt,frame);gallery.visible=lobby;if(!lobby){for(const side of Object.keys(held)){if(held[side])put(held[side]);held[side]=null;}return;}for(const side of ['left','right']){const src=Array.from(frame.session.inputSources).find(s=>s.handedness===side);const grip=!!src?.gamepad?.buttons?.[1]?.pressed;const fresh=grip&&!wasGrip[side];wasGrip[side]=grip;const hand=hands[side].mesh;if(held[side]){if(!grip){put(held[side]);held[side]=null;}continue;}if(!fresh)continue;const p=hand.getWorldPosition(new V());let best=null,dist=.35;for(const it of items){if(it.side)continue;const d=it.mount.getWorldPosition(new V()).distanceTo(p);if(d<dist){best=it;dist=d;}}if(best){held[side]=best;best.side=side;hand.add(best.prop);best.prop.position.set(0,0,-.13);best.prop.rotation.set(0,0,0);}}};
@@ -3593,7 +3592,7 @@ const prevBuild=build;build=name=>{prevBuild(name);gallery.visible=name==='LOBBY
 /* Lightweight cartoon festival decorations, lobby only. */
 {
 const festival=new THREE.Group(); scene.add(festival);
-const banner=text(3.8,.48);banner.userData.draw(['WELCOME, MONKE!'],'#8b46c9');banner.position.set(0,5.3,-.95);festival.add(banner);
+const banner=text(3.8,.48);banner.userData.draw(["WELCOME, MONKE!"],'#8b46c9');banner.position.set(0,5.3,-.95);festival.add(banner);
 const previous=build;build=name=>{previous(name);festival.visible=name==='LOBBY';};festival.visible=lobby;
 }
 </script>
@@ -3606,5 +3605,98 @@ const previous=build;build=name=>{previous(name);festival.visible=name==='LOBBY'
 #ui{position:fixed;bottom:0;left:0;right:0;background:none!important;padding:24px!important;max-height:none;overflow:visible;pointer-events:none;z-index:10}
 #ui #go{pointer-events:auto;font-size:20px;padding:14px 34px;margin:0;box-shadow:0 4px 0 #482582}
 </style>
+<script>
+/* Player service: private account address and authenticated cosmetic gifts. */
+(()=>{
+'use strict';
+const API="https://ape-warfare-player-service.nativetuna64.chatgpt.site/api/player";
+const VERIFY_KEY={"kty":"EC","x":"ut-UrV9HZF8OCPhOzwroDeamCHbqaW7oq8-ip3kS2TM","y":"xcwVVVMoeeHGqyv2rV2vmbHFFiSH6b72WlxLpKpYx1Y","crv":"P-256"};
+const roles=new Set(['NONE','OWNER','MODERATOR','DEVELOPER','VIP','CREATOR']);
+const enc=new TextEncoder(),hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+const keyName='apewarfare-private-player-token-v1',codeKey='apewarfare-player-code-v2';
+let privateToken='',currentId='',giftIdentity='',badge='NONE',status='CONNECTING',polling=false,lastGift=0,lastGiftAt=0,verifyKeyPromise=null;
+window.apePlayerId='';window.apePlayerBadge='NONE';window.apePlayerStatus=status;window.apePublicBadgeTicket='';
+const panel=text(.65,.16);panel.position.set(-.26,-.32,-1.15);panel.material.depthTest=false;panel.material.depthWrite=false;panel.material.fog=false;panel.renderOrder=100;panel.visible=false;camera.add(panel);
+const dom=document.createElement('div');dom.id='ape-private-player';dom.style.cssText='position:fixed;top:12px;left:12px;z-index:11;max-width:calc(100vw - 24px);padding:10px 13px;background:#1c1239eF;border:1px solid #a765ef;color:#fff;border-radius:9px;font:700 13px/1.4 system-ui,sans-serif;text-align:left;box-shadow:0 4px 12px #0005;';
+const heading=document.createElement('div');heading.textContent='YOUR PRIVATE PLAYER ID';heading.style.color='#ffd36b';
+const idEl=document.createElement('div');idEl.style.cssText='font:700 15px/1.6 monospace;user-select:all;';
+const detail=document.createElement('div');detail.style.cssText='font-size:12px;color:#e5d4ff';
+const copy=document.createElement('button');copy.type='button';copy.textContent='Copy ID';copy.style.cssText='color:#281c42;background:#ffd36b;border:0;border-radius:5px;font:700 12px system-ui;padding:6px 10px;margin-top:6px;';
+copy.addEventListener('click',async()=>{if(!currentId)return;try{await navigator.clipboard.writeText(currentId);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy ID',1500);}catch(e){const selection=window.getSelection();if(selection){const range=document.createRange();range.selectNodeContents(idEl);selection.removeAllRanges();selection.addRange(range);}copy.textContent='Select and copy';}});
+dom.append(heading,idEl,detail,copy);document.body.append(dom);
+let lastDraw='';
+function repaint(){
+ const message=lastGift&&Date.now()-lastGiftAt<12000?'+'+lastGift+' MONK COINS RECEIVED':status;
+ const title=badge==='NONE'?'PLAYER':badge;
+ const sig=[currentId,title,message].join('|');if(sig===lastDraw)return;lastDraw=sig;
+ panel.userData.draw(['YOUR PRIVATE PLAYER ID',currentId||'CONNECTING…',title+'  •  '+message],'#271748');
+ idEl.textContent=currentId||'CONNECTING…';detail.textContent=title+' · '+message;copy.disabled=!currentId;
+ window.apePlayerId=currentId;window.apePlayerBadge=badge;window.apePlayerStatus=status;
+}
+function setStatus(s){status=s;repaint();}
+function visibility(){const vr=renderer.xr.isPresenting;dom.style.display=vr?'none':'';panel.visible=vr&&lobby;}
+renderer.xr.addEventListener('sessionstart',visibility);renderer.xr.addEventListener('sessionend',visibility);
+const baseStep=step;step=(dt,frame)=>{baseStep(dt,frame);panel.visible=lobby&&renderer.xr.isPresenting;};
+const cache=new Map();
+window.apeVerifiedBadgeFor=(id,ticket)=>{
+ if(typeof id!=='string'||typeof ticket!=='string'||ticket.length>400||!ticket)return '';
+ const old=cache.get(id);if(old&&old.ticket===ticket)return old.valid&&old.exp>Date.now()?old.role:'';
+ const parts=ticket.split('|');const [r,p,e,sig]=parts,exp=Number(e);
+ if(parts.length!==4||r==='NONE'||!roles.has(r)||p!==id||!Number.isSafeInteger(exp)||exp<=Date.now()||exp>Date.now()+180000||!/^([a-f0-9]{128})$/.test(sig))return '';
+ const entry={ticket,role:r,exp,valid:false};cache.set(id,entry);
+ if(cache.size>24)cache.delete(cache.keys().next().value);
+ if(!verifyKeyPromise)verifyKeyPromise=crypto.subtle.importKey('jwk',VERIFY_KEY,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+ verifyKeyPromise.then(key=>crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,new Uint8Array(sig.match(/../g).map(x=>parseInt(x,16))),enc.encode(parts.slice(0,3).join('|')))).then(ok=>{if(cache.get(id)===entry)entry.valid=ok;}).catch(()=>{});
+ return '';
+};
+async function applyGift(total){
+ if(!Number.isSafeInteger(total)||total<0)return;
+ const apply=()=>{
+  let v={};try{v=JSON.parse(localStorage.getItem('apewarfare'))||{};}catch(e){}
+  const stored=v.ownerGiftId===giftIdentity&&Number.isSafeInteger(v.ownerGiftTotal)?v.ownerGiftTotal:0;
+  const local=ownerGiftId===giftIdentity?ownerGiftTotal:0;
+  const applied=Math.max(stored,local);
+  if(total<=applied){if(stored>local){coins+=stored-local;ownerGiftTotal=stored;ownerGiftId=giftIdentity;}return;}
+  const delta=total-applied;
+  const before=coins+Math.max(0,stored-local);
+  // Store the gift total and coin balance together, then update memory only after saving.
+  localStorage.setItem('apewarfare',JSON.stringify({coins:before+delta,owned,skin,ownerGiftTotal:total,ownerGiftId:giftIdentity}));
+  coins=before+delta;ownerGiftTotal=total;ownerGiftId=giftIdentity;lastGift=delta;lastGiftAt=Date.now();
+  try{for(const b of buttons)b.draw();}catch(e){}
+ };
+ if(navigator.locks?.request)await navigator.locks.request('apewarfare-player-gift',apply);else apply();
+}
+async function sync(){
+ if(!privateToken||polling)return;polling=true;
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),8000);
+ try{
+  const roomPeer=peer?.open?peer.id:'';
+  const response=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:privateToken,peer:roomPeer,idVersion:2}),credentials:'omit',cache:'no-store',signal:abort.signal});
+  if(!response.ok)throw Error('Player service unreachable');
+  const data=await response.json();if(typeof data.id!=='string'||!/^\d{8}$/.test(data.id)||!roles.has(data.badge))throw Error('Invalid player response');
+  currentId=data.id;try{localStorage.setItem(codeKey,JSON.stringify({account:giftIdentity,code:currentId}));}catch(e){}
+  badge=data.badge;window.apePublicBadgeTicket=roomPeer&&peer?.id===roomPeer&&typeof data.ticket==='string'?data.ticket:'';
+  await applyGift(data.coins);setStatus('CONNECTED');
+ }catch(e){setStatus('OFFLINE • RETRYING');}
+ finally{clearTimeout(timer);polling=false;}
+}
+async function init(){
+ repaint();visibility();
+ try{
+  if(!crypto.subtle)throw Error('Secure context required');
+  privateToken=localStorage.getItem(keyName)||'';
+  if(!/^[a-f0-9]{64}$/.test(privateToken)){privateToken=hex(crypto.getRandomValues(new Uint8Array(32)));localStorage.setItem(keyName,privateToken);if(localStorage.getItem(keyName)!==privateToken)throw Error('Storage unavailable');}
+  giftIdentity='AW-'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(privateToken)))).slice(0,20).toUpperCase();
+  try{const cached=JSON.parse(localStorage.getItem(codeKey)||'null');if(cached?.account===giftIdentity&&typeof cached.code==='string'&&/^\d{8}$/.test(cached.code))currentId=cached.code;}catch(e){}
+  repaint();void sync();
+  setInterval(()=>{void sync();repaint();},25000);
+  setInterval(repaint,1000);
+  addEventListener('online',sync);renderer.xr.addEventListener('sessionstart',sync);
+ }catch(e){privateToken='';setStatus('STORAGE / HTTPS REQUIRED');}
+}
+void init();
+})();
+
+</script>
 </body>
 </html>
