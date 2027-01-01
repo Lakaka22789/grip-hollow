@@ -168,7 +168,7 @@ const torso=new THREE.Group(); scene.add(torso);
 blob(.17,0x2b2b33,torso,0,0,.08).scale.set(1.25,1.15,.8); blob(.11,0xe8e2d8,torso,0,0,-.02);
 
 /* ---------- Movement ---------- */
-const HAND=.08, ARM=1.2, FOOT=.5, BOOST=.45, TOP_SPEED=9.5; // extra ground speed per push, fastest push-off // hand radius, arm reach, virtual ground above real floor
+const HAND=.08, ARM=1.35, BOOST=.45, TOP_SPEED=7.5; let FOOT=.8, fitted=false; const hist=[]; // extra ground speed per push, fastest push-off // hand radius, arm reach, virtual ground above real floor
 const vel=new V(); let yaw=0, grounded=false, turned=false;
 
 // Pushes a sphere out of every solid box. Returns the last contact normal, or null.
@@ -197,6 +197,8 @@ function step(dt,frame){
   const ref=renderer.xr.getReferenceSpace(), view=frame.getViewerPose(ref);
   if(!view)return;
   const head=new V().copy(view.transform.position);
+  // same low gorilla height for everyone, tall, short or seated (press Y to measure again)
+  if(!fitted&&head.y>.5){fitted=true; FOOT=clamp(head.y-.75,.4,1.2); respawn(); return;}
   const move=new V(); let touching=0, jump=false, turn=0;
 
   for(const src of frame.session.inputSources){
@@ -205,7 +207,7 @@ function step(dt,frame){
     if(!h||!pose||!src.gamepad)continue;
     const down=i=>!!(src.gamepad.buttons[i]&&src.gamepad.buttons[i].pressed);
     if(src.handedness==='right'){turn=src.gamepad.axes[2]||0;jump=down(4);}
-    else if(down(5))return respawn();
+    else if(down(5)){fitted=false; return;}
     const grip=down(1);
     const target=toWorld(new V().copy(pose.transform.position).sub(head).multiplyScalar(ARM).add(head));
 
@@ -245,10 +247,13 @@ function step(dt,frame){
       for(const h of ground)for(const v of [h.anchor,h.at,h.mesh.position]){v.x+=dx; v.z+=dz;} // hands travel with you
     }
     rig.position.add(move);
-    vel.lerp(move.divideScalar(dt),.35).clampLength(0,TOP_SPEED); // momentum for push-off jumps
+    // like Gorilla Tag: launch with the average of the last few frames, so a push is not lost as your hand slows
+    hist.push(move.divideScalar(dt)); if(hist.length>8)hist.shift();
+    vel.set(0,0,0); for(const v of hist)vel.addScaledVector(v,1.1/hist.length);
+    vel.clampLength(0,TOP_SPEED); if(vel.length()<.4)vel.set(0,0,0); // momentum for push-off jumps
   }else{
-    vel.y-=9.8*dt;
-    if(grounded){const f=Math.max(0,1-5*dt);vel.x*=f;vel.z*=f;}
+    hist.length=0; vel.y-=9.8*dt;
+    if(grounded){const f=Math.max(0,1-2.5*dt);vel.x*=f;vel.z*=f;}
     vel.clampLength(0,14);
     rig.position.addScaledVector(vel,dt);
   }
@@ -283,7 +288,7 @@ go.onclick=async()=>{
     const session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor']});
     session.addEventListener('end',idle);
     await renderer.xr.setSession(session);
-    respawn(); showPlayer(true);
+    fitted=false; respawn(); showPlayer(true);
   }catch(e){go.textContent='VR failed: '+e.message;}
 };
 addEventListener('resize',()=>{
@@ -1365,7 +1370,7 @@ function show(id,p){
 function netFrame(k=.35){
   for(const id in avatars){
     const a=avatars[id], s=a.s;
-    a.body.position.lerp(tv.set(s[0],s[1]-.6,s[2]),k); a.body.rotation.y=s[3]+Math.PI;
+    a.body.position.lerp(tv.set(s[0],s[1]-.3,s[2]),k); a.body.rotation.y=s[3]+Math.PI;
     a.L.position.lerp(tv.set(s[4],s[5],s[6]),k); a.R.position.lerp(tv.set(s[7],s[8],s[9]),k);
     a.L.rotation.y=a.R.rotation.y=s[3]; a.gun.position.copy(a.R.position); a.gun.quaternion.set(s[10],s[11],s[12],s[13]);
     const turn=new THREE.Quaternion().setFromAxisAngle(UP,s[3]);
@@ -1494,7 +1499,7 @@ if(THREE.Reflector){
     camera.getWorldPosition(P); if(P.distanceTo(mir.position)>7)return;
     if(worn!==skin){body.traverse(o=>o.geometry&&o.geometry.dispose()); body.remove(...body.children); body.add(skinApe(skin,true)); worn=skin;}
     camera.getWorldDirection(D); D.y=0; D.normalize();
-    body.position.set(P.x-D.x*.3,P.y-1.07,P.z-D.z*.3); body.rotation.y=Math.atan2(D.x,D.z);
+    body.position.set(P.x-D.x*.3,Math.max(0,P.y-1.07),P.z-D.z*.3); body.rotation.y=Math.atan2(D.x,D.z);
     const t=torso.visible; torso.visible=false; body.visible=true;
     draw.call(mir,r,sc,c);
     torso.visible=t; body.visible=false;
@@ -1536,6 +1541,72 @@ const plainEquip=equip; equip=i=>{ // remembers your choice, wherever you make i
 };
 let last=null; try{last=localStorage.getItem('apewarfare-gun');}catch(e){}
 equip(last!==null&&GUNS[+last]?+last:weapon);}
+</script>
+<script>
+/* ===== Smoother gorilla arms (yours and other players') ===== */
+const orb=(x,y,z,r,c,sx=1,sy=1,sz=1)=>{const g=new THREE.IcosahedronGeometry(r,1); g.scale(sx,sy,sz); part(g,x,y,z,c);};
+const rod=(len,r0,r1,c)=>{const g=new THREE.CylinderGeometry(r1,r0,len,10,1,true); g.rotateX(-Math.PI/2); part(g,0,0,-len/2,c);};
+digit=(parent,x,y,z,w,a,b,c1,c2)=>{const base=new THREE.Group(), tip=new THREE.Group(), r=w*.54;
+  orb(0,0,0,r*1.12,c1); rod(a,r,r*.92,c1); base.add(mesh());
+  orb(0,0,0,r*.94,c2); rod(b,r*.92,r*.8,c2); orb(0,0,-b,r*.8,c2); tip.add(mesh());
+  base.position.set(x,y,z); tip.position.z=-a; base.add(tip); parent.add(base); return [base,tip];};
+function paw(i,s){ // rounded palm, leather pad, four fingers and a thumb
+  const {fur,dark}=SKINS[i], k=ARM_SIZE, hand=new THREE.Group();
+  orb(0,0,-.015*k,.1*k,fur,1.1,.62,1.05); orb(0,0,.06*k,.064*k,fur); orb(0,-.036*k,-.025*k,.07*k,dark,1.15,.45,1.1);
+  if(i===4)Spike(0,.08*k,0,.022,.07,ICE,.4);
+  hand.add(mesh());
+  const fingers=[0,1,2,3].map(j=>digit(hand,s*(1.5-j)*.048*k,0,-.09*k,(j===3?.042:.048)*k,.068*k,.054*k,fur,dark));
+  return {hand,fingers,thumb:digit(hand,s*.092*k,-.02*k,-.005*k,.058*k,.062*k,.05*k,fur,dark)};
+}
+limbMesh=(i,s)=>{
+  const {fur,dark}=SKINS[i], k=ARM_SIZE/.7, all=new THREE.Group();
+  const piece=draw=>{const g=new THREE.Group(); draw(); g.add(mesh()); all.add(g); return g;};
+  const muscle=pts=>part(new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.Vector2(r*k,y)),12),0,0,0,fur);
+  const shoulder=piece(()=>orb(0,0,0,.092*k,fur)), upper=piece(()=>muscle([[.08,0],[.083,.3],[.07,.7],[.056,1]]));
+  const elbow=piece(()=>orb(0,0,0,.058*k,fur)), fore=piece(()=>muscle([[.055,0],[.076,.25],[.074,.5],[.055,.8],[.048,1]]));
+  const cuff=piece(()=>{orb(0,0,0,.05*k,fur); part(new THREE.TorusGeometry(.052*k,.011*k,5,14).rotateX(Math.PI/2),0,-.015,0,i===5?GOLD:dark);});
+  if(i===3){const c=s<0?CYAN:PURPLE; for(const [g,r] of [[upper,.08],[fore,.075]])glowOn(g,()=>Bx(-s*r*k,.45,0,.012,.6,.012,c));}
+  if(i===4){Spike(-s*.07*k,.04,0,.035,.12,ICE); shoulder.add(mesh()); Spike(-s*.05*k,0,.02,.025,.08,ICE); elbow.add(mesh());}
+  all.userData={shoulder,upper,elbow,fore,cuff}; return all;
+};
+armMesh=(i,s)=>{const all=new THREE.Group(), limb=limbMesh(i,s), {hand,fingers,thumb}=paw(i,s); all.add(limb,hand); all.userData={limb,hand,fingers,thumb,curl:[0,0]}; return all;};
+handMesh=(i,s)=>{const {hand,fingers}=paw(i,s); for(const [a,b] of fingers){a.rotation.x=-.5; b.rotation.x=-.6;} return hand;};
+setSkin(skin);
+</script>
+<script>
+/* ===== No gun in the lobby; vote for a map by standing on its square ===== */
+{const SPOTS=Object.keys(MAPS).map((name,i)=>({name,x:i<3?-2.3:2.3,z:1.5+i%3*1.3,n:0}));
+let votes={}, shown=''; const myId=()=>peer?peer.id:'me', ghost=new THREE.MeshBasicMaterial({visible:false});
+SPOTS.forEach((s,i)=>{const b=plate(1.1,1.1,s.x,.02,s.z,0,(g,W,H)=>{
+  fill(g,0,0,W,H,votes[myId()]===i?'#9b30ff':'#1a1030','#ffc93c',10);
+  if(THUMBS[i].width)g.drawImage(THUMBS[i],16,16,W-32,H*.55);
+  label(g,s.name,W/2,H*.72,30,'#fff','center',W-20); label(g,s.n+(s.n===1?' VOTE':' VOTES'),W/2,H*.88,34,'#ffc93c');
+}); b.m.rotation.x=-Math.PI/2; b.draw();});
+const shootFire=fire; fire=(src,pulled)=>{ // lobby: the trigger only points and picks, nothing is fired
+  if(!lobby)return shootFire(src,pulled); if(!pulled)return;
+  const o=gun.position, d=new V(0,0,-1).applyQuaternion(gun.quaternion); let best=wall(o,d), hit=null;
+  for(const b of buttons){if(!b.m.visible)continue; const t=ray(o.clone().sub(b.m.position).applyAxisAngle(UP,-(b.ry||0)),d.clone().applyAxisAngle(UP,-(b.ry||0)),b.b); if(t<best){best=t; hit=b;}}
+  if(!hit)return;
+  if(hit.m.position.z===-.32)result.userData.draw(['STAND ON A SQUARE TO VOTE']); else hit.click();
+  for(const x of buttons)x.draw();
+};
+const oldStep=step; step=(dt,frame)=>{
+  oldStep(dt,frame);
+  gun.material=lobby?ghost:lam; laser.position.z=lobby?.33:0;
+  for(const id in avatars)avatars[id].gun.visible=!lobby;
+  if(!lobby)return;
+  for(const m of targets)m.visible=false;
+  const ps=peer&&snap?Object.entries(snap.p).filter(([,p])=>p.s).map(([id,p])=>[id,p.s[0],p.s[2]]):[['me',torso.position.x,torso.position.z]];
+  for(const id in votes)if(!ps.some(p=>p[0]===id))delete votes[id];
+  for(const [id,x,z] of ps){const i=SPOTS.findIndex(s=>Math.abs(x-s.x)<.55&&Math.abs(z-s.z)<.55); if(i>=0)votes[id]=i;}
+  SPOTS.forEach((s,i)=>s.n=Object.values(votes).filter(v=>v===i).length);
+  const top=Math.max(...SPOTS.map(s=>s.n));
+  if(top&&!SPOTS.some(s=>s.name===chosen&&s.n===top))chosen=SPOTS.find(s=>s.n===top).name;
+  const key=SPOTS.map(s=>s.n)+'|'+votes[myId()]+chosen;
+  if(key!==shown){shown=key; for(const b of buttons)b.draw();}
+};
+const oldBuild=build; build=name=>{oldBuild(name); votes={}; shown='';};
+result.userData.draw(['STAND ON A SQUARE TO VOTE FOR A MAP']);}
 </script>
 </body>
 </html>
