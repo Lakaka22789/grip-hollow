@@ -36,7 +36,7 @@ h1{display:none}#net{font-size:13px;margin-bottom:8px}input{background:#1d1236;c
 <div id="net" role="status" aria-live="polite">Not connected: join a room to play</div>
 <button type="button" id="deskPreview">Try keyboard</button>
 <button id="go" disabled>Checking for VR</button>
-<details id="aw-help"><summary>Controls &amp; lobby guide</summary><p>Choose KEYBOARD in the lobby. Use the up and down keys, the left stick or the screen to select Code, Name or Color. Tap with an index finger or aim and use the trigger. DEL corrects a mistake. ENTER confirms. LOBBY takes you back. Push off the floor with your hands to move. A jumps, the right stick turns and Y recentres you. Join a room to play. The host can start with two players. In a match, use the trigger to shoot, B to reload and X to leave.</p><p>Visit the collection wall to inspect items. Grip to hold and release to return. Public matchmaking looks for occupied rooms first.</p></details>
+<details id="aw-help"><summary>Controls &amp; lobby guide</summary><p>Choose KEYBOARD in the lobby. Use the up and down keys, the left stick or the screen to select Code, Name, Color or Player ID. Tap with an index finger or aim and use the trigger. DEL corrects a mistake. ENTER confirms. LOBBY takes you back. Push off the floor with your hands to move. A jumps, the right stick turns and Y recentres you. Join a room to play. The host can start with two players. In a match, use the trigger to shoot, B to reload and X to leave.</p><p>Visit the collection wall to inspect items. Grip to hold and release to return. Public matchmaking looks for occupied rooms first.</p></details>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -326,7 +326,7 @@ addEventListener('resize',()=>{
   if(renderer.xr.isPresenting)return;
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight);
 });
-let terminal=null,careerGunKills=i=>0;
+let terminal=null,careerGunKills=i=>0,updateWardrobeMirror=()=>{};
 const clock=new THREE.Clock(); let t=0;
 renderer.setAnimationLoop((time,frame)=>{
   const dt=Math.max(0.001,Math.min(clock.getDelta()||0.001,1/36)); t+=dt;
@@ -336,6 +336,7 @@ renderer.setAnimationLoop((time,frame)=>{
     if(![rig.position.x,rig.position.y,rig.position.z,vel.x,vel.y,vel.z].every(Number.isFinite)){respawn();hist.length=0;wallN=null;}
   }
   else if(!terminal?.preview()){camera.position.set(Math.sin(t*.2)*.8,2.6,8.5);camera.lookAt(0,.9,0);}
+  if(frame)try{updateWardrobeMirror();}catch(e){if(window.lastMirrorError!==String(e)){window.lastMirrorError=String(e);console.warn('Wardrobe mirror paused',e);}}
   renderer.render(scene,camera);
 });
 </script>
@@ -1197,7 +1198,7 @@ const mapKeys=Object.keys(MAPS).map((name,i)=>plate(.96,.72,(i%3-1)*1.01,2.22-Ma
 },()=>chosen=name));
 // customisation
 plate(1.05,1.25,CU.x,1.45,CU.z,CU.ry,(g,w,h)=>{fill(g,0,0,w,h,'#140d28','#3a2a63',10); label(g,'CUSTOMIZATION',w/2,34,30,'#fff','center',w-24);});
-[['SKINS','SELECT AN APE ALONG THE OUTER WALL'],['GUN SKINS','VISIT THE COLLECTION WALL OR WARDROBE'],['BADGES','YOUR BADGES ARE ON THE REWARDS BOARD BEHIND YOU']].forEach(([name,tip],i)=>{
+[['SKINS','SELECT AN APE ALONG THE OUTER WALL'],['GUN SKINS','VISIT THE COLLECTION WALL BY THE RANGE OR WARDROBE'],['BADGES','YOUR BADGES ARE ON THE REWARDS BOARD BEHIND YOU']].forEach(([name,tip],i)=>{
   const [x,z]=on(CU.x,CU.z,CU.ry,0,.02);
   plate(.88,.24,x,1.7-i*.3,z,CU.ry,(g,w,h)=>{fill(g,0,0,w,h,'#4a1f96','#a23cff'); label(g,name,w/2,h/2,34);},()=>result.userData.draw([tip]));
 });
@@ -1516,9 +1517,9 @@ const fillDress=dress; dress=name=>{
   fillDress(name); // draws the new cover and adds the crate and stone detail
 };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
 <script>
 /* ===== Wardrobe behind the lobby spawn, with a mirror where the clothes hang ===== */
+let wardrobeAvatar;
 {const WZ=HALL.wardrobe, wd=new THREE.Group(); scene.add(wd);
 const B=(x,y,z,w,h,d,c,ry=0)=>{const g=new THREE.BoxGeometry(w,h,d); g.rotateY(ry); part(g,x,y,z,c);};
 const WOODW=0x4a2a78, INNER=0x24123f, TRIM=0xffc93c;
@@ -1544,27 +1545,72 @@ GUNS.forEach(([name],i)=>{ // your guns, on the right
   buttons.push({m,ry:0,b:[-.45,-.15,-.15,.45,.2,.15],click:()=>equip(i),draw(){}});
   sign(.8,.09,-1.16,y-.17,()=>name,18,()=>weapon===i,()=>equip(i));
 });
-// mirror: your real arms and gun show in it, plus a head and body wearing your skin
-const geo=new THREE.PlaneGeometry(1.14,2), body=new THREE.Group(); body.name='mirrorMe'; body.visible=false; scene.add(body);
-const mir=THREE.Reflector?new THREE.Reflector(geo,{textureWidth:384,textureHeight:672}):new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x8fa6d8}));
-mir.position.set(0,1.1,WZ+.3); mir.rotation.y=Math.PI; wd.add(mir);
-if(THREE.Reflector){
-  const draw=mir.onBeforeRender, P=new V(), D=new V(); let worn=-1;
-  const mirrorMaterial=mir.material;
-  const vrMirrorMaterial=new THREE.MeshBasicMaterial({color:0x8fa6d8});
-  const mirrorMode=()=>{mir.material=renderer.xr.isPresenting?vrMirrorMaterial:mirrorMaterial;};
-  renderer.xr.addEventListener("sessionstart",mirrorMode);
-  renderer.xr.addEventListener("sessionend",()=>{mir.material=mirrorMaterial;});
-  mir.onBeforeRender=(r,sc,c)=>{
-    if(r.xr.isPresenting)return;
-    camera.getWorldPosition(P); if(P.distanceTo(mir.position)>7)return;
-    if(worn!==skin+":"+tint){body.traverse(o=>o.geometry&&o.geometry.dispose()); body.remove(...body.children); body.add(coloredAvatar(skin,tint,()=>skinApe(skin,true))); worn=skin+":"+tint;}
-    camera.getWorldDirection(D); D.y=0; D.normalize();
-    body.position.set(P.x-D.x*.3,Math.max(0,P.y-1.07),P.z-D.z*.3); body.rotation.y=Math.atan2(D.x,D.z);
-    const t=torso.visible; torso.visible=false; body.visible=true;
-    try {draw.call(mir,r,sc,c);} finally {torso.visible=t; body.visible=false;}
-  };
+// Live, private avatar mirror. Render only a small separate scene, not the entire lobby.
+const mw=1.14,mh=2,mirrorZ=WZ+.3,mirrorY=1.1;
+const mirrorScene=new THREE.Scene(); mirrorScene.background=new THREE.Color(0x655785);
+mirrorScene.add(new THREE.HemisphereLight(0xffffff,0x4a3b66,.8));
+const mirrorLight=new THREE.DirectionalLight(0xfff0d8,.65);mirrorLight.position.set(5,10,3);mirrorScene.add(mirrorLight);
+const mirrorFloor=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshLambertMaterial({color:0x44345f}));
+mirrorFloor.rotation.x=-Math.PI/2;mirrorFloor.position.set(0,-.015,WZ-8);mirrorScene.add(mirrorFloor);
+const body=wardrobeAvatar=new THREE.Group();body.name='mirrorMe';mirrorScene.add(body);
+const mirrorCamera=new THREE.PerspectiveCamera(65,mw/mh,.05,30);
+const rt=new THREE.WebGLRenderTarget(320,560,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false});
+rt.texture.wrapS=THREE.ClampToEdgeWrapping;rt.texture.repeat.x=-1;rt.texture.offset.x=1;
+const mirrorMaterial=new THREE.MeshBasicMaterial({color:0x8fa6d8,fog:false});
+const mir=new THREE.Mesh(new THREE.PlaneGeometry(mw,mh),mirrorMaterial);
+mir.name='Live wardrobe mirror';mir.position.set(0,mirrorY,mirrorZ);mir.rotation.y=Math.PI;wd.add(mir);
+// Copy only transforms and mesh references, never clone userData or duplicate geometry.
+const proxies={left:null,right:null};let worn='',last=-Infinity,pauseUntil=0;
+const P=new V(),D=new V(),toward=new V(),headQ=new THREE.Quaternion();
+function proxyNode(src,pairs){
+  const dst=src.isMesh?new THREE.Mesh(src.geometry,src.material):new THREE.Group();
+  dst.frustumCulled=src.frustumCulled;pairs.push([src,dst]);
+  for(const child of src.children)dst.add(proxyNode(child,pairs));
+  return dst;
 }
+function syncHand(side){
+  const src=hands[side].mesh,skinMesh=src.userData.skin;let p=proxies[side];
+  if(!p||p.skin!==skinMesh){
+    if(p)mirrorScene.remove(p.root);
+    const pairs=[],root=proxyNode(src,pairs);
+    p=proxies[side]={root,pairs,skin:skinMesh};mirrorScene.add(root);
+  }
+  for(const [a,b] of p.pairs){b.position.copy(a.position);b.quaternion.copy(a.quaternion);b.scale.copy(a.scale);b.visible=a.visible;if(a.isMesh){b.geometry=a.geometry;b.material=a.material;}}
+  p.root.visible=src.visible&&!!hands[side].at;
+}
+updateWardrobeMirror=()=>{
+  if(!lobby||!wd.visible||!renderer.xr.isPresenting||!torso.visible){last=-Infinity;return;}
+  const now=performance.now();if(now<pauseUntil||now-last<42)return;
+  P.copy(headNow).applyAxisAngle(UP,yaw).add(rig.position);
+  const distance=mirrorZ-P.z;
+  if(distance<.12||distance>5||Math.abs(P.x)>4){last=-Infinity;return;}
+  D.set(0,0,-1).applyQuaternion(headQ.setFromEuler(headFacing)).applyAxisAngle(UP,yaw);
+  toward.set(-P.x,mirrorY-P.y,mirrorZ-P.z).normalize();
+  if(D.dot(toward)<.2){last=-Infinity;return;}
+  last=now;
+  const look=skin+':'+tint;
+  if(worn!==look){
+    // Keep career crown meshes owned by the progression system.
+    for(const child of [...body.children])if(!child.userData.shared){body.remove(child);child.traverse(o=>{if(o.geometry&&!o.userData.shared)o.geometry.dispose();});}
+    body.add(coloredAvatar(skin,tint,()=>skinApe(skin,true)));worn=look;
+  }
+  body.position.copy(torso.position);body.position.y-=.625;body.rotation.y=torso.rotation.y+Math.PI;
+  syncHand('left');syncHand('right');
+  // The virtual camera sits the same distance behind the glass as the viewer is in front.
+  // Its off-axis frustum exactly meets the mirror edges; the near plane clips at the glass.
+  mirrorCamera.position.set(P.x,P.y,mirrorZ+distance);mirrorCamera.quaternion.identity();
+  mirrorCamera.near=distance;mirrorCamera.far=distance+24;
+  mirrorCamera.projectionMatrix.makePerspective(-mw/2-P.x,mw/2-P.x,mirrorY+mh/2-P.y,mirrorY-mh/2-P.y,distance,distance+24);
+  mirrorCamera.projectionMatrixInverse.copy(mirrorCamera.projectionMatrix).invert();
+  const target=renderer.getRenderTarget(),xr=renderer.xr.enabled,autoClear=renderer.autoClear;
+  try{
+    renderer.xr.enabled=false;renderer.autoClear=true;renderer.setRenderTarget(rt);
+    renderer.state.buffers.depth.setMask(true);renderer.render(mirrorScene,mirrorCamera);
+    if(!mirrorMaterial.map){mirrorMaterial.map=rt.texture;mirrorMaterial.color.setHex(0xffffff);mirrorMaterial.needsUpdate=true;}
+  }catch(e){pauseUntil=now+5000;throw e;}
+  finally{renderer.setRenderTarget(target);renderer.xr.enabled=xr;renderer.autoClear=autoClear;}
+};
+renderer.xr.addEventListener('sessionend',()=>{last=-Infinity;pauseUntil=0;});
 const oldMap=lobbyMap; lobbyMap=()=>{oldMap(); boxes.push([-1.75,0,WZ,1.75,2.45,WZ+.55]);};
 const oldBuild=build; build=name=>{oldBuild(name); wd.visible=name==='LOBBY';};
 build('LOBBY'); for(const b of buttons)b.draw();}
@@ -1826,9 +1872,9 @@ row('QWERTYUIOP',1,.28);
 row('ASDFGHJKL',2,.53); addKey('ENTER',2,9.53,1.47);
 row('ZXCVBNM',3,1.08); addKey('SPACE',3,8.08,1.86);
 // Put the menu arrows under the player's hands. Keep the four direct shortcuts.
-addKey('CODE',4,.08,1.90); addKey('NAME',4,2.14,1.90);
-addKey('UP',4,4.19,1.23); addKey('DOWN',4,5.58,1.23);
-addKey('COLOR',4,6.96,1.90); addKey('LOBBY',4,9.02,1.90);
+addKey('CODE',4,.05,1.65); addKey('NAME',4,1.79,1.65);
+addKey('COLOR',4,3.53,1.75); addKey('ID',4,5.37,1.10);
+addKey('UP',4,6.56,1.05); addKey('DOWN',4,7.70,1.15); addKey('LOBBY',4,8.94,1.99);
 
 // One texture atlas, one draw call. Depressing a key changes only its vertices and UVs.
 const atlas=document.createElement('canvas'); atlas.width=2048; atlas.height=1024;
@@ -1886,7 +1932,7 @@ const shell=(key,z,inset,color)=>{
 };
 for(const key of keys){
   key.looks=[faces(key,0),faces(key,1)];
-  if(['NAME','COLOR','CODE'].includes(key.k))key.looks.push(faces(key,2));
+  if(['NAME','COLOR','CODE','ID'].includes(key.k))key.looks.push(faces(key,2));
   const v=shell(key,.001,-.005,0x694432);
   key.first=v;
   const rings=[v,shell(key,.004,0,0x301d20),shell(key,rise-.008,.003,0x684332),shell(key,rise,.009,0xe2b888)];
@@ -1935,9 +1981,9 @@ display.name='ApeOS monitor'; display.position.set(0,screenY,screenZ);pc.add(dis
 const lamp=new THREE.Mesh(new THREE.CircleGeometry(.012,16),new THREE.MeshBasicMaterial({color:0x76ffac,fog:false}));
 lamp.position.set(.639,.642,-.372);pc.add(lamp);
 const colorNames=['DEFAULT','RED','ORANGE','YELLOW','GREEN','CYAN','BLUE','PURPLE','PINK','GOLD'];
-const fields=['CODE','NAME','COLOR'], drafts={CODE:'',NAME:'',COLOR:''};
+const fields=['CODE','NAME','COLOR','ID'], drafts={CODE:'',NAME:'',COLOR:'',ID:''};
 const action=k=>keys.find(q=>q.k===k);
-const tabs=fields.map((k,i)=>({key:action(k),x:24,y:125+101*i,w:269,h:94}));
+const tabs=fields.map((k,i)=>({key:action(k),x:24,y:125+79*i,w:269,h:73}));
 const arrows=['UP','DOWN'].map((k,i)=>({key:action(k),x:24+141*i,y:451,w:128,h:104}));
 const controls=[...tabs,...arrows];
 function screenKeyAt(x,y){
@@ -1954,7 +2000,7 @@ function selectField(k){
 }
 const swatch=n=>+n===0?'#b1b4bb':'#'+COLORS[+n].toString(16).padStart(6,'0');
 const screen_={draw(){
-  const isCode=field==='CODE',isName=field==='NAME',isColor=field==='COLOR';
+  const isCode=field==='CODE',isName=field==='NAME',isColor=field==='COLOR',isId=field==='ID';
   const joined=currentRoom(), online=joined?'ONLINE':peer?'CONNECTING':'OFFLINE';
   const network=$('net').textContent, name=myName();
   if(connection&&joined){connection='';drafts.CODE='';if(isCode){typed='';msg='Room connected';}}
@@ -1966,7 +2012,7 @@ const screen_={draw(){
   const entry=isName?'NEW NAME':isCode?'ROOM CODE':'NEW COLOR';
   const hint=isColor?(typed?'ENTER to save   DEL to clear':'1–8 colors   9 gold   0 reset'):isCode?(typed?'DEL to edit   ENTER to join':'Type a code or ENTER for a new room'):typed?'DEL to edit   ENTER to save':'Type a name, then press ENTER';
   const status=isCode&&connection&&peer?'Connecting to '+connection+'…':msg||hint;
-  const sig=[field,typed,status,current,online,preview,tint,window.apePlayerId,window.apePlayerBadge,window.apePlayerStatus].join('|');
+  const sig=[field,typed,status,current,online,preview,tint,window.apePlayerId,window.apePlayerBadge,window.apePlayerStatus,window.apePlayerNotice].join('|');
   if(previous===sig)return;
   previous=sig;
   const white='#fffdf7',muted='#a5a9b2',gold='#ffcb88',green='#88ffae',rule='#35383e';
@@ -1996,13 +2042,26 @@ const screen_={draw(){
       box(b.x,b.y+3,6,b.h-6,gold);
       type('>',45,y+2,58,gold,49,'left',true);
     }
-    type(b.key.k,92,y+2,52,selected?white:muted,188,'left',true);
+    type(b.key.k==='ID'?'PLAYER ID':b.key.k,92,y+2,b.key.k==='ID'?36:49,selected?white:muted,188,'left',true);
   }
   for(const [i,b] of arrows.entries()){
     box(b.x,b.y,b.w,b.h,rule);box(b.x+3,b.y+3,b.w-6,b.h-6,'#17191e');
     tri(b.x+b.w/2,b.y+b.h/2,i?-1:1,white);
   }
   const center=730;
+  if(isId){
+    const id=/^\d{8}$/.test(window.apePlayerId||'')?window.apePlayerId:'--------';
+    const role=window.apePlayerBadge&&window.apePlayerBadge!=='NONE'?window.apePlayerBadge:'PLAYER';
+    const service=window.apePlayerStatus||'CONNECTING';
+    type('YOUR PRIVATE PLAYER ID',center,158,36,gold,730,'center');
+    box(356,192,752,125,'#121b1b');box(356,313,752,4,green);
+    type(id,center,254,98,white,704,'center');
+    type('BADGE: '+role,center,361,36,gold,730,'center');
+    type(service,center,412,32,service==='CONNECTED'?green:muted,730,'center');
+    type(window.apePlayerNotice||'Use this ID to receive gifts and badges.',center,484,28,white,752,'center');
+    type('Only you can see this screen section.',center,542,25,muted,752,'center');
+    monitorMap.needsUpdate=true;return;
+  }
   type(caption,center,164,36,gold,730,'center');
   type(current,center,232,64,white,690,'center',true);
   if(isColor)box(406,204,48,48,swatch(tint));
@@ -2013,7 +2072,6 @@ const screen_={draw(){
   if(isColor&&typed)box(402,407,48,48,swatch(typed));
   type(value+(isColor&&typed?'':'_'),center,440,84,white,694,'center');
   type(status,center,530,32,green,754,'center');
-  type('PRIVATE ID: '+(window.apePlayerId||'CONNECTING')+'  '+(window.apePlayerBadge==='NONE'?'':window.apePlayerBadge||''),center,577,25,gold,754,'center');
   monitorMap.needsUpdate=true;
 }};
 function travel(x,z,ry){
@@ -2033,6 +2091,7 @@ function press(key,src){
   if(k==='LOBBY'){
     if(preview)closePreview();else travel(0,5,0);
   }else if(k==='UP'||k==='DOWN'||fields.includes(k))selectField(k);
+  else if(field==='ID'){/* Read-only: letters, DEL and ENTER cannot change the account or join a room. */}
   else if(field==='CODE'&&connection&&peer)msg='Connecting…';
   else if(k==='DEL')typed=typed.slice(0,-1);
   else if(k==='ENTER'){
@@ -2204,7 +2263,7 @@ const prevStep=step; step=(dt,frame)=>{
   if(lobby)tickDesk(frame);
   const A=!lobby&&AMB[here]; if(A&&(amb-=dt)<=0){amb=A[0]; A[1].forEach((f,i)=>setTimeout(()=>sfx(f,A[3],A[4]),i*A[2]));}
   if((since+=dt)>.5){since=0; screen_.draw();
-    for(const o of scene.children)if(o.userData.limb)paint(o,tint); paint(torso,tint); const mm=scene.getObjectByName('mirrorMe'); if(mm)paint(mm,tint); for(const side in hands)paint(hands[side].mesh,tint);
+    for(const o of scene.children)if(o.userData.limb)paint(o,tint); paint(torso,tint); const mm=wardrobeAvatar; if(mm)paint(mm,tint); for(const side in hands)paint(hands[side].mesh,tint);
     for(const id in avatars){const a=avatars[id], c=a.s[17]||0; for(const o of [a.body,a.L,a.R,...a.arms])paint(o,c);}}
 };}
 </script>
@@ -2684,7 +2743,7 @@ const step1=step; step=(dt,frame)=>{
   // your own aura, and your crown in the wardrobe mirror
   const mineW=wants(myRank,myPlace), ring=dressUp(myDeco,{crown:null,aura:mineW.aura}).aura;
   if(ring)ring.position.set(torso.position.x,rig.position.y+FOOT+.04,torso.position.z);
-  const mm=scene.getObjectByName('mirrorMe'); if(mm){const o=dressUp(mm,{crown:mineW.crown,aura:null}); if(o.crown){if(o.crown.parent!==mm)mm.add(o.crown); o.crown.position.y=1.5;}}
+  const mm=wardrobeAvatar; if(mm){const o=dressUp(mm,{crown:mineW.crown,aura:null}); if(o.crown){if(o.crown.parent!==mm)mm.add(o.crown); o.crown.position.y=1.5;}}
   for(const [id,a] of Object.entries(avatars)){const q=snap&&snap.p[id]; if(!q)continue;
     const staffBadge=window.apeVerifiedBadgeFor?.(id,a.s[24])||''; const key=(a.s[19]||1)+':'+(a.s[23]||0)+':'+staffBadge; if(a.pk!==key){a.pk=key; tag(a,q,staffBadge);}
     a.tag.position.y=a.body.position.y+1.88; // clear of the health bar and crown
@@ -2735,7 +2794,7 @@ const under=step; step=(dt,frame)=>{
       .add(hand.position.clone().applyQuaternion(g.quaternion)).add(g.position);
     solveLimb(limb,shoulder(-sx*.22,.07,.09,torso.quaternion,torso.position),wrist,torso.quaternion,sx,g);
   }
-  const mm=scene.getObjectByName('mirrorMe'); if(mm)raise(mm,skin,0);
+  const mm=wardrobeAvatar; if(mm)raise(mm,skin,0);
   for(const a of Object.values(avatars)){
     raise(a.all,a.s[15],a.body.position.y);
     const c=a.all.userData.deco&&a.all.userData.deco.crown;
@@ -3196,23 +3255,16 @@ const under=step; step=(dt,frame)=>{ under(dt,frame); dt=Math.min(dt,.05); clock
 }
 </script>
 <script>
-/* ===== Lobby: weapon stands, character preview, weapon stats, shooting range ===== */
+/* ===== Lobby: character preview, weapon stats, shooting range ===== */
 {
 // the old targets were hidden but could still be hit, so remove them
 targets.forEach(m=>scene.remove(m)); targets.length=0;
 const decor=new THREE.Group(); scene.add(decor);
 const solid=c=>new THREE.MeshLambertMaterial({color:c}), purple=solid(0x5a2fb0), dark=solid(0x2a2440), gold=solid(0xffc93c);
 const add=(g,m,x,y,z,parent=decor)=>{const o=new THREE.Mesh(g,m); o.position.set(x,y,z); parent.add(o); return o;};
-const post=new THREE.CylinderGeometry(.28,.36,.85,12), rim=new THREE.CylinderGeometry(.31,.31,.05,12);
 const panel=(w,h,x,y,z,ry,paint,click)=>{const b=plate(w,h,x,y,z,ry,paint,click); b.draw(); return b;};
 
-/* weapon display stands: shoot the name to equip */
-const shows=[-6.5,-4.85,-3.2,3.2,4.85,6.5].map((x,i)=>{
-  add(post,dark,x,.425,-2.4); add(rim,gold,x,.87,-2.4);
-  const g=model(i), s=g.isMesh?g:new THREE.Mesh(g.geometry,lam); s.scale.setScalar(1.7); s.position.set(x,1.2,-2.4); decor.add(s);
-  panel(.9,.26,x,.6,-2,0,(c,W,H)=>{fill(c,0,0,W,H,weapon===i?'#9b30ff':'#2a1650',RARITY[i][1],5); label(c,GUNS[i][0],W/2,22,24,'#fff','center',W-12); label(c,RARITY[i][0],W/2,47,18,RARITY[i][1],'center',W-12);},()=>equip(i));
-  return s;
-});
+/* The six former pedestal displays now live on the wall-mounted collection. */
 
 /* character preview: your ape, slowly turning */
 const PV={x:-7.25,z:-.55};
@@ -3252,8 +3304,7 @@ const wear=panel(.9,.3,PV.x+1.15,.75,PV.z,Math.PI/2,(c,W,H)=>{fill(c,0,0,W,H,ski
   label(c,skin===view?'WEARING':has(view)?'WEAR':'BUY '+SKINS[view].cost,W/2,H/2,32,'#fff','center',W-12);},
   ()=>{pick(view); if(!has(view))ding(180,.3); name.draw(); wear.draw();});
 
-/* equipped ring on the stands, gold ring on the bonus target */
-const halos=shows.map(s=>{const h=add(new THREE.TorusGeometry(.34,.025,6,28),gold,s.position.x,.9,-2.4); h.rotation.x=Math.PI/2; return h;});
+/* Gold ring on the bonus target. */
 const halo=new THREE.Mesh(new THREE.TorusGeometry(.46,.04,6,28),new THREE.MeshBasicMaterial({color:0xffc93c})); halo.visible=false; decor.add(halo);
 
 /* range records, saved on this headset */
@@ -3283,7 +3334,6 @@ const under=step; step=(dt,frame)=>{ under(dt,frame); dt=Math.min(dt,.05);
   t+=dt;
   if(worn!==view){worn=view; for(const c of [...turn.children]){turn.remove(c); c.traverse(o=>o.geometry&&o.geometry.dispose());} turn.add(skinApe(view)); name.draw();}
   turn.rotation.y=t*.6;
-  shows.forEach((s,i)=>{const on=weapon===i; s.position.y=on?1.34+Math.sin(t*2)*.04:1.2; s.rotation.y=t*(on?1.8:.8); halos[i].visible=on;});
   halo.visible=marks[gi].down<=0&&left>0; halo.position.copy(marks[gi].m.position); halo.position.z+=.02;
   for(const k of marks){k.down-=dt; const move=left>0?1:.25;
     k.m.position.set(k.x+Math.sin(t*(.8+k.i*.17)*(left>0?2:1))*.6*move,1.5+Math.sin(t*1.3+k.i)*.35*move,k.z);
@@ -3568,24 +3618,79 @@ const mat=c=>new THREE.MeshToonMaterial({color:c,gradientMap:cartoonRamp});
 function block(parent,x,y,z,w,h,d,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);parent.add(m);return m;}
 function orb(parent,x,y,z,r,c,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),mat(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;}
 function novelty(i){const g=new THREE.Group();if(i===0){orb(g,0,0,0,.15,0xffdf24,1,.8,1.3);orb(g,0,.13,-.12,.09,0xffdf24);orb(g,0,.12,-.21,.045,0xff8020,1.3,.5,1);for(const x of [-.06,.06])orb(g,x,.16,-.16,.018,0x222222);}else if(i===1){orb(g,0,.07,-.08,.15,0xf2a5cf);orb(g,0,.07,-.21,.08,0xffd2e7,1,.8,.4);for(const x of [-.1,.1])orb(g,x,.19,-.06,.05,0xf2a5cf);for(const x of [-.05,.05])orb(g,x,.11,-.205,.015,0x222222);}else{block(g,0,-.05,0,.08,.18,.08,0xc48b53);orb(g,0,.09,0,.15,0x77e8ff);orb(g,0,.19,0,.1,0xffb5df);}return g;}
+// Both racks follow real flat facets of the round purple lobby wall.
 const names=[...GUNS.map(g=>g[0]),'QUACK ATTACK','OINK-O-MATIC','ICE CREAM CHAOS'];
-// Free-standing gallery on the rear-left side of the lobby, facing the central walkway.
-const root=new THREE.Group();root.position.set(-12.6,0,2);root.rotation.y=Math.PI/2;gallery.add(root);
-block(root,0,1.4,-.22,6.65,2.8,.12,0x49317a);
-for(let j=0;j<14;j++)block(root,0,.13+j*.19,-.145,6.48,.025,.025,0x100b20);
-for(const x of [-3.32,3.32])block(root,x,1.4,-.12,.07,2.8,.16,0xffc93c);
-block(root,0,2.77,-.12,6.65,.06,.16,0xffc93c);
-const title=text(6.2,.30);title.position.set(0,2.51,-.12);title.userData.draw(['APE WARFARE  /  COLLECTION']);root.add(title);
-for(const x of [-3.20,3.20])block(root,x,1.42,-.025,.025,2.44,.025,0xc56bff);
-const help=text(6.2,.18);help.position.set(0,.15,-.10);help.userData.draw(['GRIP TO INSPECT  •  RELEASE TO RETURN']);root.add(help);
-names.forEach((name,i)=>{const x=(i%3-1)*2.12,y=2.02-Math.floor(i/3)*.68;
-for(const dx of [-.22,.22])block(root,x+dx,y-.09,-.04,.045,.055,.20,0x9a87b4);
-block(root,x,y-.25,-.075,1.86,.19,.06,0x100b20);
-const label=text(1.80,.16);label.position.set(x,y-.25,-.035);label.userData.draw([name]);root.add(label);
-const mount=new THREE.Group();mount.position.set(x,y,.10);root.add(mount);const prop=i<GUNS.length?model(i):novelty(i-GUNS.length);prop.rotation.y=-Math.PI/2;mount.add(prop);items.push({mount,prop,side:null});});
-function put(it){it.mount.add(it.prop);it.prop.position.set(0,0,0);it.prop.quaternion.setFromAxisAngle(new V(0,1,0),-Math.PI/2);it.side=null;}
-const prior=step;step=(dt,frame)=>{prior(dt,frame);gallery.visible=lobby;if(!lobby){for(const side of Object.keys(held)){if(held[side])put(held[side]);held[side]=null;}return;}for(const side of ['left','right']){const src=Array.from(frame.session.inputSources).find(s=>s.handedness===side);const grip=!!src?.gamepad?.buttons?.[1]?.pressed;const fresh=grip&&!wasGrip[side];wasGrip[side]=grip;const hand=hands[side].mesh;if(held[side]){if(!grip){put(held[side]);held[side]=null;}continue;}if(!fresh)continue;const p=hand.getWorldPosition(new V());let best=null,dist=.35;for(const it of items){if(it.side)continue;const d=it.mount.getWorldPosition(new V()).distanceTo(p);if(d<dist){best=it;dist=d;}}if(best){held[side]=best;best.side=side;hand.add(best.prop);best.prop.position.set(0,0,-.13);best.prop.rotation.set(0,0,0);}}};
-const prevBuild=build;build=name=>{prevBuild(name);gallery.visible=name==='LOBBY';};gallery.visible=lobby;
+const labels=[];
+const wallRack=(facet,titleText,subtitleText,height,center)=>{
+  const a=(facet+.5)*Math.PI/12,r=HALL.r-.40,root=new THREE.Group();
+  root.name=titleText;root.position.set(Math.sin(a)*r,0,HALL.z+Math.cos(a)*r);
+  root.rotation.y=a+Math.PI;gallery.add(root);
+  // Back of the panel meets the existing wall face; low-profile rails hold each prop.
+  block(root,0,center,-.23,3.40,height,.34,0x49317a);
+  for(const x of [-1.69,1.69])block(root,x,center,-.053,.045,height,.085,0xffc93c);
+  for(const y of [center-height/2+.025,center+height/2-.025])block(root,0,y,-.053,3.40,.045,.085,0xffc93c);
+  const title=text(3.18,.27);title.position.set(0,center+height/2-.18,.065);title.userData.draw([titleText]);root.add(title);
+  const help=text(3.18,.135);help.position.set(0,center-height/2+.12,.065);help.userData.draw([subtitleText]);root.add(help);
+  return root;
+};
+const main=wallRack(14,'COLLECTION WALL','GRIP TO INSPECT  •  RELEASE TO RETURN',2.26,1.22);
+const extra=wallRack(13,'FUN COLLECTION','GRIP TO INSPECT',1.36,1.01);
+function addSlot(root,i,x,y){
+  // Small physical wall brackets, not pedestals or floating platforms.
+  block(root,x,y-.15,-.028,.90,.035,.075,0xa78acb);
+  for(const dx of [-.22,.22])block(root,x+dx,y-.12,.064,.045,.06,.30,0x9a87b4);
+  const mount=new THREE.Group();mount.position.set(x,y,.205);root.add(mount);
+  const prop=i<GUNS.length?model(i):novelty(i-GUNS.length);
+  prop.rotation.y=-Math.PI/2;
+  // Centre the model and keep its whole silhouette within its own display slot.
+  prop.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(prop),size=bounds.getSize(new V()),center=bounds.getCenter(new V());
+  const scale=Math.min(1.75,.91/Math.max(size.x,.001),.44/Math.max(size.y,.001),.28/Math.max(size.z,.001));
+  prop.scale.setScalar(scale);prop.position.copy(center).multiplyScalar(-scale);mount.add(prop);
+  items.push({mount,prop,side:null,restPosition:prop.position.clone(),restRotation:prop.quaternion.clone(),restScale:scale});
+  const [px,pz]=on(root.position.x,root.position.z,root.rotation.y,x,.14);
+  const rarity=i<GUNS.length?RARITY[i]:['FUN ITEM','#cda8ff'];
+  const label=plate(1.04,.21,px,y-.345,pz,root.rotation.y,(c,W,H)=>{
+    fill(c,0,0,W,H,i<GUNS.length&&weapon===i?'#8134aa':'#24163f',rarity[1],4);
+    labelText(c,names[i],W/2,15,23,'#fff','center',W-12);
+    labelText(c,rarity[0],W/2,36,16,rarity[1],'center',W-12);
+  },i<GUNS.length?()=>equip(i):undefined);
+  label.draw();labels.push(label);
+}
+const labelText=label;
+for(let i=0;i<GUNS.length;i++)addSlot(main,i,(i%3-1)*1.09,i<3?1.64:.78);
+for(let i=GUNS.length;i<names.length;i++)addSlot(extra,i,(i-GUNS.length-1)*1.09,1.02);
+function put(it){
+  it.mount.add(it.prop);it.prop.position.copy(it.restPosition);it.prop.quaternion.copy(it.restRotation);
+  it.prop.scale.setScalar(it.restScale);it.side=null;
+}
+function resetHeld(){
+  for(const side of ['left','right']){if(held[side])put(held[side]);held[side]=null;wasGrip[side]=false;}
+}
+let lastWeapon=weapon;
+const handPoint=new V(),mountPoint=new V();
+const prior=step;step=(dt,frame)=>{
+  prior(dt,frame);gallery.visible=lobby;
+  if(!lobby){resetHeld();return;}
+  if(lastWeapon!==weapon){lastWeapon=weapon;for(const b of labels)b.draw();}
+  for(const side of ['left','right']){
+    const src=Array.from(frame.session.inputSources).find(s=>s.handedness===side);
+    const tracked=!!(src?.gripSpace&&hands[side].at&&frame.getPose(src.gripSpace,renderer.xr.getReferenceSpace()));
+    const grip=tracked&&!!src.gamepad?.buttons?.[1]?.pressed,fresh=grip&&!wasGrip[side];wasGrip[side]=grip;
+    const hand=hands[side].mesh;
+    if(held[side]){if(!grip){put(held[side]);held[side]=null;}continue;}
+    if(!fresh)continue;
+    hand.getWorldPosition(handPoint);let best=null,dist=.38;
+    for(const it of items){if(it.side)continue;const d=it.mount.getWorldPosition(mountPoint).distanceTo(handPoint);if(d<dist){best=it;dist=d;}}
+    if(best){
+      held[side]=best;best.side=side;hand.add(best.prop);best.prop.position.set(0,0,-.13);
+      best.prop.rotation.set(0,0,0);best.prop.scale.setScalar(1);
+    }
+  }
+};
+const prevBuild=build;build=name=>{resetHeld();prevBuild(name);gallery.visible=name==='LOBBY';};
+renderer.xr.addEventListener('sessionend',resetHeld);gallery.visible=lobby;for(const b of labels)b.m.visible=lobby;
+
 }
 </script>
 <script>
@@ -3616,27 +3721,13 @@ const enc=new TextEncoder(),hex=bytes=>Array.from(bytes,b=>b.toString(16).padSta
 const keyName='apewarfare-private-player-token-v1',codeKey='apewarfare-player-code-v2';
 let privateToken='',currentId='',giftIdentity='',badge='NONE',status='CONNECTING',polling=false,lastGift=0,lastGiftAt=0,verifyKeyPromise=null;
 window.apePlayerId='';window.apePlayerBadge='NONE';window.apePlayerStatus=status;window.apePublicBadgeTicket='';
-const panel=text(.65,.16);panel.position.set(-.26,-.32,-1.15);panel.material.depthTest=false;panel.material.depthWrite=false;panel.material.fog=false;panel.renderOrder=100;panel.visible=false;camera.add(panel);
-const dom=document.createElement('div');dom.id='ape-private-player';dom.style.cssText='position:fixed;top:12px;left:12px;z-index:11;max-width:calc(100vw - 24px);padding:10px 13px;background:#1c1239eF;border:1px solid #a765ef;color:#fff;border-radius:9px;font:700 13px/1.4 system-ui,sans-serif;text-align:left;box-shadow:0 4px 12px #0005;';
-const heading=document.createElement('div');heading.textContent='YOUR PRIVATE PLAYER ID';heading.style.color='#ffd36b';
-const idEl=document.createElement('div');idEl.style.cssText='font:700 15px/1.6 monospace;user-select:all;';
-const detail=document.createElement('div');detail.style.cssText='font-size:12px;color:#e5d4ff';
-const copy=document.createElement('button');copy.type='button';copy.textContent='Copy ID';copy.style.cssText='color:#281c42;background:#ffd36b;border:0;border-radius:5px;font:700 12px system-ui;padding:6px 10px;margin-top:6px;';
-copy.addEventListener('click',async()=>{if(!currentId)return;try{await navigator.clipboard.writeText(currentId);copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy ID',1500);}catch(e){const selection=window.getSelection();if(selection){const range=document.createRange();range.selectNodeContents(idEl);selection.removeAllRanges();selection.addRange(range);}copy.textContent='Select and copy';}});
-dom.append(heading,idEl,detail,copy);document.body.append(dom);
-let lastDraw='';
+// Account details are private local state, drawn only by the in-world computer's ID tab.
+window.apePlayerNotice='';
 function repaint(){
- const message=lastGift&&Date.now()-lastGiftAt<12000?'+'+lastGift+' MONK COINS RECEIVED':status;
- const title=badge==='NONE'?'PLAYER':badge;
- const sig=[currentId,title,message].join('|');if(sig===lastDraw)return;lastDraw=sig;
- panel.userData.draw(['YOUR PRIVATE PLAYER ID',currentId||'CONNECTING…',title+'  •  '+message],'#271748');
- idEl.textContent=currentId||'CONNECTING…';detail.textContent=title+' · '+message;copy.disabled=!currentId;
  window.apePlayerId=currentId;window.apePlayerBadge=badge;window.apePlayerStatus=status;
+ window.apePlayerNotice=lastGift&&Date.now()-lastGiftAt<12000?'+'+lastGift+' MONK COINS RECEIVED':'';
 }
 function setStatus(s){status=s;repaint();}
-function visibility(){const vr=renderer.xr.isPresenting;dom.style.display=vr?'none':'';panel.visible=vr&&lobby;}
-renderer.xr.addEventListener('sessionstart',visibility);renderer.xr.addEventListener('sessionend',visibility);
-const baseStep=step;step=(dt,frame)=>{baseStep(dt,frame);panel.visible=lobby&&renderer.xr.isPresenting;};
 const cache=new Map();
 window.apeVerifiedBadgeFor=(id,ticket)=>{
  if(typeof id!=='string'||typeof ticket!=='string'||ticket.length>400||!ticket)return '';
@@ -3681,7 +3772,7 @@ async function sync(){
  finally{clearTimeout(timer);polling=false;}
 }
 async function init(){
- repaint();visibility();
+ repaint();
  try{
   if(!crypto.subtle)throw Error('Secure context required');
   privateToken=localStorage.getItem(keyName)||'';
