@@ -2719,15 +2719,40 @@ const dressUp=(group,w)=>{ // shared shapes, so nothing extra to load or free pe
   return o;
 };
 const drop1=drop; drop=id=>{const a=avatars[id]; if(a&&a.all.userData.deco)for(const o of Object.values(a.all.userData.deco))a.all.remove(o); drop1(id);};
+// owner crown / moderator shield, drawn beside the badge name above a player's head
+function staffLine(g,role,cx,y,max){
+  label(g,role,cx+23,y,30,'#ffdf6a','center',max);
+  const x=cx+23-Math.min(g.measureText(role).width,max)/2-27;
+  g.save(); g.translate(x,y); g.beginPath();
+  if(role==='OWNER'){
+    g.fillStyle='#fff';
+    g.moveTo(-13,11); g.lineTo(-19,-8); g.lineTo(-8,0); g.lineTo(0,-14); g.lineTo(8,0); g.lineTo(19,-8); g.lineTo(13,11); g.closePath(); g.fill();
+    for(const [dx,dy] of [[-20,-13],[0,-19],[20,-13]]){g.beginPath(); g.arc(dx,dy,3.5,0,Math.PI*2); g.fill();}
+    g.fillRect(-13,14,26,4);
+  }else{
+    g.fillStyle='#66a8e4';
+    g.moveTo(-11,-19); g.lineTo(11,-19); g.quadraticCurveTo(13,-11,21,-10); g.quadraticCurveTo(20,7,0,20); g.quadraticCurveTo(-20,7,-21,-10); g.quadraticCurveTo(-13,-11,-11,-19); g.fill();
+  }
+  g.restore();
+}
 function tag(a,q,staffBadge=''){
-  const rk=a.s[19]||1, place=a.s[23]||0, L=rk%1000, pr=rk/1000|0, team=snap.live&&snap.mode!=='FREE FOR ALL'&&snap.mode!=='GUN GAME';
+  const rk=a.s[19]||1, place=a.s[23]||0, L=rk%1000, pr=rk/1000|0, team=snap?.live&&snap.mode!=='FREE FOR ALL'&&snap.mode!=='GUN GAME';
   const c=a.tag.material.map.image, g=c.getContext('2d'), W=c.width, H=c.height;
   fill(g,0,0,W,H,team?(q.t?'#c8262b':'#2456d6'):'#2a1650',['#a23cff','#ffd700','#d8dee6','#d98a46'][place],10);
   badge(g,58,H/2,42,rankOf(L),pr);
-  label(g,(place?'#'+place+' ':'')+q.n,(W+110)/2,H*.33,44,'#fff','center',W-130); label(g,staffBadge?'★ '+staffBadge:'LV '+L+' '+(pr?PRESTIGE[pr]+' ':'')+RANKS[rankOf(L)],(W+110)/2,H*.73,30,staffBadge?'#ffdf6a':'#ffc93c','center',W-130);
+  label(g,(place?'#'+place+' ':'')+q.n,(W+110)/2,H*.33,44,'#fff','center',W-130); if(staffBadge==='OWNER'||staffBadge==='MODERATOR')staffLine(g,staffBadge,(W+110)/2,H*.73,W-180);
+  else label(g,staffBadge?'★ '+staffBadge:'LV '+L+' '+(pr?PRESTIGE[pr]+' ':'')+RANKS[rankOf(L)],(W+110)/2,H*.73,30,staffBadge?'#ffdf6a':'#ffc93c','center',W-130);
   a.tag.material.map.needsUpdate=true;
 }
 const myDeco=new THREE.Group(); scene.add(myDeco);
+// your name and badge in the wardrobe mirror, drawn like the tag others see; flipped so it reads correctly
+const mirrorTag=text(.7,.16); mirrorTag.scale.x=-1; mirrorTag.material.side=THREE.DoubleSide; let mirrorKey='';
+function mirrorName(mm){
+  if(mirrorTag.parent!==mm.parent)mm.parent.add(mirrorTag);
+  const role=window.apePlayerBadge&&window.apePlayerBadge!=='NONE'?window.apePlayerBadge:'', key=[myName(),myRank,myPlace,role].join('|');
+  if(key!==mirrorKey){mirrorKey=key; tag({s:{19:myRank,23:myPlace},tag:mirrorTag},{n:myName()},role);}
+  mirrorTag.position.copy(mm.position).y+=1.9;
+}
 
 /* ---------- every frame ---------- */
 let slow=0;
@@ -2745,7 +2770,7 @@ const step1=step; step=(dt,frame)=>{
   // your own aura, and your crown in the wardrobe mirror
   const mineW=wants(myRank,myPlace), ring=dressUp(myDeco,{crown:null,aura:mineW.aura}).aura;
   if(ring)ring.position.set(torso.position.x,rig.position.y+FOOT+.04,torso.position.z);
-  const mm=wardrobeAvatar; if(mm){const o=dressUp(mm,{crown:mineW.crown,aura:null}); if(o.crown){if(o.crown.parent!==mm)mm.add(o.crown); o.crown.position.y=1.5;}}
+  const mm=wardrobeAvatar; if(mm){const o=dressUp(mm,{crown:mineW.crown,aura:null}); if(o.crown){if(o.crown.parent!==mm)mm.add(o.crown); o.crown.position.y=1.5;} mirrorName(mm);}
   for(const [id,a] of Object.entries(avatars)){const q=snap&&snap.p[id]; if(!q)continue;
     const staffBadge=window.apeVerifiedBadgeFor?.(id,a.s[24])||''; const key=(a.s[19]||1)+':'+(a.s[23]||0)+':'+staffBadge; if(a.pk!==key){a.pk=key; tag(a,q,staffBadge);}
     a.tag.position.y=a.body.position.y+1.88; // clear of the health bar and crown
@@ -4016,6 +4041,8 @@ async function init(){
   repaint();void sync();
   setInterval(()=>{void sync();repaint();},25000);
   setInterval(repaint,1000);
+  // fetch a fresh badge ticket as soon as you join a room, so others see your badge without waiting
+  let ticketPeer='';setInterval(()=>{const id=peer?.open?peer.id:'';if(id&&id!==ticketPeer&&!polling){ticketPeer=id;void sync();}},1000);
   addEventListener('online',sync);renderer.xr.addEventListener('sessionstart',sync);
  }catch(e){privateToken='';menuAllowed=false;menuVerifiedUntil=0;setStatus('STORAGE / HTTPS REQUIRED');}
 }
@@ -4166,8 +4193,26 @@ void init();
  const open=i=>{const [n,g]=i[3](); return n>=g||R.got[i[0]];};
  const badges=()=>{const s=S(); return [[s.k>=1,'FIRST HIT'],[s.k>=100,'HUNTER'],[s.w>=1,'WINNER'],[s.w>=10,'CHAMPION'],[s.L>=25,'VETERAN'],[R.sec>=36000,'SUPERFAN']].filter(b=>b[0]).map(b=>b[1]);};
  const ry=Math.atan2(10,8), ax=Math.cos(ry), az=-Math.sin(ry);
+ // crisp, evenly padded lettering for the profile card and reward rows
+ function tidy(m,row){
+  const c=m.material.map.image, g=c.getContext('2d'); c.width=1024; c.height=Math.round(1024*m.geometry.parameters.height/m.geometry.parameters.width);
+  m.material.map.minFilter=THREE.LinearFilter; m.material.map.generateMipmaps=false;
+  const put=(s,x,y,size,align,max,col='#fff')=>{g.font='italic 900 '+size+'px Impact,system-ui,sans-serif'; g.textAlign=align; g.fillStyle=col; g.fillText(s,x,y,max);};
+  m.userData.draw=(lines,bg='#2a1650')=>{
+   const W=c.width,H=c.height; g.fillStyle=bg; g.fillRect(0,0,W,H); g.strokeStyle='#a23cff'; g.lineWidth=12; g.strokeRect(6,6,W-12,H-12); g.textBaseline='middle';
+   if(row){
+    const cut=lines[1].indexOf('  ('), need=cut<0?lines[1]:lines[1].slice(0,cut), count=cut<0?'':lines[1].slice(cut+3,-1);
+    put(lines[0],44,H*.36,44,'left',count?700:930); put(need,44,H*.7,32,'left',count?700:930,'#c9b6ff');
+    if(count)put(count,W-44,H*.52,50,'right',220);
+   }else{
+    const all=lines.filter(l=>l.trim()), step=(H-90)/all.length;
+    all.forEach((l,i)=>put(l,W/2,45+step*(i+.5),i?48:64,'center',W-80));
+   }
+   m.material.map.needsUpdate=true;
+  };
+ }
  function panel(w,h,side,y,lines,click){
-  const m=text(w,h); m.position.set(-10+ax*side,y,-6+az*side); m.rotation.y=ry; scene.add(m);
+  const m=text(w,h); tidy(m,h<1); m.position.set(-10+ax*side,y,-6+az*side); m.rotation.y=ry; scene.add(m);
   const b={m,ry,b:[-w/2,-h/2,-.08,w/2,h/2,.08],click,draw:()=>m.userData.draw(...lines())}; buttons.push(b); m.visible=lobby; return b;
  }
  const card=panel(3,1.5,0,3,()=>{const s=S(), b=badges(); return [[myName()+'  LEVEL '+s.L,'ELIMS '+s.k+'   WINS '+s.w+'   ASSISTS '+s.a,'PLAYED '+Math.floor(R.sec/60)+' MIN',b.slice(0,3).join('  ')||'NO BADGES YET',b.slice(3).join('  ')||' ']];},()=>{});
