@@ -1149,7 +1149,7 @@ const THUMBS=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBA
 for(const b of buttons)scene.remove(b.m); buttons.length=0;
 
 MOOD.LOBBY=[0xfff5ff,0xb7a1e8,1.15,0xffedc7,.65]; THEME.LOBBY=[0xbfa8ff,0x79cfff,0x9c86cf];
-const HALL={z:2,r:14,wardrobe:14.35,front:3.46,side:1.58,shelfZ:-.49,mapZ:-.96};
+const HALL={z:2,r:20,wardrobe:20.35,front:3.46,side:1.58,shelfZ:-.49,mapZ:-.96};
 const shelfSlot=i=>(i-2.5)*.95;
 const teamStation={x:4.6,z:4.45,ry:-Math.PI/2};
 const skinStand=i=>{
@@ -1159,7 +1159,7 @@ const skinStand=i=>{
 lobbyMap=()=>{
   arena(0x9280c5,0x7655b5,0xaadfff,8);
   box(0,0,2.4,2.6,.2,2.6,0x2a2440); // the crown platform
-  for(let i=0;i<112;i++){const a=i/112*Math.PI*2, x=Math.sin(a)*(HALL.r+.2), z=HALL.z+Math.cos(a)*(HALL.r+.2); boxes.push([x-.5,0,z-.5,x+.5,5,z+.5]);}
+  for(let i=0;i<160;i++){const a=i/160*Math.PI*2, x=Math.sin(a)*(HALL.r+.2), z=HALL.z+Math.cos(a)*(HALL.r+.2); boxes.push([x-.5,0,z-.5,x+.5,5,z+.5]);}
 };
 
 /* one canvas panel that can be shot */
@@ -1233,7 +1233,7 @@ const ring=(r,y,t,c)=>part(new THREE.TorusGeometry(r,t,4,48).rotateX(Math.PI/2).
 function hall(){
   const glow=[], R=HALL.r, at=(a,r)=>[Math.sin(a)*r, HALL.z+Math.cos(a)*r];
   const turned=(w,h,d,a,r,y,c)=>{const [x,z]=at(a,r), g=new THREE.BoxGeometry(w,h,d); g.rotateY(a); part(g,x,y,z,c);};
-  for(let i=-8;i<8;i++)for(let j=-8;j<8;j++)box(i*1.4+.7,-.012,j*1.4+.7+HALL.z,1.35,.02,1.35,(i+j)%2?0x81758f:0x94879f,false);
+  for(let i=-14;i<14;i++)for(let j=-14;j<14;j++)box(i*1.4+.7,-.012,j*1.4+.7+HALL.z,1.35,.02,1.35,(i+j)%2?0x81758f:0x94879f,false);
   for(let i=0;i<24;i++){
     const a=(i+.5)/24*Math.PI*2, w=2*R*Math.tan(Math.PI/24)+.05;
     turned(w,4,.3,a,R+.15,2,i%2?0x302846:0x403552);
@@ -1249,7 +1249,7 @@ function hall(){
     const a=(i+.5)/10*Math.PI*2, pt=(k,off)=>{const t=k/6*Math.PI/2, [x,z]=at(a,(R-off)*Math.cos(t)); return [x,4+(R-off)*.52*Math.sin(t),z];};
     for(let k=0;k<5;k++){seg(pt(k,.15),pt(k+1,.15),.22,.2,0x625875); if(k>0&&k<4)glow.push(()=>seg(pt(k+.08,.55),pt(k+.92,.55),.075,.075,0xc45cff));}
   }
-  for(const y of [[R-2.9,7.75],[2.4,9.05]]){ring(y[0],y[1],.14,0x8a849f); glow.push(()=>ring(y[0]-.12,y[1]-.12,.05,0xb14bff));}
+  for(const y of [[R-2.9,9.5],[2.4,14]]){ring(y[0],y[1],.14,0x8a849f); glow.push(()=>ring(y[0]-.12,y[1]-.12,.05,0xb14bff));}
   // trees on the balconies and beside the boards
   const tree=(x,y,z,s)=>{box(x,y,z,.8*s,.45*s,.8*s,0x3d3860,false); seg([x,y,z],[x,y+1.5*s,z],.13*s,.09*s,0x6b4226);
     for(const [dx,dy,dz,r] of [[0,1.9,0,.65],[.45,1.6,.15,.42],[-.4,1.65,-.1,.45],[.05,2.35,0,.38]])gem(x+dx*s,y+dy*s,z+dz*s,r*s,dy>2?0x47b84a:0x2f9a3d);};
@@ -3727,43 +3727,193 @@ window.apePlayerNotice='';
 // a badge, browser storage, or an entry in the downloaded HTML.
 let menuAllowed=false,menuVerifiedUntil=0,menuOpen=false,menuDrawn='';
 const mayOpenMenu=()=>menuAllowed&&Date.now()<menuVerifiedUntil&&lobby;
-const ownerHUD=new THREE.Group();ownerHUD.name='Private owner menu';camera.add(ownerHUD);
-const ownerPanel=new THREE.Group();ownerPanel.position.set(0,-.035,-1.12);ownerHUD.add(ownerPanel);
-const pad=(w,h,x,y,lines,bg)=>{const m=text(w,h);m.position.set(x,y,0);m.userData.draw(lines,bg);ownerPanel.add(m);return m;};
-const title=pad(.76,.092,0,.22,['OWNER MENU'],'#4e2680');
-const details=pad(.76,.235,0,.048,['CHECKING ACCESS…'],'#1d1632');
-const refreshMenu=pad(.36,.088,-.19,-.132,['REFRESH ACCESS'],'#4a2781');
-const visitComputer=pad(.36,.088,.19,-.132,['COMPUTER'],'#4a2781');
-const closeMenu=pad(.76,.085,0,-.232,['CLOSE'],'#342247');
-for(const g of [title,details,refreshMenu,visitComputer,closeMenu]){
- g.material.depthTest=false;g.material.depthWrite=false;g.material.fog=false;g.renderOrder=220;
+const ownerHUD=new THREE.Group();ownerHUD.name='Private owner menu';scene.add(ownerHUD);
+const menuCanvas=document.createElement('canvas');menuCanvas.width=1024;menuCanvas.height=768;
+const ctx=menuCanvas.getContext('2d'),menuTexture=new THREE.CanvasTexture(menuCanvas);
+menuTexture.minFilter=THREE.LinearFilter;menuTexture.generateMipmaps=false;
+const ownerPanel=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.765),new THREE.MeshBasicMaterial({map:menuTexture,depthTest:false,depthWrite:false,fog:false,side:THREE.DoubleSide}));
+ownerPanel.position.set(0,-.035,-1.22);ownerPanel.renderOrder=220;ownerHUD.add(ownerPanel);
+const pointerGeo=new THREE.BufferGeometry();pointerGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
+const ownerPointer=new THREE.Line(pointerGeo,new THREE.LineBasicMaterial({color:0xffe56a,depthTest:false,depthWrite:false,transparent:true,opacity:.9}));
+ownerPointer.frustumCulled=false;ownerPointer.renderOrder=221;scene.add(ownerPointer);
+ownerHUD.visible=ownerPointer.visible=false;
+const ownerRay=new THREE.Raycaster(),ownerOrigin=new V(),ownerDir=new V(),ownerQ=new THREE.Quaternion(),ownerYaw=new THREE.Quaternion();
+let menuPage='home',menuNotice='',ownerHover=-1,ownerFocus=-1,ownerStick=0,ownerStickMode=false,ownerRight=null,ownerTrigger=false,ownerItems=[];
+const colourNames=['DEFAULT','RED','ORANGE','YELLOW','GREEN','CYAN','BLUE','PURPLE','PINK','GOLD'];
+const pages={home:'OWNER MENU',room:'ROOM CONTROLS',players:'CONNECTED PLAYERS',maps:'MAP VOTING',modes:'GAME MODES',travel:'TELEPORT',skins:'YOUR APE SKINS',colours:'YOUR APE COLOURS',confirm:'FIND A NEW PUBLIC ROOM?'};
+function ownerMessage(t){menuNotice=t;menuDrawn='';}
+function ownerPage(p){menuPage=p;ownerHover=-1;ownerFocus=-1;ownerStickMode=false;ownerMessage('');}
+function closeOwnerMenu(){
+ menuOpen=false;ownerHUD.visible=ownerPointer.visible=false;ownerRight=null;ownerTrigger=false;ownerStick=0;ownerStickMode=false;ownerItems=[];
 }
-ownerHUD.visible=false;ownerPanel.visible=false;
-const ownerRay=new THREE.Raycaster(),ownerDir=new V();
-function closeOwnerMenu(){menuOpen=false;ownerPanel.visible=false;}
-function ownerMenuStatus(){
- const count=snap&&snap.p?Object.values(snap.p).filter(p=>p.s).length:0;
- return ['PLAYER ID: '+(currentId||'—'),'ROOM: '+(room||'NOT CONNECTED'),'PLAYERS: '+count,'MAP: '+(chosen||'LOBBY')];
+function ownerTravel(x,z,ry){
+ closeOwnerMenu();yaw=ry-headFacing.y;rig.rotation.y=yaw;
+ rig.position.set(x,-FOOT,z).sub(new V(headNow.x,0,headNow.z).applyAxisAngle(UP,yaw));
+ vel.set(0,0,0);hist.length=0;release();
 }
-function updateOwnerMenu(){
- const allowed=mayOpenMenu();if(!allowed)closeOwnerMenu();
- ownerHUD.visible=allowed&&renderer.xr.isPresenting&&menuOpen;ownerPanel.visible=ownerHUD.visible;
- if(menuOpen){const lines=ownerMenuStatus(),sig=lines.join('|');if(menuDrawn!==sig){menuDrawn=sig;details.userData.draw(lines,'#1d1632');}}
+function ownerBoardRefresh(){for(const b of buttons)b.draw();}
+function ownerRoomPlayers(){return Object.values(snap?.p||{}).filter(q=>q.s);}
+function createOwnerItems(){
+ const a=[],add=(label,sub,run,enabled=true,selected=false,color='')=>a.push({label,sub,run,enabled,selected,color});
+ const go=(label,sub,page)=>add(label,sub,()=>ownerPage(page));
+ const roomPlayers=ownerRoomPlayers();
+ switch(menuPage){
+ case 'home':
+  go('ROOM CONTROLS','Lobby and match countdown','room');
+  go('PLAYERS','View the current lobby','players');
+  go('MAPS','Choose your map vote','maps');
+  go('MODES','Choose or vote for a mode','modes');
+  go('TELEPORT','Move around the lobby','travel');
+  go('APE SKINS','Equip an owned skin','skins');
+  go('COLOURS','Change your ape colour','colours');
+  add('REFRESH ACCESS','Check your owner permission',()=>{ownerMessage('Checking access…');void sync();});
+  break;
+ case 'room':
+  add('START VOTE',!isHost?'Host only':nextAt?'Countdown already running':roomPlayers.length<2?'Needs more players':'Use normal countdown',()=>{
+   if(!isHost||live||nextAt){ownerMessage('Voting is already running or host-only.');return;}
+   if(typeof window.beginMapVote==='function'){window.beginMapVote();ownerMessage(nextAt?'Vote countdown started.':'Waiting for enough players.');}
+  },!!isHost&&!live&&!nextAt&&roomPlayers.length>=2);
+  go('PLAYER LIST',roomPlayers.length+' connected','players');
+  go('FIND PUBLIC LOBBY','Join another available room','confirm');
+  add('REFRESH ACCESS','Check owner permission',()=>{ownerMessage('Checking access…');void sync();});
+  break;
+ case 'players':
+  // Display names, not other players' private account identifiers.
+  for(const q of roomPlayers.slice(0,12))add(String(q.n||'APE').slice(0,18),'CONNECTED',null,false);
+  if(!roomPlayers.length)add('NO PLAYERS YET','Join a lobby to see players',null,false);
+  break;
+ case 'maps':
+  Object.keys(MAPS).forEach((name,i)=>add(name,myPick===i?'YOUR VOTE':'CAST VOTE',()=>{
+   myPick=i;ownerBoardRefresh();ownerMessage('Voted for '+name+'.');
+  },true,myPick===i));
+  break;
+ case 'modes':
+  MODES.forEach((name,i)=>{const on=isPublic()?myVote===i:mode===name;
+   add(name,on?'SELECTED':isPublic()?'CAST VOTE':!peer||isHost?'SELECT MODE':'HOST ONLY',()=>{
+    window.pickMode(name);ownerBoardRefresh();ownerMessage((isPublic()?'Voted for ':'Selected ')+name+'.');
+   },isPublic()||!peer||isHost,on);});
+  break;
+ case 'travel':
+  add('COMPUTER','Open the lobby terminal',()=>{closeOwnerMenu();terminal?.open();},!!terminal);
+  add('WARDROBE','Visit the mirror and skins',()=>ownerTravel(0,HALL.wardrobe-1.65,Math.PI));
+  add('COLLECTION WALL','Visit the collection display',()=>{
+   const rack=scene.getObjectByName('COLLECTION WALL');
+   if(!rack){ownerMessage('Collection display not available.');return;}
+   const at=new V(0,0,1.65).applyQuaternion(rack.quaternion).add(rack.position);
+   ownerTravel(at.x,at.z,rack.rotation.y);
+  });
+  add('LOBBY CENTRE','Return to the central floor',()=>ownerTravel(0,5,0));
+  add('RESET POSITION','Reset stuck movement',()=>{closeOwnerMenu();respawn();hist.length=0;vel.set(0,0,0);});
+  break;
+ case 'skins':
+  SKINS.forEach((s,i)=>add(s.name,skin===i?'EQUIPPED':has(i)?'EQUIP':'LOCKED',()=>{
+   if(!has(i))return;
+   setSkin(i);save();ownerBoardRefresh();ownerMessage(s.name+' equipped.');
+  },has(i),skin===i));
+  break;
+ case 'colours':
+  colourNames.forEach((name,i)=>add(name,i===tint?'EQUIPPED':i===9&&myRank<25?'LEVEL 25':'EQUIP',()=>{
+   if(i===9&&myRank<25)return;
+   tint=i;setSkin(skin);try{localStorage.setItem('apewarfare-tint',String(tint));}catch(e){}
+   ownerBoardRefresh();ownerMessage(name+' equipped.');
+  },i!==9||myRank>=25,i===tint,i?('#'+COLORS[i].toString(16).padStart(6,'0')):'#a49db4'));
+  break;
+ case 'confirm':
+  add('FIND ANOTHER ROOM','Leave this lobby and search',()=>{const old=room;closeOwnerMenu();findPublic(old);});
+  go('CANCEL','Stay in this lobby','room');
+  break;
+ }
+ // Fixed navigation row. The item rectangle is also the exact raycast hit area.
+ a.forEach((item,i)=>Object.assign(item,{x:30+(i%3)*326,y:165+Math.floor(i/3)*112,w:312,h:100}));
+ if(menuPage!=='home')a.push({label:'BACK',sub:'',run:()=>ownerPage('home'),enabled:true,x:30,y:630,w:470,h:70});
+ a.push({label:'CLOSE',sub:'',run:closeOwnerMenu,enabled:true,x:menuPage==='home'?30:514,y:630,w:menuPage==='home'?964:480,h:70});
+ return a;
 }
-function handleOwnerClick(src,pulled){
- if(!menuOpen||!mayOpenMenu()||!renderer.xr.isPresenting)return false;
- camera.updateWorldMatrix(true,true);
- ownerRay.set(gun.position,ownerDir.set(0,0,-1).applyQuaternion(gun.quaternion).normalize());
- ownerRay.far=2.5;
- const targets=[refreshMenu,visitComputer,closeMenu,title,details];
- const hit=ownerRay.intersectObjects(targets,false)[0];if(!hit)return menuOpen; // consume lobby trigger while the owner panel is open
- if(!pulled)return true;
- if(hit.object===closeMenu)closeOwnerMenu();
- else if(hit.object===refreshMenu)void sync();
- else if(hit.object===visitComputer){closeOwnerMenu();terminal?.open();}
- updateOwnerMenu();return true;
+function menuText(value,x,y,size,color='#fff',align='left',width=950,weight=700){
+ ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.font=weight+' '+size+'px system-ui, sans-serif';ctx.fillText(String(value),x,y,width);
 }
-const ownerFire=fire;fire=(src,pulled)=>{if(!handleOwnerClick(src,pulled))ownerFire(src,pulled);};
+function drawOwnerMenu(){
+ ownerItems=createOwnerItems();
+ const count=ownerRoomPlayers().length;
+ const summary='ID '+(currentId||'—')+'   •   '+(room||'OFFLINE')+'   •   '+count+' PLAYER'+(count===1?'':'S')+(isHost?'   •   HOST':'');
+ const countdown=nextAt&&isHost?Math.max(0,Math.ceil((nextAt-Date.now())/1000)):snap?.next?Math.ceil(snap.next):0;
+ const hint=menuNotice||(menuPage==='room'&&countdown?'Vote ends in '+countdown+' seconds':menuPage==='home'?'Select a section':menuPage==='maps'?'Winning map is selected by lobby voting.':menuPage==='players'?'Current room members':menuPage==='confirm'?'You will leave your current lobby.':'Choose an option below.');
+ const sig=JSON.stringify([menuPage,summary,hint,ownerHover,ownerFocus,ownerStickMode,ownerItems.map(({label,sub,enabled,selected,color})=>[label,sub,enabled,selected,color])]);
+ if(menuDrawn===sig)return;menuDrawn=sig;
+ ctx.fillStyle='#170e2b';ctx.fillRect(0,0,1024,768);
+ ctx.strokeStyle='#a45aff';ctx.lineWidth=10;ctx.strokeRect(5,5,1014,758);
+ ctx.fillStyle='#39215e';ctx.fillRect(10,10,1004,105);
+ menuText(pages[menuPage]||pages.home,30,42,37,'#fff');
+ menuText(summary,30,89,24,'#e9d7ff');
+ menuText(hint,30,138,25,'#ffe58a');
+ for(let i=0;i<ownerItems.length;i++){
+  const b=ownerItems[i],focus=i===(ownerStickMode?ownerFocus:ownerHover);
+  ctx.fillStyle=!b.enabled?'#28223c':b.selected?'#663ca8':focus?'#7841c2':'#39265c';
+  ctx.fillRect(b.x,b.y,b.w,b.h);
+  ctx.strokeStyle=focus?'#ffe66a':b.selected?'#d6a8ff':'#6d498e';ctx.lineWidth=focus?5:2;
+  ctx.strokeRect(b.x+2,b.y+2,b.w-4,b.h-4);
+  if(b.color){ctx.fillStyle=b.color;ctx.fillRect(b.x+12,b.y+13,9,b.h-26);}
+  menuText(b.label,b.x+b.w/2,b.y+(b.sub?35:b.h/2),27,b.enabled?'#fff':'#b0a4c7','center',b.w-40,800);
+  if(b.sub)menuText(b.sub,b.x+b.w/2,b.y+72,19,b.selected?'#ffe58a':'#c5b7df','center',b.w-30,600);
+ }
+ menuText('POINT + RIGHT TRIGGER    •    LEFT STICK TO SELECT',512,735,22,'#e7d7ff','center',970);
+ menuTexture.needsUpdate=true;
+}
+function updateOwnerMenu(render=true){
+ if(!mayOpenMenu()||!renderer.xr.isPresenting){closeOwnerMenu();return;}
+ ownerHUD.visible=menuOpen;
+ if(menuOpen){if(render)drawOwnerMenu();}else ownerPointer.visible=false;
+}
+function activateOwnerItem(index,src){
+ if(!menuOpen||!mayOpenMenu())return;
+ const b=ownerItems[index];if(!b||!b.enabled||!b.run)return;
+ try{b.run();const h=src?.gamepad?.hapticActuators?.[0];if(h?.pulse)Promise.resolve(h.pulse(.35,45)).catch(()=>{});}
+ catch(e){ownerMessage('Action unavailable. Try again.');console.warn('Owner menu action failed',e);}
+ updateOwnerMenu();
+}
+function tickOwnerPanel(frame){
+ if(!menuOpen||!mayOpenMenu()||!renderer.xr.isPresenting)return;
+ const ref=renderer.xr.getReferenceSpace(),view=ref&&frame.getViewerPose(ref);
+ if(!view){ownerHUD.visible=ownerPointer.visible=false;return;}
+ const p=view.transform.position,q=view.transform.orientation;
+ ownerYaw.setFromAxisAngle(UP,yaw);
+ ownerHUD.position.set(p.x,p.y,p.z).applyQuaternion(ownerYaw).add(rig.position);
+ ownerHUD.quaternion.copy(ownerYaw).multiply(ownerQ.set(q.x,q.y,q.z,q.w));
+ ownerHUD.updateMatrixWorld(true);
+ const sources=Array.from(frame.session.inputSources||[]),right=sources.find(s=>s.handedness==='right'&&s.gamepad),left=sources.find(s=>s.handedness==='left'&&s.gamepad);
+ const axes=left?.gamepad.axes,axis=axes?.[3]??axes?.[1]??0;
+ let stickMoved=false;
+ if(Math.abs(axis)<.30)ownerStick=0;
+ else if(!ownerStick&&Math.abs(axis)>.72){
+  ownerStick=Math.sign(axis);const n=ownerItems.length;stickMoved=true;ownerStickMode=true;
+  if(n){let i=ownerFocus>=0?ownerFocus:ownerHover;if(i<0)i=ownerStick>0?-1:0;for(let j=0;j<n;j++){i=(i+ownerStick+n)%n;if(ownerItems[i].enabled){ownerFocus=i;break;}}}
+ }
+ let hover=-1;ownerPointer.visible=false;
+ const pose=right?.targetRaySpace&&frame.getPose(right.targetRaySpace,ref);
+ if(pose){
+  const p=pose.transform.position,q=pose.transform.orientation;
+  ownerOrigin.set(p.x,p.y,p.z).applyQuaternion(ownerYaw).add(rig.position);
+  ownerQ.set(q.x,q.y,q.z,q.w).premultiply(ownerYaw);
+  ownerDir.set(0,0,-1).applyQuaternion(ownerQ).normalize();
+  ownerRay.set(ownerOrigin,ownerDir);ownerRay.far=3;
+  const hit=ownerRay.intersectObject(ownerPanel,false)[0];
+  if(hit?.uv){
+   const x=hit.uv.x*1024,y=(1-hit.uv.y)*768;
+   hover=ownerItems.findIndex(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+   const a=pointerGeo.attributes.position;a.setXYZ(0,ownerOrigin.x,ownerOrigin.y,ownerOrigin.z);a.setXYZ(1,hit.point.x,hit.point.y,hit.point.z);a.needsUpdate=true;ownerPointer.visible=true;
+  }
+ }
+ if(!stickMoved&&hover>=0&&hover!==ownerHover){ownerStickMode=false;ownerFocus=hover;}
+ ownerHover=hover;
+ const pressed=!!right?.gamepad.buttons?.[0]?.pressed;
+ const fresh=right&&right===ownerRight&&pressed&&!ownerTrigger;
+ ownerRight=right||null;ownerTrigger=pressed;
+ // A fresh trigger selects once. Never depend on weapon visibility, ammo,
+ // shooting cooldown, or the old lobby fire handler.
+ if(fresh)activateOwnerItem(ownerStickMode?ownerFocus:hover,right);
+ if(menuOpen)drawOwnerMenu();
+}
+const ownerFire=fire;fire=(src,pulled)=>{if(!menuOpen||!mayOpenMenu())ownerFire(src,pulled);};
 // The physical left-controller Menu (three lines) is exposed as button 7
 // on the documented Quest Touch v3 / Touch Plus v2 WebXR profiles.
 // Older browsers may reserve Menu for the system, so a deliberate long press
@@ -3774,7 +3924,7 @@ function resetOwnerController(){lastLeft=null;menuHeld=false;stickHeldSince=0;st
 function toggleOwnerMenu(){
  if(!mayOpenMenu()||!renderer.xr.isPresenting)return;
  if(menuOpen){closeOwnerMenu();}
- else{menuOpen=true;menuDrawn='';void sync();}
+ else{menuOpen=true;ownerPage('home');ownerRight=null;ownerTrigger=false;ownerStick=0;void sync();}
  updateOwnerMenu();
 }
 function pollOwnerController(frame){
@@ -3801,7 +3951,7 @@ function pollOwnerController(frame){
  }
  if(toggle)toggleOwnerMenu();
 }
-const ownerStep=step;step=(dt,frame)=>{pollOwnerController(frame);updateOwnerMenu();ownerStep(dt,frame);updateOwnerMenu();};
+const ownerStep=step;step=(dt,frame)=>{pollOwnerController(frame);updateOwnerMenu(false);ownerStep(dt,frame);updateOwnerMenu(false);tickOwnerPanel(frame);};
 renderer.xr.addEventListener('sessionend',()=>{resetOwnerController();closeOwnerMenu();updateOwnerMenu();});
 function repaint(){
  window.apePlayerId=currentId;window.apePlayerBadge=badge;window.apePlayerStatus=status;
@@ -3849,7 +3999,7 @@ async function sync(){
   currentId=data.id;try{localStorage.setItem(codeKey,JSON.stringify({account:giftIdentity,code:currentId}));}catch(e){}
   menuAllowed=data.menuAccess===true;menuVerifiedUntil=menuAllowed?Date.now()+35000:0;
   badge=data.badge;window.apePublicBadgeTicket=roomPeer&&peer?.id===roomPeer&&typeof data.ticket==='string'?data.ticket:'';
-  await applyGift(data.coins);setStatus('CONNECTED');
+  await applyGift(data.coins);if(menuNotice==='Checking access…')ownerMessage(menuAllowed?'Access verified.':'Owner access removed.');setStatus('CONNECTED');
  }catch(e){menuAllowed=false;menuVerifiedUntil=0;setStatus('OFFLINE • RETRYING');}
  finally{clearTimeout(timer);polling=false;}
 }
@@ -3870,6 +4020,117 @@ async function init(){
 void init();
 })();
 
+</script>
+<script>
+/* Live population display: global count requires the shared player service. */
+(()=>{
+ const c=document.createElement('canvas');c.width=1024;c.height=384;
+ const g=c.getContext('2d'),tx=new THREE.CanvasTexture(c);tx.minFilter=THREE.LinearFilter;tx.generateMipmaps=false;
+ const panel=new THREE.Mesh(new THREE.PlaneGeometry(4.8,1.8),new THREE.MeshBasicMaterial({map:tx,fog:false,side:THREE.DoubleSide}));
+ panel.position.set(0,3.85,-1.02);scene.add(panel);
+ let total=null,last=0,busy=false,signature='';
+ function draw(){panel.visible=lobby;const count=peer?.open&&snap?.p?Object.values(snap.p).filter(p=>p.s).length:0;const global=Date.now()-last<45000?total:null;const sig=String(global)+'/'+count;if(sig===signature)return;signature=sig;
+ g.fillStyle='#160d2d';g.fillRect(0,0,1024,384);g.strokeStyle='#ad75ff';g.lineWidth=16;g.strokeRect(8,8,1008,368);g.textAlign='center';g.fillStyle='#fff';g.font='bold 48px sans-serif';g.fillText('LIVE PLAYERS ONLINE',512,75);g.fillStyle='#a5ffb8';g.font='bold 132px sans-serif';g.fillText(global===null?'—':String(global),512,220);g.fillStyle='#ddd0ff';g.font='bold 30px sans-serif';g.fillText(global===null?'GLOBAL COUNT UNAVAILABLE':'ALL GAME SERVERS',512,275);g.fillText('CURRENT ROOM: '+count,512,335);tx.needsUpdate=true;}
+ async function refresh(){if(busy)return;busy=true;const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),5000);try{const r=await fetch('https://ape-warfare-player-service.nativetuna64.chatgpt.site/api/presence',{cache:'no-store',credentials:'omit',signal:abort.signal});if(!r.ok)throw Error();const d=await r.json();if(!Number.isSafeInteger(d.online)||d.online<0)throw Error();total=d.online;last=Date.now();}catch(e){total=null;}finally{clearTimeout(timer);busy=false;draw();}}
+ const prior=build;build=name=>{prior(name);panel.visible=name==='LOBBY';};draw();setInterval(draw,1000);setInterval(refresh,15000);void refresh();
+})();
+</script>
+<script>
+/* ===== Lobby loot crates and prize wheel (Monk Coins only) ===== */
+(()=>{
+ const spins=[], face=(x,z)=>Math.atan2(-x,2-z);
+ const redraw=()=>{for(const b of buttons)b.draw();};
+ // pays out a prize and returns its name; a skin you already have turns into coins
+ function give(p){
+  let msg;
+  if(p==='SKIN'){
+   const left=SKINS.map((s,i)=>i).filter(i=>!has(i));
+   if(left.length){const i=left[Math.floor(Math.random()*left.length)]; owned.push(i); msg=SKINS[i].name+' SKIN!';}
+   else{coins+=1500; msg='+1500 COINS';}
+  }else{coins+=p; msg='+'+p+' COINS';}
+  save(); return msg;
+ }
+ function roll(table){let r=Math.random()*100; for(const [chance,p] of table)if((r-=chance)<0)return p; return table[0][1];}
+ function station(x,z,lines,parts,onShot){
+  const m=new THREE.Group(), label=text(2.4,.7); m.position.set(x,0,z); m.rotation.y=face(x,z);
+  label.position.set(0,2.9,0); m.add(label,...parts); scene.add(m);
+  let busy=false, last='';
+  const b={m,ry:face(x,z),b:[-1.3,0,-1.1,1.3,2.6,1.1],draw:()=>label.userData.draw(last?[lines[0],last]:lines,busy?'#9b30ff':'#2a1650'),
+   click:()=>{ if(busy)return; const job=onShot(); if(typeof job==='string'){last=job; return b.draw();}
+    busy=true; last='...'; b.draw(); sfx(420,.15,.08);
+    spins.push({t:0,time:job.time,move:job.move,done:()=>{busy=false; last=job.msg; sfx(900,.3,.1); redraw();}});}};
+  buttons.push(b); b.draw();
+ }
+ const block=(w,h,d,x,y,z,c)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:c})); o.position.set(x,y,z); return o;};
+ function crate(x,z,name,cost,color,trim,table,odds){
+  const lid=new THREE.Group(); lid.position.set(0,1,-.6); lid.add(block(1.6,.35,1.2,0,.17,.6,color),block(.25,.37,1.22,0,.17,.6,trim));
+  station(x,z,[name+'  '+cost+' COINS',odds],[block(1.6,1,1.2,0,.5,0,color),block(.25,1.02,1.22,0,.5,0,trim),block(.3,.3,.08,0,.8,.63,0xffffff),lid],()=>{
+   if(coins<cost)return 'NEED '+cost+', YOU HAVE '+coins;
+   coins-=cost; const msg=give(roll(table));
+   return {msg,time:1.6,move:k=>{lid.rotation.x=-1.9*Math.sin(Math.PI*k);}};
+  });
+ }
+ crate(13,2,'CRATE',300,0x8a5a2b,0xb14bff,[[50,100],[30,250],[15,600],[5,'SKIN']],'100 50% 250 30% 600 15% SKIN 5%');
+ crate(12,9,'GOLD CRATE',1000,0xd9a521,0xffffff,[[45,500],[30,800],[13,1500],[12,'SKIN']],'500 45% 800 30% 1500 13% SKIN 12%');
+ // wheel: 8 equal slices, one free spin a day, then 200 coins
+ const prizes=[100,300,50,'SKIN',150,1000,50,200], hues=['#5a2fb0','#1f9d45','#2a1650','#d9a521','#2577c9','#d64545','#2a1650','#c45cff'];
+ const cv=document.createElement('canvas'); cv.width=cv.height=512; const g=cv.getContext('2d');
+ prizes.forEach((p,i)=>{const a=i*Math.PI/4-Math.PI/2;
+  g.fillStyle=hues[i]; g.beginPath(); g.moveTo(256,256); g.arc(256,256,256,a,a+Math.PI/4); g.fill();
+  g.save(); g.translate(256,256); g.rotate(a+Math.PI/8); g.fillStyle='#fff'; g.font='bold 44px sans-serif'; g.textAlign='right'; g.fillText(p,232,16); g.restore();});
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)})); disc.position.set(0,1.35,.1);
+ const day=()=>new Date().toDateString();
+ let used=''; try{used=localStorage.getItem('apewarfare-wheel')||'';}catch(e){}
+ station(-12,9,['PRIZE WHEEL','1 FREE A DAY, THEN 200'],[disc,block(.18,.3,.08,0,2.5,.16,0xffffff),block(.2,1,.15,0,.5,-.05,0x2a2440)],()=>{
+  if(used!==day()){used=day(); try{localStorage.setItem('apewarfare-wheel',used);}catch(e){}}
+  else if(coins<200)return 'NEED 200, YOU HAVE '+coins;
+  else coins-=200;
+  const i=Math.floor(Math.random()*8), end=Math.PI*10+(i+.5)*Math.PI/4;
+  return {msg:give(prizes[i]),time:4,move:k=>{disc.rotation.z=end*(1-Math.pow(1-k,3));}};
+ });
+ const under=step; step=(dt,frame)=>{ under(dt,frame);
+  for(let i=spins.length-1;i>=0;i--){const s=spins[i]; s.t+=Math.min(dt,.05); const k=Math.min(1,s.t/s.time); s.move(k);
+   if(k===1){spins.splice(i,1); s.done();}}
+ };
+ const oldLobby=lobbyMap;
+ lobbyMap=()=>{oldLobby(); for(const [x,z] of [[13,2],[12,9]])boxes.push([x-.7,0,z-.7,x+.7,1.35,z+.7]);};
+ build('LOBBY'); redraw();
+})();
+</script>
+<script>
+/* ===== Lobby scenery: jungle trees, campfire lounge, banana stall, pond, golden ape ===== */
+(()=>{
+ const oldLobby=lobbyMap;
+ lobbyMap=()=>{ oldLobby();
+  // jungle trees around the outer edge
+  for(const deg of [35,60,115,140,-35,-60,-115,-140]){
+   const a=deg*Math.PI/180, x=17.5*Math.sin(a), z=HALL.z+17.5*Math.cos(a);
+   box(x,0,z,.5,2.8,.5,0x6b4226);
+   gem(x,3.4,z,1.3,0x2f9a3d); gem(x+.8,2.9,z,.8,0x47b84a); gem(x-.7,3,z+.3,.9,0x3da84a);
+   gem(x+1,.35,z+.6,.55,0x47b84a);
+  }
+  // campfire with log seats
+  const fx=-14, fz=2;
+  for(let i=0;i<8;i++){const a=i*Math.PI/4; gem(fx+.75*Math.sin(a),.15,fz+.75*Math.cos(a),.22,0x8a849f);}
+  cone(fx,0,fz,.5,1.1,0xff7a1a); cone(fx+.1,0,fz+.1,.28,1.35,0xffc93c);
+  box(fx,0,fz-2,2.4,.5,.6,0x8a5a2b); box(fx,0,fz+2,2.4,.5,.6,0x8a5a2b); box(fx-2,0,fz,.6,.5,2.4,0x8a5a2b);
+  // banana stall
+  box(8,0,15.5,3,1,1,0xa8713f);
+  for(const x of [6.6,9.4])box(x,0,16,.16,2.6,.16,0x6b4226);
+  for(let i=0;i<6;i++)box(6.75+i*.5,2.6,15.6,.5,.14,1.7,i%2?0xffffff:0xd64545,false);
+  for(let i=0;i<9;i++)gem(6.9+i*.28,1.15+(i%3)*.06,15.4,.17,0xffe135,1.6,.7,.7);
+  // pond with lily pads and rocks
+  part(new THREE.CylinderGeometry(2.4,2.4,.03,20),-8,.03,15,0x3fa9d8);
+  for(const [x,z] of [[-8.9,14.3],[-7.2,15.6],[-8.3,16.1]])part(new THREE.CylinderGeometry(.35,.35,.02,8),x,.06,z,0x3da84a);
+  for(let i=0;i<12;i++){const a=i*Math.PI/6; gem(-8+2.5*Math.sin(a),.15,15+2.5*Math.cos(a),.3,0x8a849f);}
+  // giant golden ape statue you can climb
+  box(12,0,-8,3,1,3,0x342e52);
+  box(12,1,-8,1.6,1.8,1,0xd9a521); box(12,2.8,-8,1.1,1,1,0xffc93c);
+  for(const s of [-1,1]){box(12+s*1.15,1,-8,.6,1.7,.7,0xd9a521); gem(12+s*.65,3.5,-8,.25,0xffc93c); gem(12+s*.25,3.4,-7.48,.11,0x2a1650);}
+  box(12,2.9,-7.45,.7,.4,.2,0xd8a878,false);
+ };
+ build('LOBBY'); for(const b of buttons)b.draw();
+})();
 </script>
 </body>
 </html>
