@@ -1178,7 +1178,7 @@ const screen=title=>(g,w,h)=>{fill(g,0,0,w,h,'#140d28','#3a2a63',14); label(g,ti
 /* things laid on a board sit just in front of it, in the board's own directions */
 const on=(x,z,ry,dx,lift)=>[x+Math.cos(ry)*dx+Math.sin(ry)*lift, z-Math.sin(ry)*dx+Math.cos(ry)*lift];
 
-const GM={x:-4.36,z:-.39,ry:.73}, TP={x:4.36,z:-.39,ry:-.73}, CU={x:4.88,z:2,ry:-1.27};
+const GM={x:-4.36,z:-.39,ry:.73}, TP={x:4.36,z:-.39,ry:-.73}, CU={x:2.45,z:-.7,ry:-.22};
 // game modes
 plate(2,2.5,GM.x,1.72,GM.z,GM.ry,(g,w,h)=>screen(window.modeTitle?modeTitle():'GAME MODES')(g,w,h));
 [['TDM','TEAM DEATHMATCH','⚔'],['FFA','FREE FOR ALL','✖'],['CTF','CAPTURE THE FLAG','⚑'],['DOMINATION','DOMINATION','♛'],['GUN GAME','GUN GAME','➶'],['INFECTION','INFECTION','☣']].forEach(([name,value,icon],i)=>{
@@ -1223,7 +1223,7 @@ SKINS.forEach((s,i)=>{
     label(g,skin===i?'EQUIPPED':has(i)?(s.cost?'OWNED':'FREE'):s.cost+' MONK COINS',w/2,60,24,'#ffc93c','center',w-12);
   },()=>pick(i));
 });
-result.position.set(0,3.265,HALL.mapZ); result.scale.setScalar(.7);
+result.position.set(0,.74,HALL.mapZ+.08); result.scale.setScalar(.6);
 
 const flatCrown=(()=>{const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.fillStyle='#ffc93c'; g.beginPath();
   for(const p of [[50,190],[32,70],[92,125],[128,46],[164,125],[224,70],[206,190]])g.lineTo(...p); g.fill(); g.fillRect(52,204,152,22);
@@ -1292,7 +1292,7 @@ dress=name=>{
   if(name!=='LOBBY')return battleDress(name);
   scene.remove(decor); decor.traverse(o=>o.geometry&&o.geometry.dispose()); decor=new THREE.Group(); scene.add(decor);
   const [a,b,i,c,j]=MOOD.LOBBY; hemi.color.setHex(a); hemi.groundColor.setHex(b); hemi.intensity=i; sun.color.setHex(c); sun.intensity=j;
-  setSky(THEME.LOBBY[0],THEME.LOBBY[1]); logo.visible=true; logo.position.set(0,4.95,HALL.mapZ); logo.scale.setScalar(1.12);
+  setSky(THEME.LOBBY[0],THEME.LOBBY[1]); logo.visible=true; logo.position.set(0,4.5,HALL.mapZ); logo.scale.setScalar(1.25);
   hall();
 };
 build('LOBBY'); for(const b of buttons)b.draw();
@@ -3698,7 +3698,7 @@ renderer.xr.addEventListener('sessionend',resetHeld);gallery.visible=lobby;for(c
 /* Lightweight cartoon festival decorations, lobby only. */
 {
 const festival=new THREE.Group(); scene.add(festival);
-const banner=text(3.8,.48);banner.userData.draw(["WELCOME, MONKE!"],'#8b46c9');banner.position.set(0,5.3,-.95);festival.add(banner);
+const banner=text(3.8,.48);banner.userData.draw(["WELCOME, MONKE!"],'#8b46c9');banner.position.set(0,5.3,-.95);/* banner left off so the logo is clear */
 const previous=build;build=name=>{previous(name);festival.visible=name==='LOBBY';};festival.visible=lobby;
 }
 </script>
@@ -4028,7 +4028,7 @@ void init();
  const c=document.createElement('canvas');c.width=1024;c.height=384;
  const g=c.getContext('2d'),tx=new THREE.CanvasTexture(c);tx.minFilter=THREE.LinearFilter;tx.generateMipmaps=false;
  const panel=new THREE.Mesh(new THREE.PlaneGeometry(4.8,1.8),new THREE.MeshBasicMaterial({map:tx,fog:false,side:THREE.DoubleSide}));
- panel.position.set(0,3.85,-1.02);scene.add(panel);
+ panel.position.set(4.36,3.4,-.36);panel.rotation.y=-.73;panel.scale.setScalar(.4);scene.add(panel);
  let total=null,last=0,busy=false,signature='';
  function draw(){panel.visible=lobby;const count=peer?.open&&snap?.p?Object.values(snap.p).filter(p=>p.s).length:0;const global=Date.now()-last<45000?total:null;const sig=String(global)+'/'+count;if(sig===signature)return;signature=sig;
  g.fillStyle='#160d2d';g.fillRect(0,0,1024,384);g.strokeStyle='#ad75ff';g.lineWidth=16;g.strokeRect(8,8,1008,368);g.textAlign='center';g.fillStyle='#fff';g.font='bold 48px sans-serif';g.fillText('LIVE PLAYERS ONLINE',512,75);g.fillStyle='#a5ffb8';g.font='bold 132px sans-serif';g.fillText(global===null?'—':String(global),512,220);g.fillStyle='#ddd0ff';g.font='bold 30px sans-serif';g.fillText(global===null?'GLOBAL COUNT UNAVAILABLE':'ALL GAME SERVERS',512,275);g.fillText('CURRENT ROOM: '+count,512,335);tx.needsUpdate=true;}
