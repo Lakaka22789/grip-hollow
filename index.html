@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>APE WARFARE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
 <style>
 body{margin:0;overflow:hidden;background:#150a24;font-family:system-ui,sans-serif;color:#fff}
 #ui{position:fixed;left:0;right:0;bottom:0;padding:30px 12px 10px;text-align:center;background:linear-gradient(#150a2400,#150a24f2 30%)}
@@ -1151,9 +1153,9 @@ for(const b of buttons)scene.remove(b.m); buttons.length=0;
 MOOD.LOBBY=[0xfff5ff,0xb7a1e8,1.15,0xffedc7,.65]; THEME.LOBBY=[0xbfa8ff,0x79cfff,0x9c86cf];
 const HALL={z:2,r:17,wardrobe:17.35,front:3.46,side:1.58,shelfZ:-.49,mapZ:-.96};
 const shelfSlot=i=>(i-2.5)*.95;
-const teamStation={x:4.6,z:4.45,ry:-Math.PI/2};
+const teamStation={x:6.5,z:5.5,ry:-Math.PI/2};
 const skinStand=i=>{
-  const a=(90+i%3*12.6)*Math.PI/180, x=(i<3?-1:1)*7.94*Math.sin(a),z=HALL.z-7.94*Math.cos(a);
+  const a=(90+i%3*12.6)*Math.PI/180, x=(i<3?-1:1)*11.5*Math.sin(a),z=HALL.z-11.5*Math.cos(a);
   return {x,z,ry:Math.atan2(-x,HALL.z-z)};
 };
 lobbyMap=()=>{
@@ -1251,8 +1253,7 @@ function hall(){
   }
   for(const y of [[R-2.9,9],[2.4,12.4]]){ring(y[0],y[1],.14,0x8a849f); glow.push(()=>ring(y[0]-.12,y[1]-.12,.05,0xb14bff));}
   // trees on the balconies and beside the boards
-  const tree=(x,y,z,s)=>{box(x,y,z,.8*s,.45*s,.8*s,0x3d3860,false); seg([x,y,z],[x,y+1.5*s,z],.13*s,.09*s,0x6b4226);
-    for(const [dx,dy,dz,r] of [[0,1.9,0,.65],[.45,1.6,.15,.42],[-.4,1.65,-.1,.45],[.05,2.35,0,.38]])gem(x+dx*s,y+dy*s,z+dz*s,r*s,dy>2?0x47b84a:0x2f9a3d);};
+  const tree=()=>{}; // trees removed
   for(const a of [1.62,2.3,-2.3,-1.62,2.85,-2.85]){const [x,z]=at(a,R-.8); tree(x,4,z,.95);}
   for(const q of [-1,1]){tree(q*8.52,0,-1.53,.85);
     for(const [x,z] of [[q*2.32,-1.24],[q*5.64,-3.38]]){box(x,0,z,.42,3.4,.42,0x342e52,false); glow.push(()=>box(x,.15,z+.23,.13,3,.03,0xb14bff,false));}}
@@ -1273,7 +1274,7 @@ function hall(){
     part(new THREE.BoxGeometry(.17,.34,.095).rotateY(yaw),bx,.17,bz,0x291d43);
     part(new THREE.BoxGeometry(w,.29,.083).rotateY(yaw),bx,.402,bz,0x201631);
   }
-  frame({x:7.25,z:-.55,ry:-Math.PI/2},1.29,1.8,2.42);
+  frame({x:10.5,z:-.55,ry:-Math.PI/2},1.29,1.8,2.42);
   
   box(0,3.58,HALL.mapZ-.21,6,.28,.4,0x8a849f,false);
   // Backdrop behind the central boards, with illuminated vertical accents.
@@ -2630,7 +2631,7 @@ const snap1=applySnap; applySnap=m=>{
 
 /* ---------- lobby boards (behind you when you spawn) ---------- */
 const stands=new THREE.Group(); scene.add(stands);
-const spot=deg=>{const a=deg*Math.PI/180, x=8.48*Math.sin(a), z=HALL.z-8.48*Math.cos(a); return {x,z,ry:Math.atan2(-x,HALL.z-z)};};
+const spot=deg=>{const a=deg*Math.PI/180, x=12*Math.sin(a), z=HALL.z-12*Math.cos(a); return {x,z,ry:Math.atan2(-x,HALL.z-z)};};
 const board=(p,paint)=>{
   const b=plate(1.7,1.7,p.x,1.32,p.z,p.ry,paint); boards.push(b);
   const geo=new THREE.BoxGeometry(1.82,1.82,.08); geo.rotateY(p.ry); part(geo,p.x-Math.sin(p.ry)*.07,1.32,p.z-Math.cos(p.ry)*.07,0x2a2440);
@@ -3268,7 +3269,7 @@ const panel=(w,h,x,y,z,ry,paint,click)=>{const b=plate(w,h,x,y,z,ry,paint,click)
 /* The six former pedestal displays now live on the wall-mounted collection. */
 
 /* character preview: your ape, slowly turning */
-const PV={x:-7.25,z:-.55};
+const PV={x:-10.5,z:-.55};
 add(new THREE.CylinderGeometry(.95,1.05,.2,24),purple,PV.x,.1,PV.z); add(new THREE.CylinderGeometry(1,1,.03,24),gold,PV.x,.21,PV.z);
 const turn=new THREE.Group(); turn.position.set(PV.x,.22,PV.z); decor.add(turn);
 let worn=skin, view=skin;turn.add(skinApe(view));
@@ -3277,7 +3278,7 @@ const name=panel(1.6,.34,PV.x+.15,2.35,PV.z,Math.PI/2,(c,W,H)=>{fill(c,0,0,W,H,'
 /* weapon stats board */
 let best=0; try{best=+localStorage.getItem('apewarfare-range')||0;}catch(e){}
 const uses=()=>GUNS.map((g,i)=>careerGunKills(i));
-const stats=panel(1.8,1.7,7.25,1.65,-.55,-Math.PI/2,(c,W,H)=>{fill(c,0,0,W,H,'#140d28','#a23cff',8); label(c,'WEAPON KILLS',W/2,34,34,'#ffc93c');
+const stats=panel(1.8,1.7,10.5,1.65,-.55,-Math.PI/2,(c,W,H)=>{fill(c,0,0,W,H,'#140d28','#a23cff',8); label(c,'WEAPON KILLS',W/2,34,34,'#ffc93c');
   const k=uses(), top=Math.max(1,...k);
   GUNS.forEach(([n],i)=>{const y=92+i*50; label(c,n,22,y,23,'#fff','left',W-110); label(c,k[i],W-22,y,23,'#fff','right'); fill(c,22,y+15,W-44,9,'#2a1650'); if(k[i])fill(c,22,y+15,(W-44)*k[i]/top,9,RARITY[i][1]);});
   label(c,'RANGE BEST  '+best,W/2,H-22,26,'#ffc93c');});
@@ -4085,8 +4086,8 @@ void init();
    return {msg,time:3,move:k=>{lid.rotation.x=-1.9*Math.min(1,k*4,(1-k)*6); show(Math.max(0,(k-.15)/.85));}};
   });
  }
- crate(13,2,'CRATE',300,0x8a5a2b,0xb14bff,[[50,100],[30,250],[15,600],[5,'SKIN']],'100 50% 250 30% 600 15% SKIN 5%');
- crate(12,9,'LEGENDARY CRATE',1000,0xd9a521,0xffffff,[[48,500],[32,800],[15,1500],[5,'SKIN']],'500 48% 800 32% 1500 15% SKIN 5%');
+ crate(14.5,-2.5,'CRATE',300,0x8a5a2b,0xb14bff,[[50,100],[30,250],[15,600],[5,'SKIN']],'100 50% 250 30% 600 15% SKIN 5%');
+ crate(14,6,'LEGENDARY CRATE',1000,0xd9a521,0xffffff,[[48,500],[32,800],[15,1500],[5,'SKIN']],'500 48% 800 32% 1500 15% SKIN 5%');
  // wheel: 8 equal slices, one free spin a day, then 200 coins
  const prizes=[100,300,50,'SKIN',150,1000,50,200], hues=['#5a2fb0','#1f9d45','#2a1650','#d9a521','#2577c9','#d64545','#2a1650','#c45cff'];
  const cv=document.createElement('canvas'); cv.width=cv.height=512; const g=cv.getContext('2d');
@@ -4096,7 +4097,7 @@ void init();
  const disc=new THREE.Mesh(new THREE.CircleGeometry(1.1,40),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)})); disc.position.set(0,1.35,.1);
  const day=()=>new Date().toDateString();
  let used=''; try{used=localStorage.getItem('apewarfare-wheel')||'';}catch(e){}
- station(-12,9,['PRIZE WHEEL','1 FREE A DAY, THEN 200'],[disc,block(.18,.3,.08,0,2.5,.16,0xffffff),block(.2,1,.15,0,.5,-.05,0x2a2440)],()=>{
+ station(-14,6,['PRIZE WHEEL','1 FREE A DAY, THEN 200'],[disc,block(.18,.3,.08,0,2.5,.16,0xffffff),block(.2,1,.15,0,.5,-.05,0x2a2440)],()=>{
   if(used!==day()){used=day(); try{localStorage.setItem('apewarfare-wheel',used);}catch(e){}}
   else if(coins<200)return 'NEED 200, YOU HAVE '+coins;
   else coins-=200;
@@ -4109,43 +4110,8 @@ void init();
    if(k===1){spins.splice(i,1); s.done();}}
  };
  const oldLobby=lobbyMap;
- lobbyMap=()=>{oldLobby(); for(const [x,z] of [[13,2],[12,9]])boxes.push([x-.7,0,z-.7,x+.7,1.35,z+.7]);};
+ lobbyMap=()=>{oldLobby(); for(const [x,z] of [[14.5,-2.5],[14,6]])boxes.push([x-.7,0,z-.7,x+.7,1.35,z+.7]);};
  build('LOBBY'); redraw();
-})();
-</script>
-<script>
-/* ===== Lobby scenery: jungle trees, campfire lounge, banana stall, pond, golden ape ===== */
-(()=>{
- const oldLobby=lobbyMap;
- lobbyMap=()=>{ oldLobby();
-  // jungle trees around the outer edge
-  for(const deg of [76,115,-74,-115]){
-   const a=deg*Math.PI/180, x=14.5*Math.sin(a), z=HALL.z+14.5*Math.cos(a);
-   box(x,0,z,.5,2.8,.5,0x6b4226);
-   gem(x,3.4,z,1.3,0x2f9a3d); gem(x+.8,2.9,z,.8,0x47b84a); gem(x-.7,3,z+.3,.9,0x3da84a);
-   gem(x+1,.35,z+.6,.55,0x47b84a);
-  }
-  // campfire with log seats
-  const fx=-14, fz=2;
-  for(let i=0;i<8;i++){const a=i*Math.PI/4; gem(fx+.75*Math.sin(a),.15,fz+.75*Math.cos(a),.22,0x8a849f);}
-  cone(fx,0,fz,.5,1.1,0xff7a1a); cone(fx+.1,0,fz+.1,.28,1.35,0xffc93c);
-  box(fx,0,fz-2,2.4,.5,.6,0x8a5a2b); box(fx,0,fz+2,2.4,.5,.6,0x8a5a2b); box(fx-2,0,fz,.6,.5,2.4,0x8a5a2b);
-  // banana stall
-  box(8,0,13.5,3,1,1,0xa8713f);
-  for(const x of [6.6,9.4])box(x,0,14,.16,2.6,.16,0x6b4226);
-  for(let i=0;i<6;i++)box(6.75+i*.5,2.6,13.6,.5,.14,1.7,i%2?0xffffff:0xd64545,false);
-  for(let i=0;i<9;i++)gem(6.9+i*.28,1.15+(i%3)*.06,13.4,.17,0xffe135,1.6,.7,.7);
-  // pond with lily pads and rocks
-  part(new THREE.CylinderGeometry(2.4,2.4,.03,20),-7,.03,13.5,0x3fa9d8);
-  for(const [x,z] of [[-7.9,12.8],[-6.2,14.1],[-7.3,14.6]])part(new THREE.CylinderGeometry(.35,.35,.02,8),x,.06,z,0x3da84a);
-  for(let i=0;i<12;i++){const a=i*Math.PI/6; gem(-7+2.5*Math.sin(a),.15,13.5+2.5*Math.cos(a),.3,0x8a849f);}
-  // giant golden ape statue you can climb
-  box(10,0,-7,3,1,3,0x342e52);
-  box(10,1,-7,1.6,1.8,1,0xd9a521); box(10,2.8,-7,1.1,1,1,0xffc93c);
-  for(const s of [-1,1]){box(10+s*1.15,1,-7,.6,1.7,.7,0xd9a521); gem(10+s*.65,3.5,-7,.25,0xffc93c); gem(10+s*.25,3.4,-6.48,.11,0x2a1650);}
-  box(10,2.9,-6.45,.7,.4,.2,0xd8a878,false);
- };
- build('LOBBY'); for(const b of buttons)b.draw();
 })();
 </script>
 <script>
@@ -4248,6 +4214,12 @@ void init();
  };
  for(const b of buttons)b.draw();
 })();
+</script>
+<script>
+/* Installed app (?app=1): go straight into VR. The Enter VR button stays as a backup. */
+if(new URLSearchParams(location.search).has('app'))addEventListener('load',()=>{
+  let tries=0; const timer=setInterval(()=>{if(!go.disabled){clearInterval(timer); go.click();}else if(++tries>50)clearInterval(timer);},100);
+});
 </script>
 </body>
 </html>
