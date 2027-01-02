@@ -497,6 +497,27 @@ const GUNS=[
   part(new THREE.CylinderGeometry(.045,.038,.034,10),0,.105,.03,0xffc93c);
   for(let k=0;k<5;k++){const x=Math.sin(k*1.257)*.036,z=.03+Math.cos(k*1.257)*.036; Spike(x,.145,z,.015,.05,0xffc93c); ball(x,.172,z,.008,0xff2b55);}
   Bx(0,-.055,.085,.048,.12,.058,0xb3202a,-.3); Bx(0,-.12,.105,.058,.026,.068,0xffc93c,-.3); Bx(0,-.02,.035,.012,.012,.07,0xffc93c);
+}],
+['JELLY ZAPPER',0x5dffb0,620,()=>{
+  Bx(0,.04,.02,.06,.07,.2,0x0f6b6b); ball(0,.125,.02,.07,0x5dffb0); for(const s of [-1,1]){ball(s*.025,.14,-.035,.013,0xffffff);ball(s*.025,.14,-.048,.006,0x10202a);}
+  Cy(.045,-.17,.022,.022,.2,0x0f6b6b,8); for(const [k,r] of [[-.13,.05],[-.19,.042],[-.25,.034]])part(new THREE.TorusGeometry(r,.011,6,14),0,.045,k,0xff7ad9);
+  ball(0,.045,-.31,.04,0x5dffb0);
+  for(const [x,z] of [[-.035,-.05],[0,-.09],[.035,-.05]])for(let k=0;k<3;k++)ball(x,-.01-k*.027,z+k*.012,.014-k*.003,0xff7ad9);
+  Bx(0,-.055,.085,.045,.11,.055,0x0f6b6b,-.28);
+}],
+['ROCKET POP',0xff4a5a,220,()=>{
+  Cy(.06,.05,.065,.065,.09,0x2f6bff,8); Cy(.06,-.04,.065,.065,.09,0xffffff,8); Cy(.06,-.13,.065,.065,.09,0xff3b4e,8);
+  Cy(.06,-.23,.01,.065,.11,0xff3b4e,8); Cy(.06,.155,.022,.022,.12,0xe0b070,6);
+  for(const s of [-1,1])Bx(s*.075,.06,.05,.03,.012,.09,0xffd21f); Bx(0,.135,.05,.012,.04,.09,0xffd21f);
+  for(const x of [-.035,.03])Bx(x,.0,-.1,.014,.05,.016,0xff3b4e);
+  Bx(0,-.05,.04,.045,.11,.055,0x2f6bff,-.25); Bx(0,-.02,-.03,.012,.012,.08,0xffffff);
+}],
+['DINO CHOMPER',0x7ed957,140,()=>{
+  Bx(0,.05,.04,.08,.1,.16,0x3f9b3a); Bx(0,.085,-.14,.085,.055,.22,0x58b52e); Bx(0,.0,-.12,.072,.03,.18,0x3f9b3a,.12); Bx(0,.032,-.08,.05,.028,.1,0xc23050);
+  for(const s of [-1,1]){for(const z of [-.23,-.19,-.15,-.11]){Spike(s*.034,.048,z,.01,.028,0xffffff,Math.PI);Spike(s*.028,.022,z,.009,.022,0xffffff);}
+    ball(s*.045,.115,-.07,.022,0xffd21f); ball(s*.062,.117,-.078,.009,0x14200f); ball(s*.025,.115,-.245,.008,0x14200f);}
+  for(const [z,h] of [[-.03,.05],[.03,.065],[.09,.05]])Spike(0,.1+h/2,z,.022,h,0xff9a2a,.3);
+  Spike(0,.04,.18,.038,.13,0x3f9b3a,Math.PI/2); Bx(0,-.055,.07,.048,.11,.058,0x2f6b2a,-.28);
 }]];
 let weapon=1;
 const model=i=>{GUNS[i][3]();return mesh();};
@@ -1542,10 +1563,10 @@ SKINS.forEach((s,i)=>{ // your apes, on the left as you face it
   sign(.48,.11,x,y-.08,()=>has(i)?s.name:s.name+' · '+s.cost,18,()=>skin===i,()=>pick(i));
 });
 GUNS.forEach(([name],i)=>{ // your guns, on the right
-  const y=.34+i*.36, m=new THREE.Group(), g=model(i);
-  g.scale.setScalar(1.2); g.rotation.y=Math.PI/2; m.add(g); m.position.set(-1.16,y,WZ+.2); scene.add(m);
-  buttons.push({m,ry:0,b:[-.45,-.15,-.15,.45,.2,.15],click:()=>equip(i),draw(){}});
-  sign(.8,.09,-1.16,y-.17,()=>name,18,()=>weapon===i,()=>equip(i));
+  const y=.22+i*.25, m=new THREE.Group(), g=model(i);
+  g.scale.setScalar(.8); g.rotation.y=Math.PI/2; m.add(g); m.position.set(-1.16,y,WZ+.2); scene.add(m);
+  buttons.push({m,ry:0,b:[-.45,-.1,-.15,.45,.13,.15],click:()=>equip(i),draw(){}});
+  sign(.8,.065,-1.16,y-.11,()=>name,18,()=>weapon===i,()=>equip(i));
 });
 // Live, private avatar mirror. Render only a small separate scene, not the entire lobby.
 const mw=1.14,mh=2,mirrorZ=WZ+.3,mirrorY=1.1;
@@ -2416,7 +2437,7 @@ const UNLOCKS=[[10,'CYAN TRACERS'],[20,'PURPLE TRACERS'],[25,'GOLD FUR (COMPUTER
 const SKIN_AT={3:30,4:40,5:60};
 
 /* ---------- save data (older saves carry straight over) ---------- */
-const BLANK={uid:'',xp:0,life:0,pr:0,claim:1,k:0,d:0,a:0,w:0,l:0,dr:0,m:0,bs:0,bk:0,streak:0,gk:[0,0,0,0,0,0],md:{},day:0,week:0,dp:{},wp:{},days:0,playDay:0,winDay:0,champDay:0,tr:1,got:{},lb:{}};
+const BLANK={uid:'',xp:0,life:0,pr:0,claim:1,k:0,d:0,a:0,w:0,l:0,dr:0,m:0,bs:0,bk:0,streak:0,gk:[0,0,0,0,0,0,0,0,0],md:{},day:0,week:0,dp:{},wp:{},days:0,playDay:0,winDay:0,champDay:0,tr:1,got:{},lb:{}};
 const D=JSON.parse(JSON.stringify(BLANK));
 careerGunKills=i=>D.gk[i]||0;
 try{const s=JSON.parse(localStorage.getItem(KEY))||{}; for(const k in BLANK)if(typeof s[k]===typeof BLANK[k]&&s[k]!==null)D[k]=s[k];}catch(e){}
@@ -2944,7 +2965,7 @@ const under=step; step=(dt,frame)=>{
 </script>
 <script>
 /* ===== Weapon variety: recoil, firing and reload animations, sounds, rarity, animated skins (looks and sound only) ===== */
-const RARITY=[['COMMON','#b8c0cc'],['RARE','#3d8bff'],['UNCOMMON','#3ddc5a'],['EPIC','#b14bff'],['EPIC','#b14bff'],['LEGENDARY','#ffb300']];
+const RARITY=[['COMMON','#b8c0cc'],['RARE','#3d8bff'],['UNCOMMON','#3ddc5a'],['EPIC','#b14bff'],['EPIC','#b14bff'],['LEGENDARY','#ffb300'],['RARE','#3d8bff'],['EPIC','#b14bff'],['LEGENDARY','#ffb300']];
 {
 // back (m), climb (rad), twist (rad), recovery, haptic strength, haptic ms
 const KICK=[[.025,.12,.35,14,.5,35],[.018,.05,.06,26,.4,25],[.09,.3,.05,8,1,90],[.035,.14,.12,11,.7,55],[.07,.2,.18,9,.9,75],[.045,.18,.5,10,.8,60]];
@@ -2964,7 +2985,10 @@ const SHOT=[
   v=>{tone('sine',170,40,.22,v*1.4); hiss('lowpass',700,.18,v);},                  // coco thump
   v=>{hiss('highpass',3500,.14,v*.8); tone('triangle',2300,900,.13,v*.6);},        // frost crack
   v=>{tone('sine',110,40,.25,v*1.5); tone('square',220,55,.12,v*.5); hiss('bandpass',900,.1,v*.6);}, // bass blast
-  v=>{[523,659,988].forEach((f,i)=>tone('triangle',f,f*.6,.12,v*.6,i*.018)); hiss('highpass',2000,.06,v*.4);}]; // royal chord
+  v=>{[523,659,988].forEach((f,i)=>tone('triangle',f,f*.6,.12,v*.6,i*.018)); hiss('highpass',2000,.06,v*.4);}, // royal chord
+  v=>{tone('sine',300,900,.14,v); tone('triangle',620,240,.1,v*.5);},              // jelly wobble
+  v=>{hiss('lowpass',1200,.22,v*.8); tone('sawtooth',420,90,.18,v*.6);},           // rocket whoosh
+  v=>{tone('sawtooth',160,60,.2,v); hiss('bandpass',500,.12,v*.7);}];              // dino chomp
 const quietly=(w,run)=>{const real=sfx; sfx=(f,d,v)=>{if(!(f===GUNS[w][2]&&d===.12))real(f,d,v);}; try{run();}finally{sfx=real;}};
 
 let kick=0, side=1, prevReload=0;
@@ -2986,16 +3010,17 @@ const skins=GUNS.map((g,i)=>{const m=lam.clone(), c={value:new THREE.Color(g[1])
     else if(uK<2.5) a=.5*smoothstep(.6,1.,sin(vS.z*30.+sin(vS.y*40.)-uT*2.));
     else if(uK<3.5) a=step(.93,fract(sin(dot(floor(vS*70.),vec3(12.9,78.2,37.7)))*437.5+uT*.5));
     else if(uK<4.5) a=step(abs(vS.y-.045),.012+.04*abs(sin(floor(vS.z*30.)*1.7+uT*7.)))*.6;
-    else { a=pow(max(0.,sin((vS.z+vS.x)*18.-uT*4.)),6.); tint=.6+.4*cos(uT+vS.z*12.+vec3(0.,2.1,4.2)); }
+    else if(uK<5.5){ a=pow(max(0.,sin((vS.z+vS.x)*18.-uT*4.)),6.); tint=.6+.4*cos(uT+vS.z*12.+vec3(0.,2.1,4.2)); }
+    else a=.6*step(.85,fract((vS.z-vS.y)*11.+uT));
     gl_FragColor.rgb=mix(gl_FragColor.rgb,tint*1.25,a*.75);`);};
   return m;});
 
 /* rarity colours: gun shelf, wardrobe, start page and the gun you hold */
 const shown=[];
-for(const b of buttons)for(const c of b.m.children)if(c.isMesh&&(c.scale.x===1.6||c.scale.x===1.2)&&Math.abs(c.rotation.y)>1.5)shown.push(c);
+for(const b of buttons)for(const c of b.m.children)if(c.isMesh&&(c.scale.x===1.6||c.scale.x===.8)&&Math.abs(c.rotation.y)>1.5)shown.push(c);
 const tags=[];
 const tag=(i,w,h,x,y,z,ry)=>{const m=text(w,h); m.position.set(x,y,z); m.rotation.y=ry; scene.add(m); m.userData.draw([RARITY[i][0]],RARITY[i][1]); tags.push(m);};
-GUNS.forEach((g,i)=>{tag(i,.4,.06,-1.16,.34+i*.36-.245,HALL.wardrobe-.03,Math.PI);
+GUNS.forEach((g,i)=>{
   const b=document.querySelectorAll('#pick button')[i]; if(b){const s=document.createElement('span'); s.textContent=RARITY[i][0]; s.style.cssText='display:block;color:'+RARITY[i][1]; b.append(s);}});
 const stripe=new THREE.Mesh(new THREE.BoxGeometry(.12,.008,.004),new THREE.MeshBasicMaterial({color:0xffffff,fog:false})); stripe.position.set(-.03,.17,.04); gun.add(stripe);
 
@@ -3222,7 +3247,8 @@ const REGEN_WAIT=5000, REGEN_STEP=1500;
 // per weapon: colour, seconds, flicker speed, word, pitch from, pitch to, wave, buzz strength, buzz ms
 const FX=[[0xffd21f,.5,0,'BONK!',520,130,'square',.6,70],[0x26e6ff,.4,55,'ZAP!',1200,300,'sawtooth',.7,50],
  [0xb5651d,.7,0,'KA-THUNK!',180,50,'triangle',1,140],[0x8fdcff,1.1,8,'BRRR!',1500,700,'sine',.4,200],
- [0xff4fd8,.7,16,'WUB WUB!',110,220,'square',.9,160],[0xffc93c,.8,28,'BOW DOWN!',880,440,'triangle',1,120]];
+ [0xff4fd8,.7,16,'WUB WUB!',110,220,'square',.9,160],[0xffc93c,.8,28,'BOW DOWN!',880,440,'triangle',1,120],
+ [0x5dffb0,.8,14,'SPLOOSH!',300,800,'sine',.8,120],[0xff4a5a,.9,30,'KA-POP!',600,90,'sawtooth',.8,110],[0x7ed957,.7,0,'CHOMP!',180,70,'square',.8,130]];
 const play=(a,b,type,v,d,wait=0)=>{if(!ac)return; const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+wait;
   o.type=type; o.frequency.setValueAtTime(a,t); o.frequency.exponentialRampToValueAtTime(b,t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+d);};
 const buzz=(v,ms)=>{const s=renderer.xr.getSession(); if(s)for(const c of s.inputSources){const h=c.gamepad&&c.gamepad.hapticActuators; if(h&&h[0])h[0].pulse(v,ms);}};
@@ -3305,7 +3331,7 @@ let best=0; try{best=+localStorage.getItem('apewarfare-range')||0;}catch(e){}
 const uses=()=>GUNS.map((g,i)=>careerGunKills(i));
 const stats=panel(1.8,1.7,10.5,1.65,-.55,-Math.PI/2,(c,W,H)=>{fill(c,0,0,W,H,'#140d28','#a23cff',8); label(c,'WEAPON KILLS',W/2,34,34,'#ffc93c');
   const k=uses(), top=Math.max(1,...k);
-  GUNS.forEach(([n],i)=>{const y=92+i*50; label(c,n,22,y,23,'#fff','left',W-110); label(c,k[i],W-22,y,23,'#fff','right'); fill(c,22,y+15,W-44,9,'#2a1650'); if(k[i])fill(c,22,y+15,(W-44)*k[i]/top,9,RARITY[i][1]);});
+  GUNS.forEach(([n],i)=>{const y=80+i*(H-140)/GUNS.length; label(c,n,22,y,23,'#fff','left',W-110); label(c,k[i],W-22,y,23,'#fff','right'); fill(c,22,y+15,W-44,9,'#2a1650'); if(k[i])fill(c,22,y+15,(W-44)*k[i]/top,9,RARITY[i][1]);});
   label(c,'RANGE BEST  '+best,W/2,H-22,26,'#ffc93c');});
 
 /* shooting range: behind the map board. Centre = 3 points, outer = 1, 30 second round */
@@ -3386,12 +3412,15 @@ const PARTS=[
  g=>{const bars=[0,1,2,3,4].map(i=>bit(g,box,[0xff4fd8,0x26e6ff][i%2],.012,.03,.012)), cones=[-1,1].map(s=>{const m=bit(g,torus,0xff4fd8,.034); m.position.set(s*.055,.03,.03); m.rotation.y=Math.PI/2; return m;});
   return (t,e)=>{bars.forEach((m,i)=>{const h=.012+Math.abs(Math.sin(t*(5+e*6)+i*1.7))*(.035+e*.05); m.scale.y=h; m.position.set(0,.13+h/2,-.07+i*.028);}); for(const m of cones)m.scale.setScalar(.034*(1+Math.max(0,Math.sin(t*(8+e*8)))*.25));};},
  g=>{const c=new THREE.Group(); g.add(c); bit(c,torus,0xffc93c,.045).rotation.x=Math.PI/2; for(let i=0;i<5;i++){const a=i*1.256, s=bit(c,gem,i?0xffc93c:0xff3355,.009,.028,.009); s.position.set(Math.cos(a)*.045,.024,Math.sin(a)*.045);}
-  const orbit=[0,1,2].map(()=>bit(g,gem,0xfff1a8,.01)); return (t,e)=>{c.position.set(0,.19+Math.sin(t*2.5)*.012+e*.07,-.03); c.rotation.y=t*(1.2+e*5); c.scale.setScalar(1+e*.5); orbit.forEach((m,i)=>{const a=t*3+i*2.09; m.visible=e>.05; m.position.set(Math.cos(a)*.13,.06+Math.sin(a*2)*.04,Math.sin(a)*.13-.1); m.rotation.y=a*3;});};}
+  const orbit=[0,1,2].map(()=>bit(g,gem,0xfff1a8,.01)); return (t,e)=>{c.position.set(0,.19+Math.sin(t*2.5)*.012+e*.07,-.03); c.rotation.y=t*(1.2+e*5); c.scale.setScalar(1+e*.5); orbit.forEach((m,i)=>{const a=t*3+i*2.09; m.visible=e>.05; m.position.set(Math.cos(a)*.13,.06+Math.sin(a*2)*.04,Math.sin(a)*.13-.1); m.rotation.y=a*3;});};},
+ g=>{const p=[0,1,2,3].map(()=>bit(g,ball,0x5dffb0,.014)); return (t,e)=>p.forEach((m,i)=>{const k=(t*(.5+e)+i/4)%1; m.position.set(Math.sin(i*2+t*2)*.05,.18+k*.09,.02); m.scale.setScalar(.016*(1-k)+e*.006);});},
+ g=>{const p=[0,1,2].map(i=>bit(g,gem,i%2?0xffd21f:0xff7a1a,.02,.02,.05)); return (t,e)=>p.forEach((m,i)=>{const k=(t*(2+e*4)+i/3)%1; m.position.set(0,.06,.22+k*(.08+e*.1)); m.scale.z=.05*(1-k)+.01;});},
+ g=>{const p=[-1,1].map(s=>{const m=bit(g,ball,0xffd21f,.012); m.position.set(s*.066,.117,-.08); return m;}); return (t,e)=>p.forEach(m=>m.scale.setScalar(.012*(1+Math.max(0,Math.sin(t*3))*.4+e)));}
 ];
 const attach=(gunMesh,w)=>{let u=gunMesh.userData.flair; if(u&&u.w===w)return u; if(u)gunMesh.remove(u.g); const g=new THREE.Group(); gunMesh.add(g); return gunMesh.userData.flair={w,g,anim:PARTS[w](g)};};
 
-const LEN=[2,1.8,2.4,2.6,2.4,3];
-const NOTES=[[520,660,880],[900,1200,1600],[200,150,300],[1400,1700,2100],[330,440,330],[523,784,1047]];
+const LEN=[2,1.8,2.4,2.6,2.4,3,2.2,2.4,2.6];
+const NOTES=[[520,660,880],[900,1200,1600],[200,150,300],[1400,1700,2100],[330,440,330],[523,784,1047],[400,600,500],[600,900,1300],[180,140,220]];
 const ease=p=>p*p*(3-2*p), dip=p=>Math.sin(p*Math.PI), span=(p,a,b)=>Math.max(0,Math.min(1,(p-a)/(b-a))), T=Math.PI*2;
 // each move sets yaw, pitch, roll, up, scale
 const MOVE=[
@@ -3660,7 +3689,7 @@ const wallRack=(facet,titleText,subtitleText,height,center)=>{
   const help=text(3.18,.135);help.position.set(0,center-height/2+.12,.065);help.userData.draw([subtitleText]);root.add(help);
   return root;
 };
-const main=wallRack(14,'COLLECTION WALL','GRIP TO INSPECT  •  RELEASE TO RETURN',2.26,1.22);
+const main=wallRack(14,'COLLECTION WALL','GRIP TO INSPECT  •  RELEASE TO RETURN',3.12,1.65);
 const extra=wallRack(13,'FUN COLLECTION','GRIP TO INSPECT',1.36,1.01);
 function addSlot(root,i,x,y){
   // Small physical wall brackets, not pedestals or floating platforms.
@@ -3685,7 +3714,7 @@ function addSlot(root,i,x,y){
   label.draw();labels.push(label);
 }
 const labelText=label;
-for(let i=0;i<GUNS.length;i++)addSlot(main,i,(i%3-1)*1.09,i<3?1.64:.78);
+for(let i=0;i<GUNS.length;i++)addSlot(main,i,(i%3-1)*1.09,i<3?1.64:i<6?.78:2.5);
 for(let i=GUNS.length;i<names.length;i++)addSlot(extra,i,(i-GUNS.length-1)*1.09,1.02);
 function put(it){
   it.mount.add(it.prop);it.prop.position.copy(it.restPosition);it.prop.quaternion.copy(it.restRotation);
